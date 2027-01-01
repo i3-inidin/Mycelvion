@@ -170,7 +170,7 @@ sequenceDiagram
 - **Batching:** components may batch up to 500 entries or 50 ms (`POST /v1/entries:batch`). They are taken together or not at all, and each entry gets its own sequence number.
 - **Duplicate submission:** every entry carries a caller key (`Idempotency-Key`). Same key and same content give the same sequence number; same key and different content are rejected. What an entry says about people can be compared only after K18 has opened it, so such a repeat needs K18 as the first time did. The keys are only in the index, not in the entry; an index that had to be rebuilt from the log knows the entries but no longer their keys.
 - **Repeats after a restore with a loss** (6.1): the keys of all entries that are left still hold, and a repeat gets the place in the epoch before. The key of a lost entry is free again, so the entry gets a new place. What the index has about lost entries, their rows and the content of the last round, stays there, because it is the only trace of them.
-- Target: 95th percentile ≤ 50 ms for single entries, 2,000 entries per second per installation in the `standard` profile (to be measured). Single entries are measured so far only on a CI runner, which is not the reference hardware of ADR-0032, E0-9 ([tools/stand](../../../tools/stand/README.md#speed)).
+- Target: 95th percentile ≤ 50 ms for single entries, 2,000 entries per second per installation in the `standard` profile (to be measured). Whoever raises it also raises how many proofs of possession an instance remembers (K02 LLD 4.3). Single entries are measured so far only on a CI runner, which is not the reference hardware of ADR-0032, E0-9 ([tools/stand](../../../tools/stand/README.md#speed)).
 
 ### 3.2 Halt on failure
 

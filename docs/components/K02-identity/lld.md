@@ -120,7 +120,7 @@ erDiagram
 | `delegation` | id, delegator (person or service account), agent, area, scopes[] (`<mode>:<resource>`, modes `read / write / change / delete / disclose`, ADR-0022), reason (code + short text), task_ref, mode `once / interactive / standing`, autonomy `assist / supervised / unattended` ≤ ceiling, valid_from, expires, review_due, sign_in_hash, sign_in_time, acr, revoked_at, revoked_reason | Standing delegations at most 90 days, review every 30 days (configurable lower; class B IDMs at most 7 days, 6.3). `once` closes with its single task grant. `sign_in_hash` is the hash of the fresh IDM sign-in that created or last confirmed it; states in part 5, 2 |
 | `task_grant`, `task_plan`, `plan_step`, `step_token_issued`, `standing_order`, `order_key` | see [part 2](lld-task-plans.md), section 2 | ADR-0020 |
 | `oversight_review` | id, agent, reviewer, kind `qualification / oversight`, result `passed / conditions / failed`, next_due, time, evidence_ref | EU AI Act Art. 14 and 26 support |
-| `jti_seen` | jti, expires | Replay protection for proofs and actor tokens, kept until expiry |
+| `jti_seen` | jti, expires | Replay protection for actor tokens, kept until expiry. Proofs of possession are in the memory of each instance (4.3) |
 
 Services have no table. A component is known by its certificate; which one may act on its own account, for what and in which areas, is in the configuration (7.3), so that such a right needs a reviewed change.
 
@@ -246,6 +246,13 @@ JWT per RFC 9068 (`typ: at+jwt`), signed ML-DSA-65 (RFC 9964, `alg: ML-DSA-65`) 
 ### 4.3 Verification by components
 
 Components verify **offline**: caller's K22 certificate (mTLS), signature against the JWKS (`/v1/jwks`, cached ≤ 5 min, and read again before a token by an unknown key is refused; served from K18's `k18.verification-keys.v1`, never from an older answer. This address and `/v1/client-keys` are open, so anybody can cause reads at K18, but at most ten per second, instance and purpose), `aud` equals the own component, `exp` with ≤ 30 s clock skew, DPoP proof (method, URL, `ath`, `jti`, `iat` ≤ 60 s), and `iat ≥ revoked_before` from the revocation list (see 6.4). Crossings also consume a step token's `jti` once and check that the request matches the step ([part 2](lld-task-plans.md), 4). Shared libraries do this in every component; for Go they are [`go-callctx`](../../../libs/go-callctx/README.md) and [`go-trust`](../../../libs/go-trust/README.md).
+
+**A proof counts once.** Each instance keeps the `jti` of every proof that it has accepted, in its memory:
+
+- **For how long:** 90 seconds from its `iat`. It counts for 60 seconds, and the 30 seconds of clock skew are added because a proof counts again when the clock of the instance is put back. A proof whose caller is ahead by 30 seconds therefore stays for 120 seconds at most.
+- **How many:** 242,000. The unit with the highest target is K13 with 2,000 entries per second ([K13 LLD](../K13-evidence-chain/lld.md) 3.1). If one instance gets all of them, each in a call with a token, and every caller is ahead by 30 seconds, it is 2,000 for each of 121 seconds. With clocks that agree there is room for about 2,650 calls per second. Each proof takes at most 100 bytes, because only a hash of it is kept, so a full memory is 24 MB.
+- **When it is full:** the call is refused with `unavailable.overloaded`, at the token endpoint of K02 with `temporarily_unavailable`, and nothing is said against its token. It is never let through, because a proof that is not remembered could be shown again. Proofs leave the memory with every second, so the one repeat after a second that the code allows makes sense.
+- **Per instance:** another instance of the same unit would accept the proof once more. Between components that takes the certificate of the caller as well, and a step token is consumed in the database of the crossing.
 
 ---
 
@@ -382,6 +389,7 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 | K13 unreachable | No proof | Exchanges and sign-ins halt (I-03); SCIM queued ≤ 5 min |
 | K04 unreachable | Admission unknown | Cached decision ≤ 60 s, then refuse new runtimes |
 | Database lost | Nobody can be identified | K02 answers `503 k02.unavailable.provider` until the failover (< 30 s) has ended; its callers halt. A database that has vanished without a word costs a request at most 4 s, one that hangs at most 7 s when the request finds a free connection ([go-store](../../../libs/go-store/README.md), Operations) |
+| More calls with a token than an instance can remember proofs of (4.3) | No call more with a token at this instance, until proofs leave its memory | `unavailable.overloaded`; calls without a token go on |
 | Clock skew | Token rejections | NTP monitoring by K15; skew tolerance 30 s |
 
 ---
