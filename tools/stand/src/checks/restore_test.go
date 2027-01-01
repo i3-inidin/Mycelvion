@@ -112,7 +112,7 @@ func TestTheFirstFaultEndsTheRestore(t *testing.T) {
 
 func TestAnErrorOfTheStandIsNotTakenForOneOfAUnit(t *testing.T) {
 	own := problem.Shared("k02").New("internal.unexpected")
-	if err := named(fmt.Errorf("use a key: %w", own)); !errors.Is(err, own) ||
+	if err := blamesCaller(fmt.Errorf("use a key: %w", own)); !errors.Is(err, own) ||
 		!strings.Contains(errorText(err), "an error of the stand, which has called as K02") {
 		t.Error(err)
 	}
@@ -121,7 +121,7 @@ func TestAnErrorOfTheStandIsNotTakenForOneOfAUnit(t *testing.T) {
 		"the answer of a unit":     failed(t, "k10", "internal.unexpected"),
 		"something without a code": errors.New("the disk is full"),
 	} {
-		if said := named(err); errorText(said) != errorText(err) {
+		if said := blamesCaller(err); errorText(said) != errorText(err) {
 			t.Errorf("%s: %v", name, said)
 		}
 	}

@@ -63,7 +63,7 @@ func Restore(ctx context.Context, stand *containers.Stand, units *installation.I
 	fmt.Fprintln(&r.table, "Nobody could use an action token here, because nothing in the stand gets one yet.")
 	fmt.Fprintln(&r.table)
 	r.table.WriteString("| Put back | What had happened after the backup | Afterwards |\n|---|---|---|\n")
-	err := named(r.run(ctx))
+	err := blamesCaller(r.run(ctx))
 	fmt.Print(r.table.String())
 	return errors.Join(err, summed("What is left after a restore", r.table.String()))
 }
@@ -86,9 +86,9 @@ func inOrder(ctx context.Context, steps ...step) error {
 	return nil
 }
 
-// named says whose error it is when no unit has answered with it. The stand calls as one component after another, and
-// what goes wrong on its own side has the code of that component. Nobody is to look for the fault there.
-func named(err error) error {
+// blamesCaller says whose error it is when no unit has answered with it. The stand calls as one component after
+// another, and what goes wrong on its own side has the code of that component. Nobody is to look for the fault there.
+func blamesCaller(err error) error {
 	var declared *client.Declared
 	_, answered := client.Received(err)
 	own, isOwn := problem.As(err)
