@@ -8,6 +8,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 |---|---|
 | `trust` | Connects a unit with the parts below, from its settings |
 | `evidence` | Writes entries to K13 and returns their place in the chain; also records refusals for `go-service`, and finds the entries the component has written itself: in a run, by type and time, or what has been added since the last one |
+| `lost` | Ends what the chain has a beginning of, but no end, because an instance has died or K13 did not answer |
 | `halt` | Follows K14's state and decides from memory whether a call may start |
 | `keys` | Signs with the keys of a purpose, gives verification keys, seals data with keys that K18 wraps and makes sealed data findable |
 | `tokens` | Gets tokens for calls from K02, lets K01 ask for tokens in the name of people who sign in, and has the verification keys and the cut-off list for those of callers |
@@ -21,7 +22,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | Contract | Version | Role |
 |---|---|---|
 | `k13.evidence.v1` | 0.10 | called |
-| `k13.event-types.v1` | 0.73 | entries are checked with it before they are sent |
+| `k13.event-types.v1` | 0.75 | entries are checked with it before they are sent |
 | `k14.halt.v1` | 0.7 | called |
 | `k18.key-service.v1` | 0.7 | called |
 | `k02.identity.v1` | 0.25 | called |
@@ -77,7 +78,7 @@ Some types are exact in the catalogue (K13 LLD 2.2): a component acts upon their
 
 ## Versions of an entry
 
-Entries stay for good, and their types change. `Stored.Version` is the version with which an entry was written. Whoever acts upon entries reads every version up to the current one. When a type gets a new version, look at every component that reads it. A version newer than the catalogue ends the reading with `evidence.ErrVersion`, in the same way as a wrong writer: a newer release has written the entry, during an update or before a rollback. So an instance of the older release stops reading in a normal update too, as soon as one of the newer release writes the raised type.
+Entries stay for good, and their types change. `Stored.Version` is the version with which an entry was written. Whoever acts upon entries reads every version up to the next one of the catalogue, which a unit of the next release writes while an installation is updated. When a type gets a next version, look at every component that reads it, in the same release. A version newer than that ends the reading with `evidence.ErrVersion`, in the same way as a wrong writer: a later release has written the entry.
 
 A component that keeps an entry in its database until K13 takes it also keeps the version of the type (`Entry.Version`), and gives it to `Write` every time. After an update the content is still that of the older version, and K13 knows a repeat only when it says the same. Such an entry was checked when it was made; the library sends it without checking it against its own catalogue again, and K13 decides. Without a version the entry has the current one. In tests `Chain.Accept` lets the chain take another version, and the statement `trusttest.Aged` gives one to every entry that waits.
 

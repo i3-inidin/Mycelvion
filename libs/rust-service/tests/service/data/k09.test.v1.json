@@ -27,7 +27,8 @@
   "$defs": {
    "key": {"type": "string", "maxLength": 64},
    "text": {"type": "string", "maxLength": 20},
-   "note": {"type": "object", "required": ["text"], "properties": {"text": {"$ref": "#/$defs/text"}},
+   "note": {"type": "object", "required": ["text"], "properties": {"text": {"$ref": "#/$defs/text"},
+    "count": {"type": "integer"}, "more": {"type": "array", "items": {"type": "integer"}}},
     "additionalProperties": false}
   }
  }

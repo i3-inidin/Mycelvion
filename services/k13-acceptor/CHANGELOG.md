@@ -24,6 +24,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Exact types: only the units that the catalogue names may write entries that somebody acts upon. The first entry of an epoch counts only when `k13` has written it, and only a release by `k14` confirms the epoch, each of this installation.
 - A start after a halt of the key for checkpoints: a last checkpoint by a locked key counts when K18 confirms that it has signed it. Without a record in K18, or when K18 does not know the key at all, the chain halts with the new reason `checkpoint_key` instead of `consistency`.
 - While a new epoch waits for two people, the readiness report names each checkpoint that K18 does not confirm, so that they know it before they release the halt.
+- K13 takes the entries of three releases: what the one before wrote, its own, and what the next one will write (K13 LLD 2.2). Each entry is checked against the version that it names. So the units of an installation can be updated and rolled back one by one.
 
 ### Fixed
 

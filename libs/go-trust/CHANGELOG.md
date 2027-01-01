@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- Package `lost`: ends what the chain has a beginning of but no end, for all components that announce what they do.
 - Writer for the evidence chain that checks every entry against the catalogue first.
 - Follower of the halt state with stream, polling and a limit of 30 seconds.
 - Stand-ins for K13 and K14 in tests.
@@ -28,6 +29,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore, each with its run.
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore. `After` gives those that follow an entry, so a component that compares its own records with the chain reads each one once; an entry names its run and its epoch.
 - The stand-in for K18 refuses a destroyed key with `forbidden.destroyed`, and a ring that is created again has the next version of its key.
+- The stand-in for K18 answers like K18 when nothing of a ring is left: with the certificate that says so, or with a new one for a ring whose keys went one by one. `Vault.Compromise` destroys the key of a ring alone. Before, a second process learned that there never was such a ring.
 - `keys.DestroyRing`; the stand-in for K18 destroys rings, and opens and creates the ring of a person only with the token of that person.
 - `evidence.Reader.Since`: the entries of a type since a time, over all epochs of the evidence chain, for a component that repeats what its database has lost.
 - `evidence.Reader.OfRun`: the entries a component has written in a run, with the area and the people of each.
@@ -48,6 +50,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `trusttest.OAuth`: the form of K02's errors, for tests that play K02 themselves. The stand-in has the connections `staff` and `partners`, and refuses a sign-in over any other one.
 - `evidence.Reader` gives the source of an entry and stops with `ErrWriter` at one of an exact type that somebody else has written; `Chain.Forge` for tests of it.
 - An entry that waits in a component can keep the version of its type (`evidence.Entry.Version`) and is sent with it after an update. `evidence.Stored` has the version, and a version that this release does not know ends the reading with `evidence.ErrVersion`. For tests: `trusttest.Chain.Accept` and `trusttest.Aged`.
+- `evidence.Reader` reads the next version of a type, which the catalogue names one release before anybody writes it. The stand-in for K13 takes it too.
 - `trusttest.Visitor.Halted`: a halt stops the sign-in at the stand-in for K02, and the browser comes back with `error_class=halted`.
 - `Vault.HaltWrapping` and `Vault.Release` halt one wrapping key in tests.
 
@@ -59,10 +62,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `keys.Service.CreateRing` names no area any more: a ring belongs to a person (K18 LLD 2).
 - Questions to K03 can name the type of an action, for packages and for approvals.
 - Questions to K03 name the action type of a package and the channel.
+- `halt.Follower.InForce` returns the halts in force, with the time of their order, for a component that tells people about them.
+- The stand-in for K14 can answer for a test that plays the rest of K14 as well (`Halts.Handlers`).
 - Test tokens without a scope of their own have one of the form that K02 issues, `read:knowledge`.
 
 ### Fixed
 
+- A component without a current list of revocations asks K02 every two seconds for one, and not only every ten. K13 starts before K02, so after a start of everything it took no entry for up to ten seconds, and nothing worked.
 - After an emergency rotation a component signs with the new key at once. Before, it named the locked one for up to a minute, and people read that the platform was paused or broken. While K18 has no new key, that is a halt (`halted.keys`), also when the halt of the old one has ended.
 - A signature by a key that the component does not have yet is checked with newer keys before it is refused: access tokens, and everything that is checked with `keys.Service.Published`. K18 or K02 is asked ten times in a second at most, whatever names strangers invent, and nobody with a known key waits for that.
 - A key set without a key to sign with is read again, and as long as there is none the component halts. Before, it called the answer of K18 unusable, for up to a minute.

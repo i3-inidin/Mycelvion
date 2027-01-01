@@ -58,7 +58,7 @@ type Vault struct {
 	past      map[string][]lockedKey
 	records   []record
 	destroyed map[destruction]map[string]any
-	// ended has the certificate of every key whose ring is destroyed.
+	// ended has the last certificate of every key that is destroyed, alone or with its ring.
 	ended map[string]map[string]any
 	// held are the rings that a legal hold keeps, and late says that the key store does not answer.
 	held    map[string]bool

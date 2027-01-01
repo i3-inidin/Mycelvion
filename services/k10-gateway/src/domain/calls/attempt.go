@@ -138,6 +138,10 @@ func (r *run) charge(ctx context.Context, candidate routing.Candidate, used used
 	return usage
 }
 
+// Longest returns the time of the longest call of any task type and that for one closing. A call that several
+// providers have got can take some closings more, one for each cost and each entry.
+func Longest() time.Duration { return routing.Longest() + closing }
+
 // afterwards returns a context for what has to be done although a call is over: its cost has arisen,
 // and the providers have its data.
 func afterwards(ctx context.Context) (context.Context, context.CancelFunc) {

@@ -11,6 +11,7 @@ The frame every Go component runs in, so that the rules of [ADR-0042](../../docs
 | `client` | Calls another component by contract: context, answer check, error chain, at most one repeat |
 | `answers` | Keeps answers of another component for as long as it allows, and asks once for all calls that need the same |
 | `eventstream` | Reads Server-Sent Events of our own components and of systems outside |
+| `schedule` | Does the work that no request asks for, once or again and again, and not during a halt |
 | `config` | Reads settings from the environment and reports all faults together |
 | `companion` | Stands between a program that is not ours and the installation, in both directions, with the identity of the program |
 | `door` | The outer door of a unit that people reach: a listener with a certificate that browsers know, a log without the addresses of their devices, and errors without their origin |
@@ -33,7 +34,7 @@ A request passes these checks in this order; the first that fails gives the code
 | The access token and its proof are valid | `forbidden.identity`; `halted.provider` if they cannot be checked |
 | No halt covers the call | `halted.halt`, `halted.halt_state` |
 | A place is free | `unavailable.overloaded` |
-| Parameters and body match the contract, and what `Request.Decode` reads is well-formed | `invalid.request` |
+| Parameters and body match the contract, and what `Request.Decode` reads is well-formed, such as a whole number without a fraction | `invalid.request` |
 | The operation is built | `unavailable.not_built` |
 | The component's own answer matches the contract | `internal.unexpected` |
 

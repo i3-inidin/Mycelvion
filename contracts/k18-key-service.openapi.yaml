@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.7.1
+  version: 0.7.3
   description: >
     Single interface to keys (K18 LLD, section 4). Never releases private key material.
     All operations except the key sets require mTLS with the caller's K22 certificate, Mycelvion-Purpose
@@ -211,8 +211,13 @@ paths:
         Destroy a ring, or after a compromise one version of its key (O-04). From the answer on nobody
         can use it. The certificate says how far the destruction is; K18 goes on with it by itself. A
         repeat with the same request and the same ring or key returns the same certificate as it is by
-        then. 409 means that a legal hold keeps the ring (K17 LLD 3.1). When K17 does not say so,
-        nothing is destroyed and the answer is 503.
+        then. When all of it is destroyed already, the answer is the certificate that says so, whoever
+        asked for it: for a version this can be the one of its whole ring. When data is to end
+        (data_subject_erasure, retention_end), only a certificate with such a reason counts. For a ring
+        that was destroyed for another reason, or whose versions went one by one, K18 makes one. A
+        certificate for such a reason names all versions that the ring ever had. 404 means that there
+        never was such a ring or key. 409 means that a legal hold keeps the ring (K17 LLD 3.1). When K17 does not
+        say whether one does, nothing is destroyed and the answer is 503.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"

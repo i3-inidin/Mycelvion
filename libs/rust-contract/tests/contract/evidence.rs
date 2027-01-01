@@ -30,3 +30,24 @@ fn a_type_has_its_writers_and_fields() {
         assert_eq!(checked.is_ok(), fits, "{fields}");
     }
 }
+
+#[test]
+fn a_type_has_the_versions_that_k13_takes() {
+    let text = br#"{"contract": "k13.event-types.v1", "version": "0.1.0",
+        "types": [{"type": "f.access", "version": 2, "writers": [], "exact":true, "fields": "now"}],
+        "next": [{"type": "f.access", "version": 3, "writers": [], "exact":true, "fields": "later"},
+            {"type": "f.new", "version": 1, "writers": ["k05"], "exact": false, "fields": "now"}],
+        "schemas": {"$defs": {"now": {"maxProperties": 0}, "later": {"maxProperties": 1}}}}"#;
+    let types = Contract::load(text).unwrap();
+    let written = types.evidence_type("f.access").unwrap();
+    let next = types.evidence_version("f.access", 3).unwrap();
+    assert_eq!((written.version(), next.version()), (2, 3));
+    let one = br#"{"a": 1}"#;
+    assert!(written.check_fields(one).is_err() && next.check_fields(one).is_ok());
+    assert!(types.evidence_version("f.access", 1).is_none());
+    assert_eq!(types.newest_version("f.access").unwrap().version(), 3);
+    // Nobody writes a new type yet.
+    assert!(types.evidence_type("f.new").is_none());
+    assert_eq!(types.newest_version("f.new").unwrap().version(), 1);
+    assert!(types.newest_version("f.unknown").is_none());
+}

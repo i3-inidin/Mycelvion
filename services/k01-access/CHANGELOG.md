@@ -28,6 +28,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The way of the customer's IDM to K02: what it pushes over SCIM 2.0 goes through the outer door.
 - What belongs to a person: their memory (K12), their budgets (K16), and requests about their own data with what each component has and with the proof (K17).
 - What a person answers for: referrals and unresolved actions (K11), incidents and obligations (K21). Everybody can report what an agent or a tool has done, and look for agents that take requests (K04).
+- People see, order, confirm and release halts (K14), during every halt. The session says to everybody what stands still for them, and people can go on with it, choose an area and sign in meanwhile.
 - What K01 has about a person when K17 asks: their sessions, which go to K17 with `exportRecords` for a request for access and end with a request for erasure.
 - Messages to people in the web application: one queue for all components, with the text in the language of the reader, at the rate that the sender names, until the message ends or is taken back. K17 gets the messages of a person too, and an erasure leaves only numbers of them.
 - Notices from events: people learn of incidents about something for which they answer or, with the role `incident-admins`, of those of their area (K21), and how their requests about their own data have ended (K17).
@@ -40,4 +41,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- A halt of the key `k01.data` itself ends the sessions that it has sealed. Before, people looked signed in, and every operation failed with `k01.halted.keys`.
 - After an emergency rotation of the key of K02, K01 read an id_token by the new key as a wrong answer of K02, for up to a minute. Now it reads the keys again first, and says that the platform is halted when nobody can tell which keys count.

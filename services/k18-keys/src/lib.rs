@@ -14,6 +14,7 @@ use mycelvion_contract::{Cause, with_causes};
 use mycelvion_service::{Base, Component, Name, Parts, Server};
 use mycelvion_store::Database;
 use mycelvion_trust::Kernel;
+use mycelvion_wire::Timestamp;
 use tokio::sync::watch;
 use tokio::time::sleep;
 use tracing::{info, warn};
@@ -28,6 +29,7 @@ use crate::config::{Config, Store};
 use crate::domain::Refusal;
 use crate::domain::facade::{Facade, Ports};
 use crate::domain::journal::Journal;
+use crate::domain::keys::number_at;
 use crate::domain::rules::Rules;
 use crate::domain::store::KeyStore;
 
@@ -105,6 +107,7 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
         evidence: Arc::new(EvidenceChain::new(evidence)),
         halts,
         holds: Arc::new(holds),
+        numbers: Box::new(|| number_at(Timestamp::now())),
     };
     let rules = Rules::parse(api::RULES)?;
     let facade = Arc::new(Facade::new(rules, config.backups, ports));
@@ -120,6 +123,9 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     let waiting = Arc::clone(&facade);
     base.health
         .add_notice("decision", move || waiting.undecided());
+    let numbered = Arc::clone(&facade);
+    base.health
+        .add_notice("clock", move || numbered.early_number());
     let keys = Arc::clone(&facade);
     let verifier = Verifier::new(&config.issuer, base.name.number(), keys, cutoffs)?;
     let catalogue = Arc::clone(&base.catalogue);

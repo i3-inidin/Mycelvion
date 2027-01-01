@@ -74,6 +74,32 @@ func TestPrepareLeavesAloneWhatIsDifferent(t *testing.T) {
 	}
 }
 
+func TestPrepareNamesWhatNoUnitNeeds(t *testing.T) {
+	server := eventstest.Start(t, servicetest.New(t), acceptor, halt)
+	stream := server.Connect(t, setup)
+	// The next release has no unit any more that follows or publishes what K14 did.
+	items, err := transport.Prepare(t.Context(), stream, []transport.Unit{acceptor}, eventstest.Limits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected := []string{
+		"stream k13: right",
+		"consumer " + transport.Durable("k14-halt", checkpoints) +
+			" of stream k13: different (no unit of this release needs it)",
+		"stream k14: different (no unit of this release needs it)",
+	}
+	said := make([]string, len(items))
+	for index, item := range items {
+		said[index] = item.String()
+	}
+	if !slices.Equal(said, expected) {
+		t.Errorf("without K14: %q", said)
+	}
+	if _, err := stream.Consumer(t.Context(), "k13", transport.Durable("k14-halt", checkpoints)); err != nil {
+		t.Errorf("the consumer has gone: %v", err)
+	}
+}
+
 func TestPrepareSaysThatTheRightIsMissing(t *testing.T) {
 	server := eventstest.Start(t, servicetest.New(t), acceptor)
 	stream := server.Connect(t, "k13-acceptor")

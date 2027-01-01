@@ -30,6 +30,9 @@ struct Generated {
     schema: Option<String>,
     #[serde(default)]
     types: Vec<DescribedType>,
+    /// The next versions of types, which nobody writes yet.
+    #[serde(default)]
+    next: Vec<DescribedType>,
     #[serde(default)]
     schemas: Value,
 }
@@ -42,6 +45,7 @@ pub struct Contract {
     events: Vec<EventType>,
     document: Option<String>,
     types: Vec<EvidenceType>,
+    next: Vec<EvidenceType>,
     schemas: Arc<Schemas>,
 }
 
@@ -57,7 +61,8 @@ impl Contract {
         let name = parsed.contract;
         let unusable = |reason: String| Unusable(format!("contract {name}: {reason}"));
         let operations = parsed.operations.iter().flat_map(Described::schemas);
-        let types = parsed.types.iter().map(|each| each.fields.as_str());
+        let types = parsed.types.iter().chain(&parsed.next);
+        let types = types.map(|each| each.fields.as_str());
         let events = parsed.events.iter().map(|each| each.schema.as_str());
         let names = operations.chain(parsed.schema.as_deref());
         let names = names.chain(types).chain(events);
@@ -65,13 +70,14 @@ impl Contract {
         let schemas = Arc::new(schemas);
         let connect = |described| Operation::new(described, &parsed.consumers, &schemas);
         let operations: Result<_, String> = parsed.operations.into_iter().map(connect).collect();
-        let types = parsed.types.into_iter();
+        let connect = |each| EvidenceType::new(each, &schemas);
+        let types = parsed.types.into_iter().map(connect).collect();
+        let next = parsed.next.into_iter().map(connect).collect();
         let events = parsed.events.into_iter();
         Ok(Self {
             events: events.map(|each| EventType::new(each, &schemas)).collect(),
-            types: types
-                .map(|each| EvidenceType::new(each, &schemas))
-                .collect(),
+            types,
+            next,
             operations: operations.map_err(unusable)?,
             version: parsed.version,
             document: parsed.schema,
@@ -141,10 +147,27 @@ impl Contract {
         self.events.iter().find(|each| each.name() == name)
     }
 
-    /// Returns the type of evidence with a name, e.g. `system.refused`.
+    /// Returns the type of evidence with a name, e.g. `system.refused`, in the version that this
+    /// release writes.
     #[must_use]
     pub fn evidence_type(&self, name: &str) -> Option<&EvidenceType> {
         self.types.iter().find(|each| each.name() == name)
+    }
+
+    /// Returns a version of a type of evidence: the one that this release writes, or the next one,
+    /// which nobody writes yet and K13 takes already (K13 LLD 2.2).
+    #[must_use]
+    pub fn evidence_version(&self, name: &str, version: u32) -> Option<&EvidenceType> {
+        let mut known = self.types.iter().chain(&self.next);
+        known.find(|each| each.name() == name && each.version() == version)
+    }
+
+    /// Returns the highest version of a type of evidence that the contract has.
+    #[must_use]
+    pub fn newest_version(&self, name: &str) -> Option<&EvidenceType> {
+        let known = self.types.iter().chain(&self.next);
+        let known = known.filter(|each| each.name() == name);
+        known.max_by_key(|each| each.version())
     }
 
     /// Checks a JSON text against a contract that describes one document, such as the claims of

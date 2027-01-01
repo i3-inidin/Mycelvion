@@ -30,8 +30,10 @@ type Contract struct {
 	consumers  []string
 	operations []*Operation
 	events     map[string]*Event
-	evidence   map[string]*EvidenceType
-	schemas    map[string]*jsonschema.Schema
+	// evidence has the version of each type that this release writes, versions has all of them.
+	evidence map[string]*EvidenceType
+	versions map[evidenceVersion]*EvidenceType
+	schemas  map[string]*jsonschema.Schema
 	// document is the schema name of a contract that describes one JSON document, e.g. a token.
 	document string
 }
@@ -44,6 +46,8 @@ type document struct {
 	Operations []*Operation    `json:"operations"`
 	Events     []*Event        `json:"events"`
 	Types      []*EvidenceType `json:"types"`
+	Next       []*EvidenceType `json:"next"`
+	Released   []*EvidenceType `json:"released"`
 	Schema     string          `json:"schema"`
 	Schemas    jsontext.Value  `json:"schemas"`
 }
@@ -61,6 +65,7 @@ func Load(generated []byte) (*Contract, error) {
 		operations: parsed.Operations,
 		events:     make(map[string]*Event, len(parsed.Events)),
 		evidence:   make(map[string]*EvidenceType, len(parsed.Types)),
+		versions:   make(map[evidenceVersion]*EvidenceType, len(parsed.Types)),
 		schemas:    map[string]*jsonschema.Schema{},
 		document:   parsed.Schema,
 	}
@@ -96,8 +101,11 @@ func (c *Contract) connect(parsed document) []string {
 		names = append(names, event.Schema)
 	}
 	for _, evidence := range parsed.Types {
-		evidence.contract = c
 		c.evidence[evidence.Name] = evidence
+	}
+	for _, evidence := range slices.Concat(parsed.Types, parsed.Next, parsed.Released) {
+		evidence.contract = c
+		c.versions[evidenceVersion{evidence.Name, evidence.Version}] = evidence
 		names = append(names, evidence.schemaNames()...)
 	}
 	return names
