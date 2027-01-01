@@ -1593,11 +1593,13 @@
         },
         "input": {
          "description": "What the journal keeps of the input: SHA-256 of `message` or of the 64 bytes of `mu`; for ES256 and ES384 the `hash` itself\n",
-         "$ref": "#/$defs/common.Hash"
+         "$ref": "#/$defs/common.Hash",
+         "pattern": "^(sha256:[0-9a-f]{64}|sha384:[0-9a-f]{96})$"
         },
         "signature": {
          "description": "SHA-256 of the signature, of its bytes and not of their base64url form",
-         "$ref": "#/$defs/common.Hash"
+         "$ref": "#/$defs/common.Hash",
+         "pattern": "^sha256:[0-9a-f]{64}$"
         }
        },
        "additionalProperties": false

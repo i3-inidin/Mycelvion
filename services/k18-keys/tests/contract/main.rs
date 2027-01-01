@@ -148,3 +148,26 @@ async fn only_consumers_of_the_contract_are_let_in() {
         assert_eq!([nobody, stranger], expected, "{method} {path}");
     }
 }
+
+#[tokio::test]
+async fn a_signature_that_the_journal_cannot_have_is_refused_by_the_contract() {
+    let server = server();
+    let of = |algorithm: &str, digits| format!("{algorithm}:{}", "0".repeat(digits));
+    let (short, whole) = (&of("sha256", 1), &of("sha256", 64));
+    let (longer, longest) = (&of("sha384", 96), &of("sha512", 128));
+    for (input, signature, expected) in [
+        (short, whole, "k18.invalid.request"),
+        (whole, short, "k18.invalid.request"),
+        (longest, whole, "k18.invalid.request"),
+        (whole, longer, "k18.invalid.request"),
+        (longer, whole, NO_JOURNAL),
+    ] {
+        let body = format!(
+            r#"{{"purpose": "k13.checkpoint", "signatures": [{{"key": "k13.checkpoint/classical@1",
+                "input": "{input}", "signature": "{signature}"}}]}}"#
+        );
+        let request = ("POST", "/v1/signatures/confirm", body.as_str(), "");
+        let said = said(&server, Some("k13"), request).await;
+        assert_eq!(said, expected, "{input} {signature}");
+    }
+}
