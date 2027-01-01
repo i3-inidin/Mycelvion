@@ -1,0 +1,7 @@
+{
+ "$comment": "@generated from contracts/k13-event-types.released.yaml by tools/contracts/generate.py",
+ "contract": "k13.event-types.v1",
+ "version": "",
+ "consumers": [],
+ "released": []
+}

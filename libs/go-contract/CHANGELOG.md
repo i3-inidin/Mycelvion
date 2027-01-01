@@ -12,6 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Consumers of events.
 - Package `sample`: messages that match a contract, for tests.
 - Exact types of the evidence chain: their writers are names of units, and no other unit of the component may write them.
+- A type of evidence has versions: `EvidenceVersion` finds the one that this release writes, the next one, or in a file of earlier releases an old one, and `NewestVersion` says how far the contract goes. `EvidenceType` stays the version that this release writes.
 
 ### Changed
 

@@ -18,14 +18,41 @@ type EvidenceType struct {
 	// Fields and Persons are schema names; Persons is empty when the type has no personal fields.
 	Fields  string `json:"fields"`
 	Persons string `json:"persons"`
+	// Gone says that the release before this one did not write the version any more. Only a file with the
+	// versions of earlier releases has such ones.
+	Gone bool `json:"gone"`
 
 	contract *Contract
 }
 
-// EvidenceType returns the type with a name, e.g. f.access.
+// evidenceVersion is a version of a type.
+type evidenceVersion struct {
+	name    string
+	version int
+}
+
+// EvidenceType returns the type with a name, e.g. f.access, in the version that this release writes.
 func (c *Contract) EvidenceType(name string) (*EvidenceType, bool) {
 	found, known := c.evidence[name]
 	return found, known
+}
+
+// EvidenceVersion returns a version of a type: the one that this release writes, or the next one, which nobody
+// writes yet and K13 takes already (K13 LLD 2.2). A file with the versions of earlier releases has those.
+func (c *Contract) EvidenceVersion(name string, version int) (*EvidenceType, bool) {
+	found, known := c.versions[evidenceVersion{name, version}]
+	return found, known
+}
+
+// NewestVersion returns the highest version of a type that the contract has, or 0 when it has none.
+func (c *Contract) NewestVersion(name string) int {
+	newest := 0
+	for known := range c.versions {
+		if known.name == name {
+			newest = max(newest, known.version)
+		}
+	}
+	return newest
 }
 
 // AllowsWriter reports whether a workload may write entries of the type. The name of a component stands for
