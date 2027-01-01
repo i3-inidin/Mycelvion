@@ -115,6 +115,8 @@ func (j *Journal) publish(ctx context.Context, _ pgx.Tx, message outbox.Message)
 
 // waiting is an entry in the outbox, with the run it belongs to.
 type waiting struct {
+	// Version is that of the type when the entry was made; it is sent with the same one (K13 LLD 2.2).
+	Version int            `json:"version"`
 	Purpose string         `json:"purpose"`
 	Run     wire.ID        `json:"run"`
 	Trace   callctx.Trace  `json:"trace"`
@@ -127,31 +129,33 @@ func (j *Journal) put(ctx context.Context, tx pgx.Tx, budget budgets.Budget, cha
 	if !inRun {
 		return errors.New("an entry about a budget belongs to a run")
 	}
-	written, err := fields(budget, change)
+	written, version, err := fields(budget, change)
 	if err != nil {
 		return err
 	}
-	content, err := json.Marshal(waiting{Purpose: call.Purpose, Run: call.Run, Trace: call.Trace, Fields: written})
+	content, err := json.Marshal(waiting{
+		Version: version, Purpose: call.Purpose, Run: call.Run, Trace: call.Trace, Fields: written,
+	})
 	if err != nil {
 		return fmt.Errorf("entry about a budget: %w", err)
 	}
 	return outbox.Put(ctx, tx, outbox.Message{ID: wire.NewID(), Kind: entryKind, Content: content})
 }
 
-// fields returns the checked fields of an entry about a budget.
-func fields(budget budgets.Budget, change string) (jsontext.Value, error) {
-	written, err := json.Marshal(budget.Proof(change), json.Deterministic(true))
+// fields returns the checked fields of an entry about a budget, and the version of the type that they fit.
+func fields(budget budgets.Budget, change string) (written jsontext.Value, version int, err error) {
+	written, err = json.Marshal(budget.Proof(change), json.Deterministic(true))
 	if err != nil {
-		return nil, fmt.Errorf("fields of %s: %w", budgetEntry, err)
+		return nil, 0, fmt.Errorf("fields of %s: %w", budgetEntry, err)
 	}
 	declared, known := evidence.Types.EvidenceType(budgetEntry)
 	if !known {
-		return nil, fmt.Errorf("there is no evidence type %s", budgetEntry)
+		return nil, 0, fmt.Errorf("there is no evidence type %s", budgetEntry)
 	}
 	if err := declared.CheckFields(written); err != nil {
-		return nil, fmt.Errorf("fields of %s: %w", budgetEntry, err)
+		return nil, 0, fmt.Errorf("fields of %s: %w", budgetEntry, err)
 	}
-	return written, nil
+	return written, declared.Version, nil
 }
 
 // prove writes an entry into the evidence chain, on K16's own account. The identifier of the message
@@ -163,6 +167,8 @@ func (j *Journal) prove(ctx context.Context, _ pgx.Tx, message outbox.Message) e
 	}
 	ctx, cancel := callctx.With(ctx, callctx.Call{Purpose: entry.Purpose, Run: entry.Run, Trace: entry.Trace})
 	defer cancel()
-	_, err := j.chain.Write(ctx, evidence.Entry{Type: budgetEntry, Key: string(message.ID), Fields: entry.Fields})
+	_, err := j.chain.Write(ctx, evidence.Entry{
+		Type: budgetEntry, Version: entry.Version, Key: string(message.ID), Fields: entry.Fields,
+	})
 	return err
 }

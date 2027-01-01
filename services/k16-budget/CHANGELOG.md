@@ -23,3 +23,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
   has too few people behind it.
 - Requests of people that K17 sends: `exportUsage` hands over their usage records, and an erasure takes everything that
   names them. Records that are too old are deleted, unless a legal hold keeps them.
+
+### Fixed
+
+- An entry that waits for K13 during an update of the unit is sent with the version of its type with which it was made. Before, it got the number of the new version, whose fields it does not have.

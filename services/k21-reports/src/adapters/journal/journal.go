@@ -67,6 +67,8 @@ func (j *Journal) Attach(base *unit.Base) {
 
 // waiting is an entry in the outbox, with the run it belongs to and the event that follows it.
 type waiting struct {
+	// Version is that of the type when the entry was made; it is sent with the same one (K13 LLD 2.2).
+	Version  int            `json:"version"`
 	Purpose  string         `json:"purpose"`
 	Run      wire.ID        `json:"run"`
 	Trace    callctx.Trace  `json:"trace"`
@@ -102,7 +104,8 @@ func (j *Journal) Changed(
 		Purpose: call.Purpose, Run: call.Run, Trace: call.Trace, Incident: incident.ID,
 		Fields: fieldsOf(incident, change), Event: newsOf(incident, change),
 	}
-	if err := j.check(entry); err != nil {
+	var err error
+	if entry.Version, err = j.check(entry); err != nil {
 		return fmt.Errorf("incident %s, %s: %w", incident.ID, change.What, err)
 	}
 	return put(ctx, tx, entryKind, wire.NewID(), entry)
@@ -131,25 +134,25 @@ func (j *Journal) Prove(
 	return reference, put(ctx, tx, eventKind, event.ID, ready{Event: event})
 }
 
-// check reports whether an entry and its event will be taken.
-func (j *Journal) check(entry waiting) error {
+// check reports whether an entry and its event will be taken, and returns the version of the type that the entry fits.
+func (j *Journal) check(entry waiting) (version int, err error) {
 	written, err := json.Marshal(entry.Fields)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	declared, known := evidence.Types.EvidenceType(incidentEntry)
 	if !known {
-		return errors.New("there is no evidence type " + incidentEntry)
+		return 0, errors.New("there is no evidence type " + incidentEntry)
 	}
 	if err := declared.CheckFields(written); err != nil {
-		return err
+		return 0, err
 	}
 	if entry.Event == nil {
-		return nil
+		return declared.Version, nil
 	}
 	// The reference to the entry is not known yet; any other shows whether the rest is right.
 	_, err = j.event(*entry.Event, wire.EvidenceRef{Sequence: 1, Hash: wire.SHA256(written)})
-	return err
+	return declared.Version, err
 }
 
 // event returns an event with its proof.
@@ -170,7 +173,7 @@ func (j *Journal) prove(ctx context.Context, tx pgx.Tx, message outbox.Message) 
 	call, cancel := callctx.With(ctx, callctx.Call{Purpose: entry.Purpose, Run: entry.Run, Trace: entry.Trace})
 	defer cancel()
 	reference, err := j.chain.Write(call, evidence.Entry{
-		Type: incidentEntry, Key: string(message.ID), Fields: entry.Fields,
+		Type: incidentEntry, Version: entry.Version, Key: string(message.ID), Fields: entry.Fields,
 	})
 	if err != nil {
 		return err
