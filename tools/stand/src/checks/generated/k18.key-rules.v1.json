@@ -1,13 +1,13 @@
 {
  "$comment": "@generated from contracts/k18-key-rules.yaml by tools/contracts/generate.py",
  "contract": "k18.key-rules.v1",
- "version": "0.8.0",
+ "version": "0.9.0",
  "consumers": [
   "k18"
  ],
  "content": {
   "contract": "k18.key-rules.v1",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "rules": [
    {
     "purpose": "k01.edge-tls",
@@ -38,7 +38,10 @@
      "k01"
     ],
     "rotation_days": 365,
-    "max_per_second": 1000
+    "max_per_second": 1000,
+    "continues": [
+     "halt"
+    ]
    },
    {
     "purpose": "k02.access-token",

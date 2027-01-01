@@ -14,7 +14,7 @@ The key service: the only way to the keys of an installation. It signs, wraps an
 |---|---|---|
 | `k18.key-service.v1` | 0.7 | provided |
 | `k18.errors.v1` | 0.4 | the errors of the unit |
-| `k18.key-rules.v1` | 0.8 | which component may do what with which key; compiled in |
+| `k18.key-rules.v1` | 0.9 | which component may do what with which key; compiled in |
 | `k02.identity.v1` | – | called through [rust-trust](../../libs/rust-trust/README.md) for the list of revocations |
 | `k13.evidence.v1` | – | called through rust-trust; every section of the journal and every destruction is an entry there, and so is every lock of a signing key; the unit reads its own entries about both |
 | `k14.halt.v1` | – | followed through rust-trust; the facade asks before every use, because some purposes go on during a halt |
@@ -75,8 +75,10 @@ Only the settings of every unit ([rust-service](../../libs/rust-service/README.m
 - **Refusals:** the reason of every refusal is in the journal with the run of the call, except when a component uses a purpose too often.
 - **Log and measurements** as in every unit, without content. The unit has two fixed connections to its database, so it does not report `database.connections`.
 - **Schema:** the unit brings its database to its own version when it starts, one step after the other (`src/adapters/database/migrations`). A step that has run never changes. An older program refuses the database of a newer one.
-- **Journal:** the table `journal` has one chain for each instance that runs at the same time (`k18-1`, `k18-2` and so on). An instance that starts goes on with the first chain that nobody holds.
-- **Takeover by K13:** the instance that keeps house makes sections of all chains, each of 1,000 entries or of a minute, signs them and hands them to K13. Entries and signatures stay for 30 days; that is about 200 MB of signatures for each running instance. While something of it fails, `evidence` is a notice. The measurement `outbox.age` is the age of the oldest entry that K13 does not have.
+- **Journal:** the table `journal` has chains named `k18-<id>`. An instance begins one with every connection to its database and after a day, and nobody goes on with that of somebody else. Many short chains mean that the connection breaks often.
+- **Takeover by K13:** the instance that keeps house makes sections of all chains, each of 1,000 entries or of a minute, signs them and hands them to K13. Entries and signatures stay for 30 days; then the table `removed` says how far a chain is gone. That is about 200 MB of signatures for each running instance. While something of it fails, `evidence` is a notice. The measurement `outbox.age` is the age of the oldest entry that K13 does not have.
+- **After a restore K13 can have more of the journal than the database.** The unit finds that out by itself at its start and writes an entry `k18.journal.loss` for every chain that has lost its end; the log says `entries are lost`. The entry names the last number that is still there and the last one that K13 knows. What was done with keys in between is in no database any more; the callers have the places and hashes of their entries.
+  - `k13 has another entry … of the journal of …` in the notice `destruction list`: somebody has changed the journal in the database, or has removed entries from it. An instance that starts does not get further. Find out who did it, and restore the database.
 - **When K13 is 15 minutes behind,** only the keys that K13 needs for its checkpoints work, `health` answers `halted`, and everything else gets `k18.halted.evidence`. It goes on by itself when K13 has caught up. When the reason is an entry that does not fit its chain, somebody has changed the database. The log names the entry, and the unit does not go on by itself: find out who did it, and restore the database.
 
 ## Security notes

@@ -134,6 +134,34 @@ func TestOnlyWhoMayUseThePlatformComesIn(t *testing.T) {
 	})
 }
 
+func TestAnAdministratorLearnsOfAnAnswerThatCannotBeUsed(t *testing.T) {
+	door := openDoor(t)
+	notice := func() bool {
+		return strings.Contains(strings.Join(door.unit.Report().Notices, "\n"), "answers of staff")
+	}
+	if door.signIn(door.browser(home), nil).Get("code") == "" || notice() {
+		t.Errorf("before that the health report says %v", door.unit.Report().Notices)
+	}
+	door.idm.Say(idmtest.Fault{Token: func(string) string { return "" }})
+	if answer := door.signIn(door.browser(home), nil); answer.Get("error") != "server_error" || !notice() {
+		t.Errorf("K01 reads %v, and the health report says %v", answer, door.unit.Report().Notices)
+	}
+}
+
+func TestAnIDMThatDoesNotAcceptK02IsAMatterForAnAdministrator(t *testing.T) {
+	door := openDoor(t)
+	door.idm.Register(idmtest.Client{ID: "mycelvion", Redirects: []string{door.address + callbackPath + "staff"}})
+	if answer := door.signIn(door.browser(home), nil); answer.Get("error") != "server_error" {
+		t.Errorf("K01 reads %v", answer)
+	}
+	if said := strings.Join(door.unit.Report().Notices, "\n"); !strings.Contains(said, "does not accept K02") {
+		t.Errorf("the health report says %q", said)
+	}
+	if found := door.signIns(); len(found) != 0 {
+		t.Errorf("recorded %v, although nobody was refused", found)
+	}
+}
+
 func TestABrowserIsToldWhatToDo(t *testing.T) {
 	door := openDoor(t)
 	first, second := door.browser(door.address+callbackPath), door.browser(home)
