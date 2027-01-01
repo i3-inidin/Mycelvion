@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k02.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.4.0
+version: 0.5.0
 description: >
   Errors of the identity component (K02 LLD). Codes that every component has are in
   error-reasons.yaml. The token endpoint answers with the errors of OAuth 2.0 instead, and the SCIM
@@ -58,6 +58,15 @@ errors:
       A request for a sign-in names a connection to an IDM that the configuration does not have
       (k02.configuration.v1). Usually the link that the person has followed is wrong or older than a change
       of the configuration. If many people are concerned, look for the page or the message with this link.
+    alert: none
+  - code: invalid.delegation
+    status: 400
+    title: The delegation cannot be like this
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      Somebody wants to let an agent do more than the agent or its area allows, or for longer (K02 LLD
+      part 5, 2). The detail names the rule.
     alert: none
   - code: forbidden.sign_in_too_old
     status: 403

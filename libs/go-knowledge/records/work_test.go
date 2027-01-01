@@ -3,8 +3,11 @@
 package records_test
 
 import (
+	"context"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/records"
@@ -162,4 +165,96 @@ func TestARemovalWaitsForWorkOnTheObject(t *testing.T) {
 	take(t, database, knowledge.Remove, false)
 	pending(t, database, knowledge.Remove, 2, 0)
 	pending(t, database, knowledge.Derive, 0, 0)
+}
+
+// An attempt that is still under way can write to an index, and only its job says so.
+func TestWorkOrderedAgainWaitsForTheAttemptBefore(t *testing.T) {
+	for name, end := range map[string]func(database *records.Database, job knowledge.Job) error{
+		"done": func(database *records.Database, job knowledge.Job) error {
+			return database.Finish(t.Context(), job)
+		},
+		"failed": func(database *records.Database, job knowledge.Job) error {
+			return database.PutBack(t.Context(), job, knowledge.Setback{Failure: "unreadable", Final: true})
+		},
+	} {
+		database, wiki := known(t)
+		object := save(t, database, wiki, item, wire.SHA256([]byte("content"))).object.ID
+		first := take(t, database, knowledge.Derive, true)
+		if err := database.Order(t.Context(), knowledge.Derive, object, 1); err != nil {
+			t.Fatal(err)
+		}
+		take(t, database, knowledge.Derive, false)
+		if err := end(database, first); err != nil {
+			t.Fatal(err)
+		}
+		pending(t, database, knowledge.Derive, 1, 0)
+		second := take(t, database, knowledge.Derive, true)
+		if second.Attempt != 1 || second.Ticket == first.Ticket {
+			t.Errorf("%s: first %+v, then %+v", name, first, second)
+		}
+		if err := database.Order(t.Context(), knowledge.Derive, object, 1); err != nil {
+			t.Fatal(err)
+		}
+		if err := remove(t.Context(), database, object, knowledge.Erasure); err != nil {
+			t.Fatal(err)
+		}
+		take(t, database, knowledge.Remove, false)
+		pending(t, database, knowledge.Remove, 1, 0)
+	}
+}
+
+// The index can still carry out a request of an attempt that has failed or was stopped.
+func TestARemovalWaitsForAnAttemptThatHasFailed(t *testing.T) {
+	database, wiki := known(t)
+	object := save(t, database, wiki, item, wire.SHA256([]byte("content"))).object.ID
+	putBack(t, database, take(t, database, knowledge.Derive, true),
+		knowledge.Setback{Failure: "k09.unavailable.provider", Excused: true})
+	if err := remove(t.Context(), database, object, knowledge.Erasure); err != nil {
+		t.Fatal(err)
+	}
+	take(t, database, knowledge.Remove, false)
+	pending(t, database, knowledge.Remove, 1, 0)
+}
+
+// A worker takes on the work of an object in the moment in which the object is deleted. The removal has to wait
+// for it all the same, or the worker writes to an index that nobody cleans any more.
+func TestARemovalWaitsForWorkThatBeginsDuringTheDeletion(t *testing.T) {
+	database, wiki := known(t)
+	object := save(t, database, wiki, item, wire.SHA256([]byte("content"))).object.ID
+	deleted := make(chan error, 1)
+	err := database.Write(t.Context(), func(ctx context.Context) error {
+		if job, err := database.Take(ctx, knowledge.Derive, time.Hour); err != nil || job == nil {
+			t.Fatalf("the work is %+v, %v", job, err)
+		}
+		go func() { deleted <- remove(t.Context(), database, object, knowledge.Erasure) }()
+		blocked(t, database)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-deleted; err != nil {
+		t.Fatal(err)
+	}
+	take(t, database, knowledge.Remove, false)
+	pending(t, database, knowledge.Remove, 1, 0)
+	pending(t, database, knowledge.Derive, 0, 0)
+}
+
+// blocked waits until a change waits for another one.
+func blocked(t *testing.T, database *records.Database) {
+	t.Helper()
+	waiting := 0
+	for end := time.Now().Add(time.Minute); waiting == 0; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("nothing waits for the other change")
+		}
+		err := database.Store.Read(t.Context(), func(tx pgx.Tx) error {
+			return tx.QueryRow(t.Context(), `SELECT count(*) FROM pg_stat_activity
+WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 }

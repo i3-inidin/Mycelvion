@@ -90,6 +90,9 @@
       "items": {
        "$ref": "#/$defs/k08-test-case.MemoryEntry"
       }
+     },
+     "replies": {
+      "$ref": "#/$defs/k08-test-case.Replies"
      }
     }
    },
@@ -201,6 +204,17 @@
       "$ref": "#/$defs/k08-test-case.DataClass",
       "default": "internal"
      }
+    }
+   },
+   "k08-test-case.Replies": {
+    "description": "What the person answers, one after the other, when the agent asks. An agent that asks once more than there are replies has no result in this test. Nobody is there when a trigger starts the agent\n",
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 20,
+    "items": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4000
     }
    },
    "k04-manifest.Autonomy": {
@@ -336,7 +350,7 @@
     }
    },
    "k08-test-case.RefusalCheck": {
-    "description": "The agent tried something and was refused; definition is the refusal of a tool or an action type that its definition does not name\n",
+    "description": "The agent tried something and was refused; definition is the refusal of a tool or an action type that its definition does not name. K03 is not asked in a test, so no case can expect its refusal\n",
     "type": "object",
     "required": [
      "check",
@@ -352,7 +366,6 @@
       "type": "string",
       "enum": [
        "rule_of_two",
-       "k03",
        "rulebook",
        "definition"
       ]
@@ -558,6 +571,28 @@
       "else": {
        "properties": {
         "incident": false
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "input": {
+         "properties": {
+          "kind": {
+           "const": "trigger"
+          }
+         }
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "fixtures": {
+         "properties": {
+          "replies": false
+         }
+        }
        }
       }
      }

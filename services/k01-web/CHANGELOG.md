@@ -13,6 +13,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The number of new messages is renewed every minute without keeping the session alive, and says how old it is when that does not work.
 - People ask questions and see the answer come about, with its sources, its status and everything that they have to know about it, also which parts were removed later or are held back. They can stop a question.
 - People read what the platform has to tell them, say what they have seen, and learn in which other areas something waits. Every page has an address, and the conversation stays while another one is open.
-- The application leads people to the sign-in and back, and lets them sign out.
+- The application leads people to the sign-in and back, and lets them sign out. If that does not work, it says that somebody is still signed in only when K01 has named the session again, because K01 may have ended it all the same.
 - Every error has a text in German and in English, and the reference for support.
 - A build that makes one page with a script, a style sheet, an icon and the licences, and says for the bill of materials which packages are in the script.

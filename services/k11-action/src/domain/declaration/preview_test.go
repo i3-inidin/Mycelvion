@@ -70,6 +70,12 @@ func TestAPreviewSaysWhoWouldEndTheAction(t *testing.T) {
 		"an agent that goes too far alone": {func(_ *world, tried *declaration.Trial) {
 			tried.Acting.Autonomy = installation.Unattended
 		}, rulebook.Deny, declaration.StepValidation, declaration.AutonomyTooHigh, false},
+		"an agent in a test that goes too far alone": {func(_ *world, tried *declaration.Trial) {
+			tried.Acting = declaration.Actor{Tested: true, Autonomy: installation.Unattended}
+		}, rulebook.Deny, declaration.StepValidation, declaration.AutonomyTooHigh, false},
+		"an agent in a test": {func(_ *world, tried *declaration.Trial) {
+			tried.Acting = declaration.Actor{Tested: true, Autonomy: installation.Supervised}
+		}, rulebook.Allow, "", "", true},
 		"a ticket whose requester the tool does not learn": {func(w *world, tried *declaration.Trial) {
 			tried.Action, tried.Parameters = "ticket.create", []byte(ticket)
 			w.admission.ActionTypes = []string{"ticket.create"}
@@ -148,6 +154,21 @@ func TestAPreviewWithoutTheClassOfTheData(t *testing.T) {
 	}
 	if declared, err := w.declare(wish); err != nil || declared.State != declaration.Denied {
 		t.Errorf("declared is %+v, %v", declared, err)
+	}
+}
+
+// An agent in a test has no pseudonym. A rule that looks for one must not take it for a person who acts alone.
+func TestAPreviewOfATestDoesNotKnowTheAgent(t *testing.T) {
+	w := newWorld(t, condition(t, "input.agent"))
+	tried := trial()
+	tried.Acting = declaration.Actor{Tested: true, Autonomy: installation.Supervised}
+	made, err := w.desk.Preview(t.Context(), tried)
+	if err != nil || made.Result != rulebook.Allow ||
+		!slices.Equal(made.Unchecked, []rulebook.Member{rulebook.MemberAgent}) {
+		t.Errorf("in a test: %+v, %v", made, err)
+	}
+	if made, err = w.desk.Preview(t.Context(), trial()); err != nil || made.Result != rulebook.Deny {
+		t.Errorf("with the agent: %+v, %v", made, err)
 	}
 }
 

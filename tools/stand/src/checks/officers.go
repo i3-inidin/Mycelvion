@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"time"
 
@@ -36,7 +37,8 @@ func (c callers) officers(ctx context.Context) (*officers, error) {
 	return &officers{callers: c, first: first, second: second}, errors.Join(firstErr, secondErr)
 }
 
-// call lets one of the officers do something at K14 and returns the halt that it is about.
+// call lets one of the officers do something at K14 and returns the halt that it is about. Whoever confirms
+// or releases a halt looks at it first and says which revision they have seen.
 func (o *officers) call(
 	ctx context.Context, who *person, operation string, id wire.ID, body map[string]any,
 ) (found wire.ID, state string, err error) {
@@ -62,18 +64,22 @@ func (o *officers) ask(
 	defer end()
 	ctx, end = who.behind(ctx)
 	defer end()
-	input := client.Input{}
-	if body != nil {
-		input.Body = body
+	var found struct {
+		ID       wire.ID `json:"id"`
+		State    string  `json:"state"`
+		Revision int     `json:"revision"`
 	}
+	said := map[string]any{}
+	maps.Copy(said, body)
+	input := client.Input{Body: said}
 	if id != "" {
 		input.Path = map[string]string{"halt": string(id)}
+		if _, err := calls.Call(ctx, "getHalt", client.Input{Path: input.Path}, &found); err != nil {
+			return "", "", fmt.Errorf("look at the halt: %w", err)
+		}
+		said["revision"] = found.Revision
 	} else {
 		input.Header = http.Header{"Idempotency-Key": {string(wire.NewID())}}
-	}
-	var found struct {
-		ID    wire.ID `json:"id"`
-		State string  `json:"state"`
 	}
 	_, err = calls.Call(ctx, operation, input, &found)
 	return found.ID, found.State, err

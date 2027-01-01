@@ -32,7 +32,7 @@ func TestAPersonGetsToTheClient(t *testing.T) {
 	expected := signin.Grant{
 		Person: person, SignedIn: granted.SignedIn, Class: "1", Methods: []string{"pwd"},
 		Client: "s-k01-web", Redirect: wanted.Redirect, Nonce: wanted.Nonce, Scope: wanted.Scope,
-		Challenge: wanted.Challenge, Key: wanted.Key,
+		Challenge: wanted.Challenge, Key: wanted.Key, Assertion: bench.said.Assertion,
 	}
 	if !granted.SignedIn.Equal(bench.said.SignedIn) || !reflect.DeepEqual(granted, expected) {
 		t.Errorf("the code stands for %+v", granted)

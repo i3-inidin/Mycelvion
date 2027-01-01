@@ -28,6 +28,7 @@ stand [flags] check readiness  checks that the readiness check finds every unit 
 stand [flags] check web      checks that somebody can use the web application
 stand [flags] check wiring   checks that every component reaches every operation it may call
 stand [flags] check keys     checks that every component can use its keys, and nobody else
+stand [flags] check speed    measures how long a decision and an entry take
 stand [flags] check outages  checks what happens while a part of the platform is away
 stand [flags] check halts    measures how long a halt takes to stop every unit
 stand [flags] check revocations  measures how long somebody goes on who has lost the platform
@@ -136,6 +137,8 @@ func checked(
 		return checks.Wired(ctx, stand, units)
 	case "keys":
 		return checks.Keys(ctx, stand, units)
+	case "speed":
+		return checks.Speed(ctx, stand, units)
 	case "halts":
 		return checks.Halts(ctx, stand, units)
 	case "outages":

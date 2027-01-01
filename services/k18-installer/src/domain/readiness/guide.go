@@ -58,9 +58,9 @@ var guide = []entry{
 	{KeyStore, []int{2}, "The key store signs, and K18 serves all purposes with it",
 		"Set up the key store with one partition for K18 and another one for K22, each with its own login, " +
 			"switch its audit log on, and unseal it after every restart.", notYet},
-	{Storage, []int{4}, "The database lets nobody in without rights; the object storage can be written",
-		"Set up the database server and the object storage, with one database and one login for each unit " +
-			"that has one.", notYet},
+	{Storage, []int{4, 7}, "The database lets nobody in without rights; the object storage can be written",
+		"Set up the database server and the object storage. Then let mycelvion-installer prepare make a database " +
+			"and a login for each unit that has one.", notYet},
 	{Edge, []int{5}, "The public address has a certificate for its name that is valid for 30 more days",
 		"Enter the name in DNS and give K01 its certificate; K01 and K02 have the address as ISSUER.", notYet},
 	{Egress, nil, "The hosts outside that the installation needs can be reached",
@@ -101,8 +101,9 @@ var guide = []entry{
 			"confirm it with the place of the record.", forPeople},
 	{Chain, []int{7, 10}, "The evidence chain takes entries, signs them and gets time stamps without a gap",
 		"Look at the health of the units of K13 and at the notices there.", notYet},
-	{Events, []int{4}, "The event transport lets nobody in without rights, and every unit has its own",
-		"Set up the event transport with the rights and the streams that the descriptions of the units name.",
+	{Events, []int{4, 7}, "The event transport lets nobody in without rights, and every unit has its own",
+		"Set up the event transport with the rights that follow from the descriptions of the units. Then let " +
+			"mycelvion-installer prepare make the streams.",
 		notYet},
 	{QuestionPath, []int{12}, "A test person gets an answer with citations and evidence",
 		"Connect a source, let a test person sign in and ask a question about it.", notYet},

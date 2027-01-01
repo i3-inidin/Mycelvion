@@ -45,12 +45,14 @@ FROM declaration `
 WHERE id = $1 AND round = $2 AND state = 'open' AND until > $7`
 
 	// earlier finds what came to nothing in a run beside a declaration, the newest first. An action that K11
-	// does not know has no parameters and says nothing to the rules.
+	// does not know has no parameters and says nothing to the rules. A second attempt that a guardian has blocked
+	// ends without this result when the first one may have acted, so there the execution says it.
 	earlier = `SELECT d.record->>'action', d.record->>'target', d.record->>'params',
   CASE WHEN d.state = 'executed' THEN 'blocked' ELSE d.state END, coalesce(d.record->'decision'->>'step', '')
-FROM declaration d JOIN attempt a USING (plan, step, number)
+FROM declaration d JOIN attempt a USING (plan, step, number) LEFT JOIN execution e ON e.declaration = d.id
 WHERE d.run = $1 AND d.id <> $2 AND d.record ? 'params'
-  AND (d.state IN ('denied', 'rejected') OR d.state = 'executed' AND a.ending->>'result' = 'blocked')
+  AND (d.state IN ('denied', 'rejected') OR d.state = 'executed' AND
+    (a.ending->>'result' = 'blocked' OR e.record ? 'block_reason'))
 ORDER BY d.created DESC LIMIT $3`
 )
 
@@ -108,6 +110,8 @@ type ending struct {
 	Reason     string             `json:"reason,omitzero"`
 	Repeatable bool               `json:"repeatable,omitzero"`
 	Evidence   wire.EvidenceRef   `json:"evidence,omitzero"`
+	Action     string             `json:"action,omitzero"`
+	Tool       string             `json:"tool,omitzero"`
 	Params     wire.Hash          `json:"params,omitzero"`
 }
 

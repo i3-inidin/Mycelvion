@@ -70,7 +70,7 @@ func (l *ledger) Propose(_ context.Context, command halts.Command) (halts.Outcom
 }
 
 func (l *ledger) apply(command halts.Command) halts.Outcome {
-	command.At = wire.Now()
+	command.At, command.Form = wire.Now(), halts.Form
 	if command.Roles != nil {
 		l.taught = append(l.taught, *command.Roles)
 	}

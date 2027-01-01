@@ -53,10 +53,13 @@ func asPerson(parameters string) client.Input { return with(preview(parameters),
 // answer against the contract.
 func (s *stage) try(component string, by *attempt, input client.Input) (tried, string) {
 	s.t.Helper()
-	return s.tryFor("system.action-check", component, by, input)
+	if by != nil {
+		return s.tryFor(neighbourstest.Purpose, component, by, input)
+	}
+	return s.tryFor("system.action-check", component, nil, input)
 }
 
-// tryFor does the same for a purpose, which counts only without the token of somebody.
+// tryFor does the same with a purpose of its own.
 func (s *stage) tryFor(purpose, component string, by *attempt, input client.Input) (tried, string) {
 	s.t.Helper()
 	body, _ := input.Body.(map[string]any)
@@ -66,7 +69,7 @@ func (s *stage) tryFor(purpose, component string, by *attempt, input client.Inpu
 	tokens, call := client.Tokens(nil), callctx.NewCall(purpose)
 	if by != nil {
 		tokens = by
-		call.Purpose, call.Run, call.Token = neighbourstest.Purpose, by.run, &by.claims
+		call.Run, call.Token = by.run, &by.claims
 	}
 	calls := s.Client(component, client.Provider{Workload: "k11", Address: s.address, Contract: api.Action}, tokens)
 	ctx, cancel := callctx.With(s.t.Context(), call)
@@ -127,6 +130,9 @@ func TestWhoCanTryAnAction(t *testing.T) {
 		request   client.Input
 		refused   string
 	}{
+		"a test that does not say how":      {"k06-proxy", person, asPerson(lunch), "invalid.request"},
+		"a test beside a known agent":       {"k06-proxy", s.first(), underTest("supervised"), "invalid.request"},
+		"a person who says it is a test":    {"k01", person, underTest("supervised"), "invalid.request"},
 		"a test of an agent":                {"k06-proxy", s.first(), asPerson(lunch), ""},
 		"a person without the right":        {"k01", person, asPerson(lunch), "forbidden.denied"},
 		"a token and somebody else":         {"k06-proxy", s.first(), preview(lunch), "invalid.request"},
@@ -152,6 +158,37 @@ func TestWhoCanTryAnAction(t *testing.T) {
 	}
 	if made, refused := s.tryFor(neighbourstest.Purpose, "k07", nil, preview(lunch)); refused != "forbidden.denied" {
 		t.Errorf("for another purpose: %q, %+v", refused, made)
+	}
+}
+
+// underTest returns the request of K06 for an agent that has no pseudonym yet.
+func underTest(autonomy string) client.Input {
+	return with(asPerson(lunch), "under_test", map[string]any{
+		"purpose": neighbourstest.Purpose, "autonomy": autonomy,
+	})
+}
+
+// A test must not pass with an action that a session of the same agent could not have.
+func TestAnAgentInATestIsJudgedLikeInASession(t *testing.T) {
+	s := start(t)
+	principal := s.permit(callctx.Token{Subject: neighbourstest.Anna, Area: neighbourstest.Area}, wire.NewID())
+	made, refused := s.tryFor("system.agent-test", "k06-proxy", principal, underTest("supervised"))
+	if refused != "" || made.Result != "allow" {
+		t.Errorf("%q, %+v", refused, made)
+	}
+	made, refused = s.try("k06-proxy", principal, underTest("unattended"))
+	if refused != "" || made.Result != "deny" || made.Reason != "autonomy_too_high" {
+		t.Errorf("more autonomy than the tool is admitted for: %q, %+v", refused, made)
+	}
+	// Nobody knows the first one, and the second one is only for people.
+	for _, purpose := range []string{"leisure", "operations"} {
+		wrong := with(underTest("supervised"), "under_test", map[string]any{
+			"purpose": purpose, "autonomy": "supervised",
+		})
+		made, refused = s.try("k06-proxy", principal, wrong)
+		if refused != "" || made.Result != "deny" || made.Reason != "unknown_purpose" {
+			t.Errorf("for %s: %q, %+v", purpose, refused, made)
+		}
 	}
 }
 

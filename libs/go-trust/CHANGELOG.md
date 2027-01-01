@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+### Changed
+
+- The stand-in for K03 denies what a purpose rules out in every installation, whatever the test allows: a purpose that the shipped catalogue does not have, such as `system.*`, and one that is not for agents, for actions or for the data class of the resource. `Asked` has the purpose, and why it was denied.
+
 ### Added
 
 - Package `lost`: ends what the chain has a beginning of but no end, for all components that announce what they do.

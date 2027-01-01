@@ -14,5 +14,9 @@
   "publishes": "k20.events.v1",
   "database": true,
   "outside": "The one tool that its configuration names",
-  "configuration": "k20.configuration.v1"
+  "configuration": "k20.configuration.v1",
+  "senders": {
+    "named_in": "senders",
+    "port": 8444
+  }
 }

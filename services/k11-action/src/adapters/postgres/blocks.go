@@ -24,6 +24,12 @@ const (
 	// followedAttempt needs a statement of its own after lockAttempt: one that waits for the lock does not see
 	// the attempt that has begun in the meantime.
 	followedAttempt = "SELECT EXISTS (SELECT FROM attempt WHERE plan = $1 AND step = $2 AND number > $3)"
+	// firstAttempt finds the end of the first attempt, and whether the guardian that got its action has said
+	// that it has sent nothing.
+	firstAttempt = `SELECT ending, EXISTS (
+  SELECT FROM declaration d JOIN execution e ON e.declaration = d.id JOIN block b ON b.declaration = d.id
+  WHERE (d.plan, d.step, d.number) = (a.plan, a.step, a.number) AND b.guardian = e.record->>'guardian')
+FROM attempt a WHERE plan = $1 AND step = $2 AND number = 1`
 	// resolveExecution stores an outcome that nobody knew before. The entry about it follows.
 	resolveExecution = `UPDATE execution SET state = $2, record = $3, parameters = NULL, evidence = NULL
 WHERE id = $1 AND state = 'unresolved'`
@@ -63,7 +69,7 @@ func (e *Executions) Blocked(ctx context.Context, said execution.Block) error {
 		if err != nil {
 			return err
 		}
-		followed, err := lockStep(ctx, tx, declared.Attempt)
+		other, err := lockStep(ctx, tx, declared.Attempt)
 		if err != nil {
 			return err
 		}
@@ -77,7 +83,7 @@ func (e *Executions) Blocked(ctx context.Context, said execution.Block) error {
 			return err
 		}
 		var resolved execution.Execution
-		resolved, doubt = found[0].Resolved(said, followed, e.beside.Now())
+		resolved, doubt = found[0].Resolved(said, other, e.beside.Now())
 		if doubt != nil || resolved.State == found[0].State {
 			return nil
 		}
@@ -89,15 +95,37 @@ func (e *Executions) Blocked(ctx context.Context, said execution.Block) error {
 	return doubt
 }
 
-// lockStep locks an attempt against its outcome and against a second attempt, and reports whether that one has
-// begun.
-func lockStep(ctx context.Context, tx pgx.Tx, at declaration.Attempt) (followed bool, err error) {
+// lockStep locks an attempt against its outcome and against a second attempt, and returns what the other attempt
+// of the step means for it.
+func lockStep(ctx context.Context, tx pgx.Tx, at declaration.Attempt) (other execution.Beside, err error) {
 	step := []any{string(at.Plan), at.Step, at.Number}
 	if _, err := tx.Exec(ctx, lockAttempt, step...); err != nil {
-		return false, err
+		return other, err
 	}
-	err = tx.QueryRow(ctx, followedAttempt, step...).Scan(&followed)
-	return followed, err
+	if err := tx.QueryRow(ctx, followedAttempt, step...).Scan(&other.Followed); err != nil {
+		return other, err
+	}
+	other.MayHaveActed, err = firstMayHaveActed(ctx, tx, at)
+	return other, err
+}
+
+// firstMayHaveActed reports whether an attempt is the second one of its step and the first one may have acted.
+func firstMayHaveActed(ctx context.Context, tx pgx.Tx, at declaration.Attempt) (bool, error) {
+	if at.Number == 1 {
+		return false, nil
+	}
+	var first *ending
+	var stopped bool
+	err := tx.QueryRow(ctx, firstAttempt, string(at.Plan), at.Step).Scan(&first, &stopped)
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && first == nil {
+		// A second attempt cites the end of the first one, so without it nobody knows.
+		return true, nil
+	}
+	if err != nil {
+		return true, err
+	}
+	known := stopped && first.Result == declaration.Unresolved
+	return declaration.End(*first).MayHaveActed() && !known, nil
 }
 
 // resolve stores the outcome that a guardian has cleared up.

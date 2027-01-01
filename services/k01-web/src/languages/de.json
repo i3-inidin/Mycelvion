@@ -22,6 +22,7 @@
     "sign_in": "Anmelden",
     "sign_out": "Abmelden",
     "still_in": "Sie sind noch angemeldet.",
+    "perhaps_in": "Es ist noch nicht bekannt, ob Sie abgemeldet sind. Die Anwendung fragt die Plattform danach.",
     "left": {
       "heading": "Sie haben sich abgemeldet",
       "text": "Bei Ihrer Organisation sind Sie vielleicht noch angemeldet. An einem Gerät, das auch andere benutzen, melden Sie sich bitte auch dort ab."

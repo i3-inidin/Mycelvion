@@ -12,8 +12,9 @@ type Installation struct {
 	// Name is the name of the installation in the certificates of its units.
 	Name  string
 	Units []Unit
-	// Events are host and port of the event transport; empty when nobody has written it down.
-	Events string
+	// Database and Events are host and port of the database server and of the event transport; empty when nobody
+	// has written them down.
+	Database, Events string
 }
 
 // Unit is something that answers with a certificate of K22: a unit, or a program that is not ours, at its

@@ -261,6 +261,26 @@ $defs:
       judge:
         description: Model that judged the rubrics; missing if no judge has looked at one
         allOf: [{ $ref: "k10-model.schemas.yaml#/$defs/ModelId" }]
+      untested:
+        description: >
+          What counts for the agent in operation and what these tests do not show, with the cases in which it
+          came to that. Whoever admits the agent should know it. Missing in a report from before 0.10.0
+        type: array
+        items: { $ref: "#/$defs/UntestedIn" }
+      untested_models:
+        description: Models of the definition that no test of the run has used. Missing as untested
+        type: array
+        items: { $ref: "k10-model.schemas.yaml#/$defs/ModelId" }
+  UntestedIn:
+    type: object
+    required: [what, cases]
+    properties:
+      what: { $ref: "k06-runtime.schemas.yaml#/$defs/UntestedKind" }
+      cases:
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items: { $ref: "k08-test-case.schema.yaml#/$defs/CaseId" }
   Coverage:
     description: Share of the tools, action types and untrusted sources of the definition that have a case
     type: object

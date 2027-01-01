@@ -51,7 +51,7 @@ type Session struct {
 	Idle time.Duration
 }
 
-// Opened is a session that has just begun, with what only its id_token says.
+// Opened is a session that has just begun, with what is known about its sign-in.
 type Opened struct {
 	Session
 
@@ -59,6 +59,8 @@ type Opened struct {
 	Class   string
 	Methods []string
 	Nonce   string
+	// Assertion is the hash of what the IDM has said about the sign-in.
+	Assertion wire.Hash
 }
 
 // Sessions has the sessions of people. Its errors wrap ErrNoSession when there is none.

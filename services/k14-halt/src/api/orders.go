@@ -59,13 +59,20 @@ func (s *Service) orderHalt(ctx context.Context, request *server.Request) (*serv
 
 // confirmHalt takes the consent of the second person to a halt.
 func (s *Service) confirmHalt(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	halt, err := s.people.Confirm(ctx, request.Call, wire.ID(request.Path["halt"]))
+	var body struct {
+		Revision int `json:"revision"`
+	}
+	if err := request.Decode(&body); err != nil {
+		return nil, err
+	}
+	halt, err := s.people.Confirm(ctx, request.Call, wire.ID(request.Path["halt"]), body.Revision)
 	return answer(http.StatusOK, halt, err)
 }
 
 // releaseHalt takes a person's consent to the end of a halt.
 func (s *Service) releaseHalt(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	var body struct {
+		Revision      int    `json:"revision"`
 		Justification string `json:"justification"`
 		Minutes       int    `json:"observation_minutes"`
 	}
@@ -73,7 +80,7 @@ func (s *Service) releaseHalt(ctx context.Context, request *server.Request) (*se
 		return nil, err
 	}
 	halt, err := s.people.Release(ctx, request.Call, wire.ID(request.Path["halt"]), orders.Consent{
-		Justification: body.Justification, Minutes: body.Minutes,
+		Revision: body.Revision, Justification: body.Justification, Minutes: body.Minutes,
 	})
 	return answer(http.StatusOK, halt, err)
 }

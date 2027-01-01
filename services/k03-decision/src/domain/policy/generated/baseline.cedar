@@ -1,6 +1,6 @@
 // K03 baseline policy set (tier "baseline"), shipped and signed with the product release.
 // Only forbid rules. Customer policy sets cannot weaken them (Cedar: forbid wins).
-// K03 LLD, section 5.1. Version: 10. Licence: AGPL-3.0-only
+// K03 LLD, section 5.1. Version: 11. Licence: AGPL-3.0-only
 
 @id("baseline.area.principal")
 @reason("I-15")
@@ -53,6 +53,17 @@ when { !context.purpose.paths.contains(context.path) };
 @reason("I-04")
 forbid (principal, action, resource)
 when { resource has data_class && !context.purpose.data_classes.contains(resource.data_class) };
+
+// A component asks models in the tests of agents, and nothing else. A model has no data class of its own, so
+// the class of the input counts here.
+@id("baseline.purpose.agent-test")
+@reason("K08 LLD 4.3: test data only")
+forbid (principal, action, resource)
+when { context.purpose == Mycelvion::Purpose::"agent-test" }
+unless {
+  principal is Mycelvion::Service && action == Mycelvion::Action::"model.use" &&
+  context has data_class && context.purpose.data_classes.contains(context.data_class)
+};
 
 @id("baseline.personal-store.owner")
 @reason("I-13")

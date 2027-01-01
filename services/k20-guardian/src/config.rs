@@ -173,7 +173,7 @@ impl Document {
 mod tests {
     use serde_json::{Value, json};
 
-    use super::{Document, Limits};
+    use super::{Document, LISTEN, Limits};
 
     /// The document of the test installation.
     const DOCUMENT: &str = include_str!("../tests/configuration.json");
@@ -183,6 +183,18 @@ mod tests {
         let mut document: Value = serde_json::from_str(DOCUMENT).unwrap();
         *document.pointer_mut(place).unwrap() = value;
         Document::read(document.to_string().as_bytes()).map_err(|error| error.to_string())
+    }
+
+    /// The installation opens the way of the senders by what the description says.
+    #[test]
+    fn the_description_says_where_the_senders_come_and_who_they_are() {
+        let unit: Value = serde_json::from_str(include_str!("../unit.json")).unwrap();
+        let senders = &unit["senders"];
+        assert_eq!(LISTEN, format!(":{}", senders["port"]));
+        let document: Value = serde_json::from_str(DOCUMENT).unwrap();
+        let read = Document::read(DOCUMENT.as_bytes()).unwrap();
+        let named_in = senders["named_in"].as_str().unwrap();
+        assert_eq!(document[named_in], json!(read.senders));
     }
 
     #[test]
