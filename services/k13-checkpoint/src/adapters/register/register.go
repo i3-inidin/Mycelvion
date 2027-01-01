@@ -82,20 +82,25 @@ func (r *Register) Find(ctx context.Context, epoch, size uint64) (checkpoints.Si
 func (r *Register) Add(
 	ctx context.Context, after checkpoints.Tree, next checkpoints.Signed, changes ...checkpoints.KeyChange,
 ) error {
-	entries := make([]stamps.Entry, len(changes))
-	for index, change := range changes {
-		entries[index] = stamps.Entry{Type: checkpoints.KeyChangeType, Fields: change}
-	}
 	err := r.follow(ctx, after, func(tx pgx.Tx) error {
 		if err := insert(ctx, tx, next, ""); err != nil {
 			return err
 		}
-		return put(ctx, tx, entries)
+		return put(ctx, tx, entriesOf(changes))
 	})
 	if err != nil {
 		return fmt.Errorf("add the checkpoint of size %d: %w", next.Size, err)
 	}
 	return nil
+}
+
+// entriesOf returns the entries about changes of the key.
+func entriesOf(changes []checkpoints.KeyChange) []stamps.Entry {
+	entries := make([]stamps.Entry, len(changes))
+	for index, change := range changes {
+		entries[index] = stamps.Entry{Type: checkpoints.KeyChangeType, Fields: change}
+	}
+	return entries
 }
 
 // follow makes a change if the last checkpoint is still that of a tree. Whoever comes second waits here, and then

@@ -112,16 +112,24 @@ func (c callers) replaced(ctx context.Context, operator *user, old []string) err
 	})
 	faults := []error{err}
 	for _, id := range halted {
-		var released struct {
-			State string `json:"state"`
-		}
-		err := operator.call(ctx, "operations", "releaseHalt", client.Input{
-			Path: map[string]string{"halt": string(id)},
-			Body: map[string]any{"justification": justice, "observation_minutes": 1},
-		}, &released)
-		faults = append(faults, inState(released.State, "observation", err))
+		faults = append(faults, operator.releases(ctx, id))
 	}
 	return errors.Join(faults...)
+}
+
+// releases ends a halt as somebody does who looks at it first and then says which revision they have seen.
+func (u *user) releases(ctx context.Context, id wire.ID) error {
+	var halt struct {
+		State    string `json:"state"`
+		Revision int    `json:"revision"`
+	}
+	path := map[string]string{"halt": string(id)}
+	if err := u.call(ctx, "operations", "getHalt", client.Input{Path: path}, &halt); err != nil {
+		return err
+	}
+	body := map[string]any{"justification": justice, "observation_minutes": 1, "revision": halt.Revision}
+	err := u.call(ctx, "operations", "releaseHalt", client.Input{Path: path, Body: body}, &halt)
+	return inState(halt.State, "observation", err)
 }
 
 // changed checks that the evidence chain says since when other keys sign its checkpoints, and instead of which.
@@ -135,8 +143,9 @@ func (c callers) changed(ctx context.Context, since time.Time, old []string) err
 	var page struct {
 		Entries []struct {
 			Fields struct {
-				Locked []string `json:"locked_keys"`
-				Keys   []string `json:"keys"`
+				Locked    []string `json:"locked_keys"`
+				Keys      []string `json:"keys"`
+				Confirmed bool     `json:"confirmed"`
 			} `json:"fields"`
 		} `json:"entries"`
 	}
@@ -150,7 +159,7 @@ func (c callers) changed(ctx context.Context, since time.Time, old []string) err
 			return fmt.Errorf("%d entries about a new key for checkpoints", len(page.Entries))
 		}
 		said := page.Entries[0].Fields
-		if len(said.Keys) != len(old) || len(said.Locked) != len(old) ||
+		if !said.Confirmed || len(said.Keys) != len(old) || len(said.Locked) != len(old) ||
 			slices.ContainsFunc(old, func(key string) bool { return !slices.Contains(said.Locked, key) }) {
 			return fmt.Errorf("the entry about the new keys says %+v, and %q were locked", said, old)
 		}

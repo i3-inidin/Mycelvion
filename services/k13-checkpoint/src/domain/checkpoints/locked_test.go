@@ -3,6 +3,7 @@ package checkpoints_test
 import (
 	"context"
 	"slices"
+	"strconv"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -92,7 +93,8 @@ func TestANewKeyGoesOnFromACheckpointByALockedOne(t *testing.T) {
 					locked[index] = key.KeyID
 				}
 				if change.Epoch != 1 || change.Size != 8 || change.Root != last.Root || change.LockedAt.IsZero() ||
-					change.Signed.IsZero() || change.Instance != "k18-0" || change.Hash == "" ||
+					!change.Confirmed || change.Record == nil || change.Signed.IsZero() ||
+					change.Instance != "k18-0" || change.Hash == "" ||
 					!slices.Equal(change.Locked, locked) ||
 					!slices.Equal(change.Keys, []string{of.keys.Keys[0].KeyID, of.keys.Keys[1].KeyID}) {
 					t.Errorf("change %+v", change)
@@ -218,17 +220,58 @@ func TestWhatWasKeptOutsideCountsAlsoWithALockedKey(t *testing.T) {
 	})
 }
 
-// Two people confirm the new epoch, so nobody has to confirm the last checkpoint of the one before.
-func TestANewEpochFollowsACheckpointByALockedKey(t *testing.T) {
+// Two people confirm the new epoch, so it also begins when K18 has no record. But then the evidence chain says that
+// nobody knows who has signed the checkpoints from which it goes on: the last one, and the one about what came back.
+func TestANewEpochSaysWhetherK18HasConfirmedWhatItFollows(t *testing.T) {
+	for _, isConfirmed := range []bool{true, false} {
+		t.Run(strconv.FormatBool(isConfirmed), func(t *testing.T) {
+			of := newStage(t)
+			after(t, of, func(t *testing.T, running *checkpoints.Signer) {
+				of.rotate(t)
+				if !isConfirmed {
+					of.set(func() { of.made = nil })
+				}
+				of.restore(t, 10, nil)
+				time.Sleep(soon)
+				of.expect(t, running, checkpoints.Ready, []uint64{8, 10, 12, 1}, of.createdIn(1, 10), of.created(1))
+				of.mu.Lock()
+				defer of.mu.Unlock()
+				if len(of.changes) != 2 || of.changes[0].Size != 12 || of.changes[1].Size != 8 {
+					t.Fatalf("changes %+v", of.changes)
+				}
+				for _, change := range of.changes {
+					if change.Confirmed != isConfirmed || (change.Record != nil) != isConfirmed || change.Epoch != 1 ||
+						len(change.Locked) != 2 || len(change.Keys) != 2 || change.Keys[0] != of.keys.Keys[0].KeyID {
+						t.Errorf("change %+v", change)
+					}
+				}
+			})
+		})
+	}
+}
+
+func TestNoEpochBeginsBeforeK18HasAnswered(t *testing.T) {
 	of := newStage(t)
 	after(t, of, func(t *testing.T, running *checkpoints.Signer) {
 		of.rotate(t)
-		of.set(func() { of.made = nil })
+		of.set(func() { of.down = "confirm" })
 		of.restore(t, 10, nil)
+		time.Sleep(3 * soon)
+		of.expect(t, running, checkpoints.Delayed, []uint64{8, 12})
+		of.set(func() { of.down = "" })
 		time.Sleep(soon)
 		of.expect(t, running, checkpoints.Ready, []uint64{8, 10, 12, 1}, of.createdIn(1, 10), of.created(1))
-		if len(of.changes) != 0 {
-			t.Errorf("changes %+v", of.changes)
-		}
+	})
+}
+
+// K18 does not even know that a key was locked. Nobody can say then what is genuine, and an epoch does not help.
+func TestNoEpochFollowsACheckpointByAKeyThatNobodyKnows(t *testing.T) {
+	of := newStage(t)
+	after(t, of, func(t *testing.T, running *checkpoints.Signer) {
+		of.rotate(t)
+		of.set(func() { of.locked = nil })
+		of.restore(t, 10, nil)
+		time.Sleep(3 * soon)
+		of.haltedBy(t, running, 2, unconfirmed)
 	})
 }

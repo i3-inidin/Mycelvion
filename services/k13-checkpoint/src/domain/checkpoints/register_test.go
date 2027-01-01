@@ -104,6 +104,7 @@ func (s *stage) Cross(_ context.Context, crossing checkpoints.Crossing) error {
 	for _, next := range crossing.Checkpoints {
 		s.insert(next)
 	}
+	s.changes = append(s.changes, crossing.Changes...)
 	return nil
 }
 

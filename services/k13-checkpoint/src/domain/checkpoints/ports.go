@@ -91,6 +91,8 @@ type Crossing struct {
 	// Checkpoints are those that come with the change: that of what is left of the closed epoch, and the
 	// first one of the new epoch. One that is there already is left out.
 	Checkpoints []Signed
+	// Changes are about the checkpoints by a locked key from which the signing goes on.
+	Changes []KeyChange
 }
 
 // KeyChangeType is the type of the entry about a change of the key.
@@ -108,7 +110,14 @@ type KeyChange struct {
 	LockedAt wire.Timestamp `json:"locked_at"`
 	// Keys have signed the next checkpoint.
 	Keys []string `json:"keys"`
-	// Signed and what follows name the entry in the journal of K18 about the last checkpoint by the locked key.
+	// Confirmed says that K18 has made the signatures of the last checkpoint by the locked key. Without that only a new
+	// epoch goes on from one, because two people look at it. There is no Record then, and nobody knows who has signed.
+	Confirmed bool `json:"confirmed"`
+	*Record
+}
+
+// Record is the entry in the journal of K18 about a checkpoint.
+type Record struct {
 	Signed   wire.Timestamp `json:"signed_at"`
 	Instance string         `json:"journal_instance"`
 	Sequence uint64         `json:"journal_sequence"`
@@ -130,7 +139,8 @@ type Register interface {
 	// ErrContradiction.
 	Keep(ctx context.Context, known Known) error
 	// Cross adds what comes with a new epoch, all or nothing, and returns ErrOvertaken like Add. If the epoch
-	// before has ended in another way already, the error is ErrContradiction.
+	// before has ended in another way already, the error is ErrContradiction. The changes of the key are written down
+	// as Add does.
 	Cross(ctx context.Context, crossing Crossing) error
 	// Closed returns how an epoch has ended, or ErrNotFound.
 	Closed(ctx context.Context, epoch uint64) (Closed, error)

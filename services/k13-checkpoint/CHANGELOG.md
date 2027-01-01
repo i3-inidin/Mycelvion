@@ -19,7 +19,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The first entry of a new epoch counts only when `k13-acceptor` of this installation has written it.
 - `latestCheckpoint` can be limited to an epoch (`epoch`) and to trees of a size (`within`).
 - The entry `k13.timestamp` names the epoch of its checkpoint.
-- After a halt of the key for checkpoints the signing goes on: K18 confirms that it has signed the last checkpoint by the locked key, the new key signs the next one, and the entry `system.checkpoint_key` says so. Without a record in K18 the unit halts with the new reason `checkpoint_key`. A last checkpoint by a key that K18 does not know gives the same reason now; before, the unit was `delayed` for good.
+- After a halt of the key for checkpoints the signing goes on: K18 confirms that it has signed the last checkpoint by the locked key, the new key signs the next one, and the entry `system.checkpoint_key` says so. Without a record in K18 the unit halts with the new reason `checkpoint_key`. Only a new epoch begins without one, and then the log and the entry (`confirmed: false`) say so. A last checkpoint by a key that K18 does not know gives the same reason now; before, the unit was `delayed` for good.
 
 ### Fixed
 

@@ -123,6 +123,8 @@ type Chain struct {
 	waits bool
 	// foreign is the last release that somebody else than K14 has written while the epoch waits, or nil.
 	foreign error
+	// doubtful are the checkpoints by a locked key that K18 does not confirm and that the epoch has begun after.
+	doubtful []Signed
 	// halt is why no entries are taken, or nil, since is when that began; stopped is closed when it
 	// begins.
 	halt    *Halt

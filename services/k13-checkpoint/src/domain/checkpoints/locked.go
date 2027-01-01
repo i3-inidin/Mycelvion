@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
@@ -67,11 +68,52 @@ func (s *Signer) confirm(ctx context.Context, last Tree, opened checkpoint.Opene
 	if err != nil {
 		return KeyChange{}, err
 	}
-	change := KeyChange{
-		Epoch: last.Epoch, Size: last.Size, Root: last.Root, Signed: wire.At(confirmed.At),
-		Instance: confirmed.Instance, Sequence: confirmed.Sequence, Hash: wire.Hash(confirmed.Hash),
+	change, err := changeFrom(last, opened.Locked)
+	change.Confirmed, change.Record = true, &Record{
+		Signed: wire.At(confirmed.At), Instance: confirmed.Instance, Sequence: confirmed.Sequence,
+		Hash: wire.Hash(confirmed.Hash),
 	}
-	for _, key := range opened.Locked {
+	return change, err
+}
+
+// account asks K18 about a checkpoint from which a new epoch goes on, if a key of it is locked. Two people confirm the
+// epoch, so it begins also when K18 has no record of the signatures. But they have to know that, so the change of the
+// key says so. When K18 does not answer, nothing begins.
+func (s *Signer) account(ctx context.Context, crossing *Crossing, last Signed, opened checkpoint.Opened) error {
+	isKnown := slices.ContainsFunc(crossing.Changes, func(change KeyChange) bool {
+		return change.Epoch == last.Epoch && change.Size == last.Size
+	})
+	if len(opened.Locked) == 0 || isKnown {
+		return nil
+	}
+	change, err := s.confirm(ctx, last.Tree, opened)
+	if errors.Is(err, ErrUnconfirmed) {
+		change, err = changeFrom(last.Tree, opened.Locked)
+	}
+	if err != nil {
+		return err
+	}
+	crossing.Changes = append(crossing.Changes, change)
+	return nil
+}
+
+// tell writes to the log from which checkpoints by a locked key the signing has gone on.
+func (s *Signer) tell(changes []KeyChange) {
+	for _, change := range changes {
+		if change.Confirmed {
+			s.log.Warn("K18 has confirmed the last checkpoint by a locked key, a new one goes on", "entries",
+				change.Size)
+			continue
+		}
+		s.log.Error("a new epoch has begun after a checkpoint by a locked key that K18 has no record of; nobody "+
+			"knows whether that is genuine", "entries", change.Size)
+	}
+}
+
+// changeFrom returns what is known about a checkpoint by locked keys without the journal of K18.
+func changeFrom(last Tree, locked []jose.LockedKey) (KeyChange, error) {
+	change := KeyChange{Epoch: last.Epoch, Size: last.Size, Root: last.Root}
+	for _, key := range locked {
 		if key.At.IsZero() {
 			return KeyChange{}, fmt.Errorf("K18 is still locking the key %.120q of the last checkpoint", key.KeyID)
 		}
@@ -83,13 +125,13 @@ func (s *Signer) confirm(ctx context.Context, last Tree, opened checkpoint.Opene
 	return change, nil
 }
 
-// namesOf returns the references of keys.
-func namesOf(keys []jose.PublicKey) []string {
-	names := make([]string, len(keys))
-	for index, key := range keys {
-		names[index] = key.KeyID
+// signedBy completes changes with the keys of the checkpoint that comes next.
+func signedBy(changes []KeyChange, keys []jose.PublicKey) {
+	for index := range changes {
+		for _, key := range keys {
+			changes[index].Keys = append(changes[index].Keys, key.KeyID)
+		}
 	}
-	return names
 }
 
 // isSame reports whether two keys are the same, whatever they are called.

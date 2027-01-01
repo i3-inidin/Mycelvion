@@ -91,9 +91,7 @@ func (s *Signer) follow(ctx context.Context, last Signed, tree Tree) error {
 	if err != nil {
 		return err
 	}
-	for index := range changes {
-		changes[index].Keys = namesOf(signed.Keys)
-	}
+	signedBy(changes, signed.Keys)
 	return s.add(ctx, last.Tree, signed, changes...)
 }
 
@@ -232,9 +230,7 @@ func (s *Signer) add(ctx context.Context, after Tree, signed Signed, changes ...
 	if err != nil {
 		return err
 	}
-	for _, change := range changes {
-		s.log.Warn("K18 has confirmed the last checkpoint by a locked key, a new one goes on", "entries", change.Size)
-	}
+	s.tell(changes)
 	s.announce(ctx, signed)
 	return nil
 }

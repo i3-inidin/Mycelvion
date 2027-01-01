@@ -188,6 +188,7 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 | L21-6 | During a halt of the installation, and while the state of K14 is unknown, K03 halts every decision except those about halts (K03 LLD, evaluation). So nobody can read then what has happened | K03 decides about `incident.read` and `incident.manage` then as well |
 | L21-7 | Closed incidents, reports and notes, and the people whom they name, have no end of retention | A time that the configuration sets; before the end K21 asks K17 for legal holds |
 | L21-8 | After a restore the database has again what was erased since the backup, and nobody tells K21 whose data that was: the entry `k21.erasure` does not name the person | Built in K17 and `libs/go-privacy` (K17 LLD 3.6): K17 names to a holder the erasures that it has confirmed since a time, and the library repeats them. K21 still has to wait for that before it answers |
+| L21-9 | K21 opens an incident when K13 halts with the reason `consistency`, and not for `checkpoint_key` (`k13.halted`, K13 LLD 4.1). That reason says that K18 has no record of the last checkpoint and that its key is locked or unknown: the checkpoint can be forged, or K18 can have come back older than it | Open one for both reasons, with the same severity, because this is as serious as a broken chain until somebody knows better. K13 repeats the event every 5 s, so one halt stays one incident |
 
 ---
 

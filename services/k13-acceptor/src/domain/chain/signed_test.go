@@ -203,5 +203,8 @@ func TestAnEpochBeginsAlsoWhenK18HasNoRecord(t *testing.T) {
 		if said := over.next.beginning(t); said.LostFrom != 2 || said.LostTo != 3 {
 			t.Errorf("it says %+v", said)
 		}
+		for _, size := range []string{"of 1 entries of epoch 1", "of 4 entries of epoch 1"} {
+			names(t, running, size) // the first is about what came back, and the other one about lost entries
+		}
 	})
 }

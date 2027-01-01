@@ -101,8 +101,8 @@ func TestAChangeOfTheKeyComesWithItsCheckpoint(t *testing.T) {
 	change := checkpoints.KeyChange{
 		Epoch: 1, Size: 8, Root: wire.SHA256(nil),
 		Locked: []string{"k13.checkpoint/classical@1"}, LockedAt: at,
-		Keys: []string{"k13.checkpoint/classical@2"}, Signed: at,
-		Instance: "k18-0", Sequence: 7, Hash: wire.SHA256(nil),
+		Keys: []string{"k13.checkpoint/classical@2"}, Confirmed: true,
+		Record: &checkpoints.Record{Signed: at, Instance: "k18-0", Sequence: 7, Hash: wire.SHA256(nil)},
 	}
 	if err := register.Add(t.Context(), checkpoints.Tree{}, second, change); !errors.Is(err, checkpoints.ErrOvertaken) {
 		t.Errorf("after another checkpoint: %v", err)
@@ -113,7 +113,7 @@ func TestAChangeOfTheKeyComesWithItsCheckpoint(t *testing.T) {
 	empty := string(wire.SHA256(nil))
 	entry := `system.checkpoint_key@1 {"epoch":1,"size":8,"root":"` + empty +
 		`","locked_keys":["k13.checkpoint/classical@1"],"locked_at":"2026-12-31T12:00:00.000Z",` +
-		`"keys":["k13.checkpoint/classical@2"],"signed_at":"2026-12-31T12:00:00.000Z",` +
+		`"keys":["k13.checkpoint/classical@2"],"confirmed":true,"signed_at":"2026-12-31T12:00:00.000Z",` +
 		`"journal_instance":"k18-0","journal_sequence":7,"journal_hash":"` + empty + `"}`
 	if entries := register.Stamps().written(t); !slices.Equal(entries, []string{entry}) {
 		t.Errorf("entries %q", entries)

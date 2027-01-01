@@ -87,10 +87,15 @@ A halt ends by itself only when the comparison is right again, for example after
 
 **`halted` with the reason `checkpoint_key`** says that K18 has no record of the last checkpoint, and that its key is locked or unknown. `k13-acceptor` halts for the same reason when it starts. There are two explanations, and the unit cannot tell them apart:
 
-- **K18 is older than the checkpoint**, after a restore of its database or when a standby took over that did not have everything yet. Put a newer state of it back. As soon as K18 finds the signatures, everything goes on by itself.
+- **K18 is older than the checkpoint**, after a restore of its database or when a standby took over that did not have everything yet. Put a newer state of it back, with the storage of its key store from the same backup. As soon as K18 finds the signatures, everything goes on by itself.
 - **Somebody else has signed the checkpoint** and written it into the register. This is an incident. Compare it with the checkpoints that were kept outside, and with the last time stamp.
 
-Delete nothing from the register. A database without checkpoints would only hide that the log is not compared with anything. If entries are lost as well, LLD 6.1 says how to go on.
+Delete nothing from the register. A database without checkpoints would only hide that the log is not compared with anything. What is possible when there is no newer state of K18:
+
+| | No entries are lost | Entries are lost as well |
+|---|---|---|
+| **The key is locked**, and K18 has no record | K13 stays halted | A new epoch can begin (LLD 6.1). The log has the error `a new epoch has begun after a checkpoint by a locked key that K18 has no record of`, and the evidence chain the entry `system.checkpoint_key` with `confirmed: false`. The readiness report of `k13-acceptor` says so as long as the epoch waits for the two people |
+| **K18 does not know the key at all** | K13 stays halted | K13 stays halted, and no epoch begins (LLD, L13-15). There is no setting against it |
 
 **Keep checkpoints outside of the installation.** After log and register came back from the same backup, they fit together, and nothing inside shows which entries are lost. So fetch these two answers regularly, for example every hour, and keep the last ones where neither the administrators nor the backup of the installation can change them. No certificate is needed for that:
 

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -68,12 +69,11 @@ func (s *Signer) cross(ctx context.Context, last Signed, tree Tree) error {
 	if err != nil {
 		return err
 	}
-	if err := s.admits(ctx, published, said); err != nil {
+	crossing := Crossing{Closed: said.closes(), After: last.Tree}
+	if err := s.admits(ctx, published, said, &crossing); err != nil {
 		return err
 	}
-	closed := said.closes()
-	signed, err := s.remains(ctx, published, closed.Restored)
-	if err != nil {
+	if err := s.remains(ctx, published, &crossing); err != nil {
 		return err
 	}
 	if last.Epoch == tree.Epoch {
@@ -81,20 +81,32 @@ func (s *Signer) cross(ctx context.Context, last Signed, tree Tree) error {
 	} else {
 		var first Signed
 		first, err = s.seal(ctx, published, tree)
-		signed = append(signed, first)
+		crossing.Checkpoints = append(crossing.Checkpoints, first)
 	}
 	if err != nil {
 		return err
 	}
-	err = s.ports.Register.Cross(ctx, Crossing{Closed: closed, After: last.Tree, Checkpoints: signed})
+	return s.enter(ctx, said, crossing)
+}
+
+// enter gives the register a new epoch and tells the others.
+func (s *Signer) enter(ctx context.Context, said restore, crossing Crossing) error {
+	if len(crossing.Checkpoints) == 0 {
+		crossing.Changes = nil // nothing was signed, so nothing goes on from them
+	} else {
+		signedBy(crossing.Changes, crossing.Checkpoints[0].Keys)
+	}
+	err := s.ports.Register.Cross(ctx, crossing)
 	if errors.Is(err, ErrOvertaken) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	s.log.Warn("a new epoch has begun, because a restore has lost entries", "count", closed.Reached-said.LostFrom)
-	s.announce(ctx, signed...)
+	s.log.Warn("a new epoch has begun, because a restore has lost entries", "count",
+		crossing.Reached-said.LostFrom)
+	s.tell(crossing.Changes)
+	s.announce(ctx, crossing.Checkpoints...)
 	return nil
 }
 
@@ -129,11 +141,14 @@ func (s *Signer) begins(ctx context.Context, tree Tree) (restore, error) {
 
 // admits checks that an epoch says no less than the register knows about what is lost. It may say more: the acceptor
 // may still know of entries that were never signed, and a register can be restored as well.
-func (s *Signer) admits(ctx context.Context, published jose.KeySet, said restore) error {
-	closed := said.closes()
+func (s *Signer) admits(ctx context.Context, published jose.KeySet, said restore, crossing *Crossing) error {
+	closed := crossing.Closed
 	before, err := s.find(ctx, Which{Epoch: closed.Restored.Epoch})
 	if err == nil && before.Size > 0 {
-		_, err = s.check(published, before)
+		var opened checkpoint.Opened
+		if opened, err = s.check(published, before); err == nil {
+			err = s.account(ctx, crossing, before, opened)
+		}
 	}
 	if err != nil {
 		return err
@@ -176,27 +191,44 @@ func (s *Signer) witnesses(ctx context.Context, said restore) error {
 	return nil
 }
 
-// remains proves that what came back contains the last checkpoint about as many entries or fewer. It returns the
-// checkpoint of what came back, or none if there is one already or if nothing came back.
-func (s *Signer) remains(ctx context.Context, published jose.KeySet, restored Tree) ([]Signed, error) {
+// remains proves that what came back contains the last checkpoint about as many entries or fewer. It adds the
+// checkpoint of what came back, unless there is one already or nothing came back.
+func (s *Signer) remains(ctx context.Context, published jose.KeySet, crossing *Crossing) error {
+	restored := crossing.Restored
 	if restored.Size == 0 {
 		if restored.Root != Nothing {
-			return nil, fmt.Errorf("%w: a tree without entries has another root", ErrContradiction)
+			return fmt.Errorf("%w: a tree without entries has another root", ErrContradiction)
 		}
-		return nil, nil
+		return nil
 	}
 	within, err := s.find(ctx, Which{Epoch: restored.Epoch, Within: restored.Size})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if within.Size == 0 {
 		s.log.Warn("nothing was signed about the entries that came back", "entries", restored.Size)
-	} else if err := s.compare(ctx, published, within, restored); err != nil {
-		return nil, err
+	} else if err := s.goesOn(ctx, published, within, crossing); err != nil {
+		return err
 	}
 	if within.Size == restored.Size {
-		return nil, nil
+		return nil
 	}
 	signed, err := s.seal(ctx, published, restored)
-	return []Signed{signed}, err
+	if err != nil {
+		return err
+	}
+	crossing.Checkpoints = append(crossing.Checkpoints, signed)
+	return nil
+}
+
+// goesOn proves that what came back contains a checkpoint, and asks K18 about it if its key is locked.
+func (s *Signer) goesOn(ctx context.Context, published jose.KeySet, within Signed, crossing *Crossing) error {
+	opened, err := s.check(published, within)
+	if err != nil {
+		return err
+	}
+	if err := s.contains(ctx, within.Tree, crossing.Restored); err != nil {
+		return err
+	}
+	return s.account(ctx, crossing, within, opened)
 }
