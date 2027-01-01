@@ -127,17 +127,33 @@ func TestAFailureDecidesNothing(t *testing.T) {
 	}
 }
 
-func TestACallerWhoHasGoneGetsNoToken(t *testing.T) {
-	w, wish := newWorld(t), mail()
-	reachable, leave := context.WithCancel(t.Context())
-	ctx, cancel := callctx.With(reachable, wish.Call)
-	defer cancel()
-	w.leave = leave
-	if made, err := w.desk.Declare(ctx, wish); err == nil || made.Token.ID != "" {
-		t.Errorf("%+v, %v", made, err)
-	}
-	if !w.wasAsked("revoke") || !w.wasAsked("release") || !w.wasAsked("stop") {
-		t.Errorf("asked %q", w.asked)
+// The evidence chain says it, or K19 has given the only token of the attempt. Without the decision in the database
+// the attempt would stay open, and the same request would be decided once more.
+func TestWhatIsProvenIsStoredWithoutTheCaller(t *testing.T) {
+	for name, each := range map[string]struct {
+		last    string
+		allowed bool
+		rules   []*rulebook.Rule
+		wanted  declaration.State
+	}{
+		"a denial":       {"decided", false, nil, declaration.Denied},
+		"a question":     {"decided", true, []*rulebook.Rule{asking(t, "finance.mail.read", 0)}, declaration.Referred},
+		"a token of K19": {"k19", true, nil, declaration.Allowed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, wish := newWorld(t, each.rules...), mail()
+			reachable, leave := context.WithCancel(t.Context())
+			ctx, cancel := callctx.With(reachable, wish.Call)
+			defer cancel()
+			w.allowed, w.last, w.leave = each.allowed, each.last, leave
+			made, err := w.desk.Declare(ctx, wish)
+			if err != nil || made.State != each.wanted || len(w.ended) != 1 || w.ended[0].State != each.wanted {
+				t.Fatalf("%+v, %v, stored %+v", made, err, w.ended)
+			}
+			if w.wasAsked("stop") || w.wasAsked("revoke") || w.wasAsked("release") != (w.opened[0] != nil) {
+				t.Errorf("asked %q", w.asked)
+			}
+		})
 	}
 }
 

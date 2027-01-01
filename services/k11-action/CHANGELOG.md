@@ -41,6 +41,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - No action reaches a target of the principal's own (`self`) as long as its adapter does not learn who that is: it is denied with the reason `owner_unknown` (`k11.action.v1` 0.13).
 - A declaration of a service account for a target `self` names no owner. K03 knows only people as owners and refused the question, so the agent got an internal error instead of a decision.
 - An entry that waits for K13 during an update of the unit is sent with the version of its type with which it was made. Before, it got the number of the new version, whose fields it does not have.
+- A decision and a dry run really end after 30 seconds, with `unavailable.deadline`. Before, only what one component was asked had an end, and the whole could take longer than its caller waited. A decision that is already in the evidence chain is stored even when time ends right then; before, the attempt stayed open and was decided once more.
 
 ### Changed
 
