@@ -13,6 +13,12 @@ fn a_type_has_its_writers_and_fields() {
     let section = types.evidence_type("k18.journal.section").unwrap();
     assert_eq!(section.version(), 1);
     assert!(section.allows_writer("k18") && !section.allows_writer("k13"));
+    assert!(section.exact() && !section.allows_writer("k18-secrets"));
+    let update = types.evidence_type("k18.update").unwrap();
+    assert!(update.allows_writer("k18-secrets") && !update.exact());
+    let destroyed = types.evidence_type("k18.key.destroyed").unwrap();
+    assert!(destroyed.exact() && destroyed.allows_writer("k18"));
+    assert!(!destroyed.allows_writer("k18-secrets"));
     for (fields, fits) in [
         (r#"{"instance":"k18-1","from":1,"to":2}"#, true),
         (r#"{"instance":"k18-1","question":"x"}"#, false),

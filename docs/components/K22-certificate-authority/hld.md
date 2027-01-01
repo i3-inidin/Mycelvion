@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.1 |
+| **Status** | Draft |
 | **Build stage** | 1 (first component of the trust core) |
 | **Sources** | [HLD 0.5](../../01-high-level-design.md) K22, I-22, I-23; [ADR-0020](../../decisions/ADR-0020.md), [ADR-0021](../../decisions/ADR-0021.md), [ADR-0018](../../decisions/ADR-0018.md); Catenarch design (high-level design, hierarchy and naming plan, implementation handover) |
 | **LLD** | [lld.md](lld.md) |

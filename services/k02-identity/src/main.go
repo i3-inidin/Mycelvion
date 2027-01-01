@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"maps"
 	"os"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
@@ -110,9 +111,10 @@ type parts struct {
 	idms []*idm.Connection
 }
 
-// tokenKeys returns the keys that verify access tokens.
+// tokenKeys returns the keys that verify access tokens, as K18 publishes them now. A component asks for them when it
+// has read a key that it does not know, and an older answer would let it refuse a good token (K02 LLD 4.3).
 func (p *parts) tokenKeys(ctx context.Context) (jose.KeySet, error) {
-	return p.keys.KeySet(ctx, tokenPurpose)
+	return p.keys.KeySetSince(ctx, tokenPurpose, time.Now())
 }
 
 // connect builds the parts from the settings of the unit.
@@ -180,7 +182,7 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	issuer := tokens.NewIssuer(tokens.Settings{
 		Address: made.address, Services: made.services, Directory: made.people, Sessions: made.sessions,
 		Records: journal.NewExchanges(made.chain), Signer: made.keys.Signer(tokenPurpose),
-		Keys: made.tokenKeys, Cutoffs: made.revocations,
+		Keys: made.keys.Published(tokenPurpose), Cutoffs: made.revocations,
 	})
 	known, err := openAgents(base, made, issuer)
 	if err != nil {
@@ -199,15 +201,16 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	maps.Copy(handlers, api.Lookups(made.issuers(), made.people))
 	maps.Copy(handlers, api.Tokens(issuer, made.tokenKeys))
 	maps.Copy(handlers, api.ClientKeys(made.clientKeys))
-	maps.Copy(handlers, api.SignIn(made.provider(), base.Log))
+	maps.Copy(handlers, api.SignIn(made.provider(base.Health), base.Log))
 	maps.Copy(handlers, api.Sessions(made.sessions))
 	maps.Copy(handlers, api.Discovery(made.address))
 	return base.Serve(server.Settings{
 		Provided: []server.Provided{{Contract: api.Identity, Handlers: handlers, Forms: map[string]server.Form{
 			"token": api.OAuth, "pushAuthorization": api.OAuth, "authorize": api.Page, "callback": api.Page,
-		}}},
+		}, Strangers: map[string]server.Form{"token": api.Stranger}}},
 		Verifier: &callctx.Verifier{
-			Issuer: made.address, Audience: "k02", Cutoffs: made.revocations, Keys: made.tokenKeys,
+			Issuer: made.address, Audience: "k02", Cutoffs: made.revocations,
+			Keys: made.keys.Published(tokenPurpose),
 		},
 		Recorder: made.chain,
 	})

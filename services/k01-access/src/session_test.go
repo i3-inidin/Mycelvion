@@ -24,6 +24,8 @@ type view struct {
 	Areas []wire.Area    `json:"areas"`
 	Proof string         `json:"csrf"`
 
+	Connection string `json:"connection"`
+
 	Now         time.Time `json:"now"`
 	UnusedUntil time.Time `json:"unused_until"`
 }
@@ -183,7 +185,7 @@ func TestAPersonGoesOnInAnotherArea(t *testing.T) {
 			areas = append(areas, each.Area)
 		}
 	}
-	// The first one came with the code. The one for choosing the area is that of the request before.
+	// The first one came with the code. That for the chosen area is there before the next request.
 	if !slices.Equal(areas, []wire.Area{"default", "default", "works"}) {
 		t.Errorf("K01 has got tokens for %q", areas)
 	}
@@ -191,6 +193,10 @@ func TestAPersonGoesOnInAnotherArea(t *testing.T) {
 		http.MethodPut, "/web/v1/session/area", `{"area":"elsewhere"}`, "Mycelvion-CSRF", before.Proof)
 	if status != http.StatusForbidden || refused.Code != "k01.forbidden.denied" {
 		t.Errorf("an area of others: status %d, %+v", status, refused)
+	}
+	entries := entrance.kernel.Chain.Entries("system.refused")
+	if last := entries[len(entries)-1]; last.Principal != person || last.Purpose != "system.sessions" {
+		t.Errorf("the entry about the area of others is %+v", last)
 	}
 }
 

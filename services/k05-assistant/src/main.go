@@ -11,10 +11,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/schedule"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/lost"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/announcements"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/experience"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/failures"
@@ -24,14 +26,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/reports"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/requests"
-	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/schedule"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/config"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/asking"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/deletions"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/endings"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/line"
-	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/lost"
 )
 
 const (
@@ -177,16 +177,23 @@ func (p *parts) endConversations(base *unit.Base, gate server.Gate, pause time.D
 
 // endLostQuestions starts the search for questions whose instance has died.
 func (p *parts) endLostQuestions(base *unit.Base, gate server.Gate) {
-	finder := lost.New(p.kept, p.journal)
+	const name = "lost questions"
+	counter := base.Telemetry.Counter("questions.lost", "{question}")
+	finder := lost.New(p.kept, journal.Questions{Journal: p.journal}, journal.Patience)
 	schedule.New(base, gate).Repeat(schedule.Work{
-		Name: "lost questions", Purpose: "operations", Do: func(ctx context.Context) error {
-			ended, err := finder.Round(ctx)
-			if ended > 0 {
-				base.Log.Warn("questions had no end, because their instance has died", "count", ended)
+		Name: name, Purpose: "operations", Do: func(ctx context.Context) error {
+			found, err := finder.Round(ctx)
+			for _, each := range found.Closed {
+				counter.Add(1)
+				base.Log.Warn("a question had no end, because its instance has died", "run", each.Run)
+			}
+			for _, each := range found.Taken {
+				base.Log.Warn("a question that seemed to have no end has one", "run", each.Run)
 			}
 			return err
 		},
-	}, lost.Patience)
+	}, finder.Pause())
+	base.Health.AddNotice(name, finder.Fault)
 }
 
 // followDeletions starts the work on what nobody can cite any more: no kept answer may rest on it.

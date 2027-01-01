@@ -15,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 // ownForm is the form of a standard that knows nothing of problems.
@@ -68,6 +69,41 @@ func TestAnOperationHasItsOwnFormOfErrors(t *testing.T) {
 	}
 }
 
+func TestAMalformedValueThatTheSchemaAllowsIsAMistakeOfTheCaller(t *testing.T) {
+	cases := []struct {
+		name, body string
+		into       any
+		code       string
+	}{
+		{"a hash that is too short", `{"text":"sha256:a"}`, &struct {
+			Text wire.Hash `json:"text"`
+		}{}, "k09.invalid.request"},
+		{"a contract that the component does not know", `{"text":"a"}`, &struct {
+			Text int `json:"text"`
+		}{}, "k09.internal.unexpected"},
+	}
+	for _, each := range cases {
+		t.Run(each.name, func(t *testing.T) {
+			running := start(t, func(settings *server.Settings) {
+				settings.Provided[0].Handlers["writeNote"] = func(
+					_ context.Context, request *server.Request,
+				) (*server.Answer, error) {
+					return nil, request.Decode(each.into)
+				}
+			})
+			_, received := running.exchange("k05", http.MethodPost, "/v1/notes", each.body, nil)
+			if received == nil || received.Code != each.code {
+				t.Fatalf("answered with %v and not with %q", received, each.code)
+			}
+			// The detail is the text of the error, which the log has as well.
+			if place := strings.HasSuffix(received.Detail, ": /text"); place != (each.code == "k09.invalid.request") ||
+				strings.Contains(received.Detail, "sha256") {
+				t.Errorf("the detail is %q", received.Detail)
+			}
+		})
+	}
+}
+
 func TestARequestForSomethingUnknownCanHaveAFormOfItsOwn(t *testing.T) {
 	kept := &recorder{}
 	running := start(t, func(settings *server.Settings) {
@@ -118,6 +154,79 @@ func TestAFormKnowsTheRun(t *testing.T) {
 	if record := <-running.records; record.Run == "" || body != `{"text":"`+lastOf(record.Run)+`"}` {
 		t.Errorf("the form says %s in the run %s", body, record.Run)
 	}
+}
+
+// The request is refused before its handler sees it, and the form knows it all the same.
+func TestAFormCanDependOnTheRequest(t *testing.T) {
+	running := start(t, func(settings *server.Settings) {
+		settings.Provided[0].FormFor = map[string]func(*http.Request) server.Form{
+			"writeNote": func(request *http.Request) server.Form {
+				return func(*problem.Problem) *server.Answer {
+					return server.JSON(http.StatusBadRequest, note{request.URL.Path})
+				}
+			},
+		}
+	})
+	status, _, body := running.write("k05", `{"more":1}`)
+	if status != http.StatusBadRequest || body != `{"text":"/v1/notes"}` {
+		t.Errorf("status %d, the form says %s", status, body)
+	}
+}
+
+// A caller without a certificate is refused by the checks before the handler too, so its form cannot be the
+// work of the handler.
+func TestACallerWithoutACertificateHasAFormOfItsOwn(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
+	says := func(text string) map[string]server.Form {
+		return map[string]server.Form{"readOpen": func(*problem.Problem) *server.Answer {
+			return server.JSON(http.StatusServiceUnavailable, note{text})
+		}}
+	}
+	running := start(t, func(settings *server.Settings) {
+		settings.InFlight = 1
+		settings.Provided[0].Forms, settings.Provided[0].Strangers = says("too busy"), says("not now")
+		settings.Provided[0].Handlers["readNote"] = func(context.Context, *server.Request) (*server.Answer, error) {
+			close(entered)
+			<-release
+			return server.JSON(http.StatusOK, note{"slow"}), nil
+		}
+	})
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		running.call("k05", "GET", "/v1/notes/1", "", nil)
+	}()
+	<-entered
+	known, stranger := running.installation.Identity("k05").Transport("k09"), running.stranger()
+	defer known.CloseIdleConnections()
+	defer stranger.CloseIdleConnections()
+	for transport, expected := range map[*http.Transport]string{known: "too busy", stranger: "not now"} {
+		if status, body := running.open(transport); status != http.StatusServiceUnavailable ||
+			body != `{"text":"`+expected+`"}` {
+			t.Errorf("status %d, %s instead of %s", status, body, expected)
+		}
+	}
+	close(release)
+	<-ended
+}
+
+// open calls readOpen over a connection and returns the answer as it came.
+func (c *component) open(transport *http.Transport) (int, string) {
+	c.t.Helper()
+	request, err := http.NewRequestWithContext(c.t.Context(), http.MethodGet, c.address+"/v1/open", nil)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	response, err := (&http.Client{Transport: transport}).Do(request)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	read, err := io.ReadAll(response.Body)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	return response.StatusCode, string(read)
 }
 
 // lastOf returns the end of a run, because a note is short.
@@ -186,5 +295,9 @@ func TestAFormNeedsAnOperation(t *testing.T) {
 	}}
 	if _, err := server.New(server.Settings{Provided: provided, Verifier: &callctx.Verifier{}}); err == nil {
 		t.Error("a form for an unknown operation is accepted")
+	}
+	provided[0].Strangers, provided[0].Forms = provided[0].Forms, nil
+	if _, err := server.New(server.Settings{Provided: provided, Verifier: &callctx.Verifier{}}); err == nil {
+		t.Error("a form for strangers and an unknown operation is accepted")
 	}
 }

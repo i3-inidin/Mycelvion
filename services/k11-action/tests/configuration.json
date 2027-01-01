@@ -1,12 +1,12 @@
 {
   "domains": ["example.org"],
   "tools": [
+    { "id": "mail-gateway", "adapter": "k11-adapter-smtp" },
     {
-      "id": "mail-gateway",
-      "adapter": "k11-adapter-smtp",
-      "guardian": { "name": "k20-smtp", "endpoint": "smtp://k20-smtp.example.org:8465" }
-    },
-    { "id": "erp", "adapter": "k11-adapter-rest" }
+      "id": "erp-payments",
+      "adapter": "k11-adapter-rest",
+      "guardian": { "name": "k20", "endpoint": "https://k20:8444" }
+    }
   ],
   "targets": [
     {
@@ -16,8 +16,16 @@
       "data_class": "internal"
     },
     {
+      "name": "smtp:mailbox/agents",
+      "tool": "mail-gateway",
+      "kind": "mailbox",
+      "area": "default",
+      "data_class": "internal",
+      "resource": "agents@example.org"
+    },
+    {
       "name": "erp:company-01",
-      "tool": "erp",
+      "tool": "erp-payments",
       "kind": "erp-payment",
       "area": "default",
       "data_class": "confidential",

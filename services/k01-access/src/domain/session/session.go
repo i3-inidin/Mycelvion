@@ -19,6 +19,8 @@ import (
 var (
 	// ErrOver means that there is no such session, or that it has ended.
 	ErrOver = errors.New("the session is over")
+	// ErrGoesOn means that the time of a session is not over.
+	ErrGoesOn = errors.New("the session goes on")
 	// ErrAway means that nobody can say now whether the session goes on: K02, or what K01 needs to ask it, cannot
 	// be reached or cannot answer.
 	ErrAway = errors.New("no answer about the session")
@@ -37,6 +39,9 @@ type Session struct {
 	// Areas are all areas of the person in alphabetical order; they work in one of them at a time.
 	Areas []wire.Area
 	Area  wire.Area
+	// Connection is the one to the IDM that the sign-in named. It is empty if it named none, and in sessions of
+	// a version that did not keep it.
+	Connection string
 	// SignedIn is when the person has proved at the IDM who they are.
 	SignedIn time.Time
 	// Used is when K01 asked for the last token that K02 has given, Ends when the session ends in any case.
@@ -78,6 +83,9 @@ type Store interface {
 	// Close ends the session with a value whose time is over, if it is still there. Without that, a token
 	// for which K01 has asked before could bring it back.
 	Close(ctx context.Context, value string) error
+	// CloseIfOver does the same only if the time of the session is over at that moment, and reports whether
+	// the session goes on instead. A token that comes at the same time counts either before it or not at all.
+	CloseIfOver(ctx context.Context, value string) (goesOn bool, err error)
 	// Expire ends all sessions whose time is over.
 	Expire(ctx context.Context) error
 }
@@ -166,8 +174,13 @@ func (s *Service) Open(ctx context.Context, value string) (*callctx.Token, error
 	return s.token(ctx, value, found)
 }
 
-// ChooseArea lets the person go on in another one of their areas.
-func (s *Service) ChooseArea(ctx context.Context, value string, area wire.Area) (*Session, error) {
+// ChooseArea lets the person go on in another one of their areas, or returns ErrForeignArea or ErrOver. It
+// needs a token for that area and none for the one in which they are. If K02 does not answer they stay where
+// they are, but if it refuses the token the session is over: the areas of the person may have changed since
+// they have signed in. The area must be open before K02 is asked, and still when the person gets there.
+func (s *Service) ChooseArea(
+	ctx context.Context, value string, area wire.Area, isOpen func() error,
+) (*Session, error) {
 	found, err := s.Look(ctx, value)
 	if err != nil {
 		return nil, err
@@ -175,9 +188,18 @@ func (s *Service) ChooseArea(ctx context.Context, value string, area wire.Area) 
 	if !slices.Contains(found.Areas, area) {
 		return nil, ErrForeignArea
 	}
-	if err := s.store.Move(ctx, value, area); err != nil {
+	if err := isOpen(); err != nil {
 		return nil, err
 	}
 	found.Area = area
-	return found, nil
+	if _, err := s.token(ctx, value, found); err != nil {
+		return nil, err
+	}
+	if err := isOpen(); err != nil {
+		return nil, err
+	}
+	if err := s.store.Move(ctx, value, area); err != nil {
+		return nil, err
+	}
+	return s.Look(ctx, value)
 }

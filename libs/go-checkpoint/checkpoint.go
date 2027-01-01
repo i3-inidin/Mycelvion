@@ -81,8 +81,21 @@ func Open(signed []byte, origin string, keys ...jose.PublicKey) (Checkpoint, err
 	return said, err
 }
 
+// OpenWith is OpenBy with the keys that K18 publishes. When the note has a signature by a key that nobody knows, the
+// keys are read once more. Without keys the error is jose.ErrNoKeys, which says nothing about the note.
+func OpenWith(
+	ctx context.Context, keys jose.Keys, signed []byte, origin string,
+) (said Checkpoint, by []jose.PublicKey, err error) {
+	err = keys(ctx, func(published jose.KeySet) (err error) {
+		said, by, err = OpenBy(signed, origin, published.All()...)
+		return err
+	})
+	return said, by, err
+}
+
 // OpenBy is Open for a reader who also keeps the two keys whose signatures the note has, first the
-// classical and then the post-quantum one, as Sign returns them.
+// classical and then the post-quantum one, as Sign returns them. The error is also jose.ErrUnknownKey when a signature
+// is missing and there is one for this tree by another key.
 func OpenBy(signed []byte, origin string, keys ...jose.PublicKey) (Checkpoint, []jose.PublicKey, error) {
 	known, trusted := make([]note.Verifier, 0, len(keys)), map[uint32]jose.PublicKey{}
 	for _, key := range keys {
@@ -93,6 +106,9 @@ func OpenBy(signed []byte, origin string, keys ...jose.PublicKey) (Checkpoint, [
 		known, trusted[signer.id] = append(known, signer), key
 	}
 	opened, err := note.Open(signed, note.VerifierList(known...))
+	if unverified, isUnknown := errors.AsType[*note.UnverifiedNoteError](err); isUnknown {
+		return Checkpoint{}, nil, fmt.Errorf("%w: %w", missing(unverified.Note, origin), err)
+	}
 	if err != nil {
 		return Checkpoint{}, nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
@@ -104,8 +120,8 @@ func OpenBy(signed []byte, origin string, keys ...jose.PublicKey) (Checkpoint, [
 	classical, isClassical := by[jose.EdDSA]
 	postQuantum, isPostQuantum := by[jose.MLDSA65]
 	if !isClassical || !isPostQuantum {
-		return Checkpoint{}, nil, fmt.Errorf("%w: it needs a signature with %s and one with %s", ErrInvalid,
-			jose.EdDSA, jose.MLDSA65)
+		return Checkpoint{}, nil, fmt.Errorf("%w: it needs a signature with %s and one with %s",
+			missing(opened, origin), jose.EdDSA, jose.MLDSA65)
 	}
 	said, err := parse(opened.Text)
 	if err == nil && said.Origin != origin {
@@ -115,6 +131,17 @@ func OpenBy(signed []byte, origin string, keys ...jose.PublicKey) (Checkpoint, [
 		return Checkpoint{}, nil, err
 	}
 	return said, []jose.PublicKey{classical, postQuantum}, nil
+}
+
+// missing returns the error about a note without both signatures. A note names a key only by a hash, so a key that is
+// new and one that is locked look the same.
+func missing(opened *note.Note, origin string) error {
+	for _, each := range opened.UnverifiedSigs {
+		if each.Name == origin {
+			return fmt.Errorf("%w: key %08x: %w", ErrInvalid, each.Hash, jose.ErrUnknownKey)
+		}
+	}
+	return ErrInvalid
 }
 
 // text returns the text of the note: three lines and no extension.

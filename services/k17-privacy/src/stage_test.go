@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -73,12 +74,13 @@ type stage struct {
 	notary    *notary
 	heard     *heard
 	database  *store.Store
+	settings  map[string]string
 
 	mu    sync.Mutex
 	clock time.Time
 }
 
-// start runs the unit at noon in the middle of a month. What it does after some time happens at once.
+// start runs the unit at noon in the middle of a month.
 func start(t *testing.T) *stage {
 	t.Helper()
 	made := &stage{Kernel: trusttest.New(t), t: t, heard: &heard{}}
@@ -93,7 +95,7 @@ func start(t *testing.T) *stage {
 	})
 	made.directory, made.knowledge = startDirectory(t, made.Kernel), newKnowledge(t)
 	made.notary, made.models = startNotary(t, made.Kernel), startModels(t, made.Kernel)
-	made.shelves = startShelves(t, made.Kernel, map[string]server.Handlers{"k09": {"erase": made.knowledge.erase}})
+	made.shelves = startShelves(t, made.Kernel, map[string]server.Handlers{"k09": made.knowledge.handlers()})
 	made.carrier = eventstest.Start(t, made.Installation, transport.Unit{Workload: "k17", Publishes: api.Events},
 		transport.Unit{Workload: "k01", Follows: followed}, transport.Unit{Workload: "k16", Follows: followed[:1]})
 	settings := storetest.Settings(t, made.Installation)
@@ -113,27 +115,48 @@ func start(t *testing.T) *stage {
 	}
 	settings["TELEMETRY_INTERVAL"] = "1s"
 	maps.Copy(settings, made.carrier.Settings())
+	made.settings = settings
+	made.runs()
+	if _, err := unittest.Run(t, made.Installation, "k01", made.carrier.Settings(), made.heard.follow); err != nil {
+		t.Fatal(err)
+	}
+	made.compared()
+	return made
+}
+
+// runs starts the unit. What it does after some time happens at once.
+func (s *stage) runs() {
+	s.t.Helper()
 	own := component()
 	own.Build = func(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		connected, err := connect(ctx, base)
 		if err != nil {
 			return nil, err
 		}
-		connected.holds.Now, connected.requests.Now, connected.facts.Now = made.now, made.now, made.now
-		connected.pilots.Now, connected.over.Now = made.now, made.now
+		connected.holds.Now, connected.requests.Now, connected.facts.Now = s.now, s.now, s.now
+		connected.pilots.Now, connected.over.Now, connected.losses.Now = s.now, s.now, s.now
 		connected.pause, connected.comparison = 100*time.Millisecond, 100*time.Millisecond
-		connected.requests.Sources, err = exports.New(holders.All(), made.shelves.addresses, connected.kernel.Client)
+		connected.requests.Sources, err = exports.New(holders.All(), s.shelves.addresses, connected.kernel.Client)
 		if err != nil {
 			return nil, err
 		}
 		return serve(base, connected)
 	}
-	made.unit = made.Start(own, settings)
-	made.unit.Address()
-	if _, err := unittest.Run(t, made.Installation, "k01", made.carrier.Settings(), made.heard.follow); err != nil {
-		t.Fatal(err)
-	}
-	return made
+	s.unit = s.Start(own, s.settings)
+	s.unit.Address()
+}
+
+// compared waits until K17 has compared its database with the evidence chain. Holders get no answer before.
+func (s *stage) compared() {
+	s.t.Helper()
+	s.wait("the comparison with the evidence chain", func() bool {
+		return s.ask("k16", "checkLegalHolds", about(mia), nil) == ""
+	})
+}
+
+// about is a question about a person.
+func about(person wire.Pseudonym) client.Input {
+	return client.Input{Query: url.Values{"pseudonym": {string(person)}}}
 }
 
 // now is the clock of the unit, and pass moves it.

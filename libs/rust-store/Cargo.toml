@@ -24,7 +24,7 @@ mycelvion-service = { path = "../rust-service" }
 mycelvion-wire = { path = "../rust-wire" }
 thiserror = "2.0.27"
 tokio = { version = "1.55.1", features = ["macros", "net", "rt", "sync", "time"] }
-tokio-postgres = { version = "0.7.19", default-features = false, features = ["with-time-0_3"] }
+tokio-postgres = { version = "0.7.19", default-features = false, features = ["runtime", "with-time-0_3"] }
 tokio-util = "0.7.20"
 tracing = { version = "0.1.45", default-features = false, features = ["std"] }
 

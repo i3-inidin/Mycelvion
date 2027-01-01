@@ -41,7 +41,8 @@ pub struct Order<'a> {
     pub content: &'a str,
 }
 
-const ORDER: Order<'_> = Order {
+/// The payment in order.
+pub const ORDER: Order<'_> = Order {
     token: TOKEN,
     action: "payment.create",
     target: "erp:company-01",

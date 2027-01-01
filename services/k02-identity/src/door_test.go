@@ -76,6 +76,15 @@ func (d *door) enter(groups ...string) {
 // code of the problem.
 func (d *door) push(ctx context.Context, component string, change url.Values) (uri, failure string) {
 	d.t.Helper()
+	var answer struct {
+		URI string `json:"request_uri"`
+	}
+	failure = d.call(ctx, component, "pushAuthorization", client.Input{Raw: d.wish(change)}, &answer)
+	return answer.URI, failure
+}
+
+// wish returns the form with which K01 asks for a sign-in.
+func (d *door) wish(change url.Values) []byte {
 	challenge := sha256.Sum256([]byte(d.verifier))
 	form := url.Values{
 		"response_type": {"code"}, "client_id": {"s-k01"}, "redirect_uri": {home}, "scope": {"openid"},
@@ -84,11 +93,7 @@ func (d *door) push(ctx context.Context, component string, change url.Values) (u
 		"dpop_jkt":       {d.own.Public().Thumbprint()},
 	}
 	maps.Copy(form, change)
-	var answer struct {
-		URI string `json:"request_uri"`
-	}
-	failure = d.call(ctx, component, "pushAuthorization", client.Input{Raw: []byte(form.Encode())}, &answer)
-	return answer.URI, failure
+	return []byte(form.Encode())
 }
 
 // start returns the address to which K01 sends a browser.
@@ -159,7 +164,7 @@ func (d *door) signIns() []string {
 			d.t.Fatalf("entry %v, %v", fields, err)
 		}
 		list = append(list, strings.TrimSpace(strings.Join([]string{
-			string(entry.Principal), fields["idm"], fields["result"], fields["reason"],
+			string(entry.Principal), fields["idm"], fields["result"], fields["reason"], fields["names_kept"],
 		}, " ")))
 	}
 	return list

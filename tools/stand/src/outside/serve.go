@@ -6,6 +6,7 @@ package outside
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint/timestamp/timestamptest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-standins/models"
 )
 
 const (
@@ -82,11 +84,14 @@ func Customer(ctx context.Context, directory string) error {
 }
 
 // Supplier answers until the context ends as those from whom the operator buys services: the
-// time-stamping authority for the checkpoints of K13.
+// time-stamping authority for the checkpoints of K13, the ERP system behind the guardian K20, and a provider of
+// models.
 func Supplier(ctx context.Context, directory string) error {
 	own, ownErr := shown(directory)
 	signer, signerErr := issued(directory, stampsFile)
-	if err := errors.Join(ownErr, signerErr); err != nil {
+	access, accessErr := Access(directory)
+	credential, credentialErr := fs.ReadFile(os.DirFS(directory), modelsFile)
+	if err := errors.Join(ownErr, signerErr, accessErr, credentialErr); err != nil {
 		return err
 	}
 	stamps, err := timestamptest.With(signer)
@@ -99,5 +104,9 @@ func Supplier(ctx context.Context, directory string) error {
 	}
 	hosts := http.NewServeMux()
 	hosts.Handle(StampHost+"/", stamps)
+	hosts.Handle(ToolHost+"/", newERP(access))
+	provider := models.New(string(credential))
+	provider.Teach(Reader, respond)
+	hosts.Handle(ModelsHost+"/", provider)
 	return server.Listen(ctx, listener, own, hosts, slog.New(slog.NewJSONHandler(os.Stderr, nil)))
 }

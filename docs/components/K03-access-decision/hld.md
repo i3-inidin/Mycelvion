@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.2 (purposes of components; interfaces and consumers as in the contracts) |
+| **Status** | Draft |
 | **Build stage** | 1 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K03, 3.1, 3.3, I-04, I-05, I-06, I-13, I-15, I-16, I-18, I-19; [ADR-0004](../../decisions/ADR-0004.md), [ADR-0005](../../decisions/ADR-0005.md), [ADR-0014](../../decisions/ADR-0014.md), [ADR-0017](../../decisions/ADR-0017.md) (O-01, O-02); analysis 2.4 and 2.6 (Custos), 3 (Actarius), 4.2 (Mnemosarch); [K02 LLD](../K02-identity/lld.md), [K13 LLD](../K13-evidence-chain/lld.md) |
 | **LLD** | [lld.md](lld.md) |

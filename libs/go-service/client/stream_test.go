@@ -4,14 +4,17 @@ package client_test
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"io"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
@@ -117,6 +120,41 @@ func TestAStreamCanEndWithAProblemOfTheProvider(t *testing.T) {
 		}
 		if code != want.code || origin != want.origin || notes != 1 {
 			t.Errorf("%s gives %q with origin %q after %d notes", text, code, origin, notes)
+		}
+	}
+}
+
+// A form of the contract's own can have the problem as well. Then the way to the origin goes on, but what the
+// provider has answered is still its form.
+func TestAFormOfItsOwnCanNameTheOrigin(t *testing.T) {
+	origin := problem.Shared("k13").New("halted.provider", problem.WithProvider("k18"))
+	received := problem.Shared("k09").New("halted.evidence", problem.Via("k13", "append", origin))
+	for name, test := range map[string]struct {
+		problem any
+		origin  string
+	}{
+		"a problem":      {received, "k13.halted.provider"},
+		"something else": {"halted", ""},
+		"no code":        {map[string]string{"title": "Halted"}, ""},
+	} {
+		calls := played(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_ = json.MarshalWrite(w, map[string]any{"text": "temporarily_unavailable", "problem": test.problem})
+		})
+		_, err := calls.Call(servicetest.Run(t), "grant", client.Input{}, nil)
+		code, own := codeOf(t, err)
+		if code != "k05.unavailable.provider" {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if found := own.Origin != nil; found != (test.origin != "") || found && own.Origin.Code != test.origin {
+			t.Errorf("%s: the origin is %+v", name, own.Origin)
+		}
+		if _, answered := client.Received(err); answered {
+			t.Errorf("%s: the form counts as a problem of the provider", name)
+		}
+		if test.origin != "" && !strings.Contains(err.Error(), "k09.halted.evidence") {
+			t.Errorf("the log says only %q", err)
 		}
 	}
 }

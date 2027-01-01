@@ -19,7 +19,8 @@ type Listing struct {
 }
 
 // Follow brings the directory in line with what a listing says about a person, and reports whether that
-// has changed anything. Somebody who is not here comes in if they are active and in an allowed group.
+// has changed anything. Somebody who is not here comes in if they are active and in an allowed group. With
+// ErrNamesHalted everything but the names is as listed; somebody new is not in then.
 func (d *Directory) Follow(ctx context.Context, seen Observation, listing Listing) (bool, error) {
 	seen.Source = Reconcile
 	if err := seen.check(); err != nil {
@@ -60,12 +61,7 @@ func (d *Directory) follow(ctx context.Context, before *Person, seen Observation
 	}
 	after.Source = Reconcile
 	after.setActive(allowed)
-	names, err := d.vault.Seal(ctx, before, seen.Names)
-	if err != nil {
-		return nil, err
-	}
-	after.Names = names
-	return after.or(before), nil
+	return d.name(ctx, before, &after, seen.Names)
 }
 
 // Dismiss records that the IDM does not have a person any more, and reports whether that is new.
@@ -84,10 +80,10 @@ func (d *Directory) correct(
 	changed := false
 	_, err := d.change(ctx, subject, Reconcile, func(before *Person) (*Person, error) {
 		after, err := decide(before)
-		changed = after != before
+		changed = after != nil && after != before
 		return after, err
 	})
-	return changed && err == nil, err
+	return changed && (err == nil || errors.Is(err, ErrNamesHalted)), err
 }
 
 // Mapped returns the groups of an IDM that the configuration names, in alphabetical order.

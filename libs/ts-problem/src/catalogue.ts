@@ -30,6 +30,7 @@ export type Reaction = (typeof REACTIONS)[number];
 /** The keys of the texts that a person reads. */
 export const PERSON_MESSAGES = [
   "not_allowed",
+  "another_person",
   "check_input",
   "paused",
   "try_again_later",
@@ -38,6 +39,7 @@ export const PERSON_MESSAGES = [
   "not_available_yet",
   "changed_meanwhile",
   "sign_in",
+  "not_supported",
 ] as const;
 
 /** The key of the text that a person reads. */

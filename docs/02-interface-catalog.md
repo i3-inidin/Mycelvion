@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 1.11 (test sets and quality runs of K15; versions of drafts, what breaks and how CI checks it, sections 2 and 6; names in telemetry `k15.telemetry.v1`; consumers of `k18.key-service.v1` per key catalogue; consumers per operation, reasons of refusals in the evidence chain; error chain, error catalogues and deadlines, ADR-0042; caller authentication per operation and `k18.secrets.v1`, ADR-0038; consumer lists aligned with the contract files and the LLDs; event transport NATS JetStream, ADR-0036; voice contracts and speech calls of `k01-voice`, ADR-0029; trust model of ADR-0020; K22 added) |
+| **Status** | Draft |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md), [ADR-0020](decisions/ADR-0020.md), [ADR-0021](decisions/ADR-0021.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
@@ -29,7 +29,8 @@ One contract is one file per component and interface: `contracts/<kNN>-<name>.<o
 - A **breaking change** increases the major version and gets a new path (`/v2/…`). The old major version stays alongside the new one for at least one release (n-1), so updates remain reversible (ADR-0002). In `contracts/` it is a second file with its own identifier.
 - **Below 1.0 a contract is a draft:** a breaking change raises its minor version and keeps its path. A contract becomes 1.0.0 when it is accepted (section 7).
 - Non-breaking are: new optional fields, new operations, new error codes within existing classes. Receivers ignore unknown fields. Where a schema closes an object (`additionalProperties: false`), its receivers refuse unknown fields, so a new field breaks those that hold the old version.
-- **Calls** break when a request the old version allows is refused, or when an answer holds what the old version does not know. **Events and documents** are kept, and they are read by older and by newer versions; they break in both directions. For evidence types only the writers count: K13 has to accept what the old version allows. A caller, a writer or a consumer that is no longer listed breaks as well.
+- **Calls** break when a request the old version allows is refused, or when an answer holds what the old version does not know. **Events and documents** are kept, and they are read by older and by newer versions; they break in both directions. For evidence types only the writers count: K13 has to accept what the old version allows, and one release ahead what the next version allows ([K13 LLD 2.2](components/K13-evidence-chain/lld.md)). A caller, a writer or a consumer that is no longer listed breaks as well.
+- **A new caller meets an older provider** during every update and after a rollback, because the units change one by one. It can then call an operation that the provider does not have yet. For the caller that is a provider that does not answer: it waits, or ends with the error that it has for this, and says what is missing. It never takes it for a "no", for an empty result or for a contradiction. A provider answers an unknown operation with `<component>.invalid.not_found`, as it does for an unknown object. So a new operation whose caller acts upon "there is none" says that in its answer and not with this code.
 - The common types (`common.yaml`) have a version of their own. A change to one of them counts there and not in every contract that uses it.
 - Every component checks in CI that its code fulfils the contract version it declares (Keyportis pattern). A contract without a test counts as not fulfilled.
 - A contract above 500 lines keeps its data types in `<kNN>-<name>.schemas.yaml` (JSON Schema `$defs`) and, if still too long, groups of path items in `<kNN>-<name>.<group>.yaml`, both next to it and versioned with it (guideline 2.2).
@@ -71,6 +72,8 @@ Defined in [`contracts/common.yaml`](../contracts/common.yaml):
 | `EvidenceRefForm` | The same as one string `<sequence>@<hash>`, for form fields and headers (ADR-0038) |
 | `Problem` | Errors per RFC 9457 (see 5), with `ProblemOrigin` and `ProblemHop` for errors that were passed on |
 
+**Open:** the pattern of `Hash`, and of the hash in `EvidenceRefForm`, takes any number of digits, e.g. `sha256:a`. The libraries take only the length that belongs to the algorithm, so a value can fit the contract and still be refused. The pattern should fix the length for each algorithm. That changes `common.yaml` and every generated copy of it.
+
 ## 5. Errors and denials
 
 - Errors are returned as `application/problem+json` per RFC 9457, with the additional fields `code` (stable, machine-readable, form `<component>.<class>.<reason>`), `evidence` (reference to the K13 entry) and `retryable` (true or false).
@@ -87,7 +90,7 @@ Defined in [`contracts/common.yaml`](../contracts/common.yaml):
 - A breaking change without the version of section 2 fails. Every pull request is compared with its base: OpenAPI by `oasdiff`, Protobuf by `buf breaking`, everything else by `tools/contracts/compatibility.py`. The summary of the job lists what breaks in which contract. What cannot be judged, such as another pattern, counts as breaking.
 - Every contract names its identifier, its version and its consumers, and every operation names its callers in one of the forms of section 3 (`tools/contracts/declarations.py`).
 - **Streams** (`text/event-stream`) list their events with `x-mycelvion-events` at the media type: name and schema of the data. Provider and caller check every event against it. A stream that can fail after it has begun has the event `error` with a `Problem`; it is the last one, and its reason goes into the evidence chain like that of any error answer. A halt ends a running stream too.
-- Every contract lists its consumers (`x-mycelvion-consumers`). An operation that only some of them may call, or more than them, states its own list; it then counts instead of the contract's. The provider refuses every other component (`forbidden.edge`). The name of a component, such as `k09`, stands for all of its units. It never stands for the units that people and systems outside the organisation reach: `k01-front`, `k01-voice` and the voice adapters `k01-voice-<family>` (together `k01-voices`). A list of consumers, or of writers of an evidence type, has to name each of these itself, so nothing that is meant for the entry of the organisation's people opens for strangers by mistake. One contract test per consumer runs against the providing component.
+- Every contract lists its consumers (`x-mycelvion-consumers`). An operation that only some of them may call, or more than them, states its own list; it then counts instead of the contract's. The provider refuses every other component (`forbidden.edge`). The name of a component, such as `k09`, stands for all of its units. It never stands for the units that people and systems outside the organisation reach: `k01-front`, `k01-voice` and the voice adapters `k01-voice-<family>` (together `k01-voices`). A list of consumers, or of writers of an evidence type, has to name each of these itself, so nothing that is meant for the entry of the organisation's people opens for strangers by mistake. An evidence type with `exact: true` is narrower: its writers are names of units, and no other unit of the component may write it (K13 LLD 2.2). One contract test per consumer runs against the providing component.
 
 ---
 
@@ -116,11 +119,11 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k13.events.v1` | K13 | K14, K15, K17, K18, K21 | AsyncAPI | draft, [file](../contracts/k13-events.asyncapi.yaml) |
 | `k13.event-types.v1` | K13 | all writers | YAML catalogue | draft, [file](../contracts/k13-event-types.yaml), [part 2](../contracts/k13-event-types.operations.yaml) |
 | `k02.access-token.v1` (OIDC provider, token exchange, token claims) | K02 | all | OIDC, OpenAPI, JSON Schema | draft, [endpoints](../contracts/k02-identity.openapi.yaml), [claims](../contracts/k02-access-token.schema.yaml) |
-| `k02.identity.v1` (agents, delegations, task grants, task plans, standing orders, order keys, runtimes, facts, session-bound user assertions) | K02 | K01, K03, K04, K05, K06, K07, K09, K10, K11, K12, K14, K15, K16, K17, K19, K20; who answers for an agent: also K21; revocation list: all | OpenAPI | draft, [file](../contracts/k02-identity.openapi.yaml), [plans](../contracts/k02-identity.plans.yaml) |
+| `k02.identity.v1` (agents, delegations, task grants, task plans, standing orders, order keys, runtimes, facts, session-bound user assertions) | K02 | K01, K03, K04, K05, K06, K07, K09, K10, K11, K12, K14, K15, K16, K17, K19, K20; facts: K03, K10, K12, K16, K17; who answers for an agent: also K21; revocation list: all | OpenAPI | draft, [file](../contracts/k02-identity.openapi.yaml), [plans](../contracts/k02-identity.plans.yaml) |
 | `k02.events.v1` | K02 | K01, K03, K06, K07, K09, K10, K11, K12, K14, K15, K17, K19, K20, K21 | AsyncAPI | draft, [file](../contracts/k02-events.asyncapi.yaml) |
 | `k02.scim.v1` (SCIM 2.0: users, groups) | K02 | customer IDM, through the outer door of K01 | OpenAPI, RFC 7643, RFC 7644 | draft, [file](../contracts/k02-scim.openapi.yaml) |
 | `k04.registry.v1` (entries, versions, admissions, check, skills, agent directory) | K04 | K01, K02, K03, K06, K07, K08, K10, K11, K12, K16, K20, K21 | OpenAPI | draft (minimal in stage 1), [file](../contracts/k04-registry.openapi.yaml) |
-| `k04.events.v1` | K04 | K02, K03, K06, K07, K08, K10, K11, K12, K15, K20, K21 | AsyncAPI | draft, [file](../contracts/k04-events.asyncapi.yaml) |
+| `k04.events.v1` | K04 | K02, K03, K06, K07, K08, K09, K10, K11, K12, K15, K20, K21 | AsyncAPI | draft, [file](../contracts/k04-events.asyncapi.yaml) |
 | `k04.manifest.v1` (what a version says about itself, per kind) | K04 | K06, K07, K08, K11, K12, K20 | JSON Schema | draft, [file](../contracts/k04-manifest.schema.yaml) |
 | `k03.decision.v1` | K03 | K01, K04, K05, K07, K08, K09, K10, K11, K12, K13, K14, K15, K16, K17, K18, K19, K21 | OpenAPI and gRPC | draft, [OpenAPI](../contracts/k03-decision.openapi.yaml), [gRPC](../contracts/proto/mycelvion/k03/v1/decision.proto) |
 | `k03.policy-schema.v1` | K03 | policy authors, K11 (action types) | Cedar schema | draft, [file](../contracts/k03-policy.cedarschema), policy sets in [`k03-policies/`](../contracts/k03-policies/) |
@@ -148,7 +151,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k17.holders.v1` (holders of personal data and how they erase) | K17; each holder adds its entry | all | YAML catalogue | draft, [file](../contracts/k17-holders.yaml) |
 | `k05.assistant.v1` | K05 | K01, K06, K07 (agents, assistant steps), K15 (questions of test people, how an instance is), K17 (conversations of an access request) | OpenAPI | draft, [file](../contracts/k05-assistant.openapi.yaml) |
 | `k05.events.v1` | K05 | K15, K21 | AsyncAPI | draft, [file](../contracts/k05-events.asyncapi.yaml) |
-| `k01.api.v1` (public REST API, inbound agent requests) | K01 | web application, people's clients, K06 (requests with a `disclose` step) | OpenAPI | draft, [file](../contracts/k01-api.openapi.yaml), [self-service](../contracts/k01-api.self-service.yaml) |
+| `k01.api.v1` (public REST API, inbound agent requests) | K01 | web application, people's clients, K06 (requests with a `disclose` step) | OpenAPI | draft, [file](../contracts/k01-api.openapi.yaml), [self-service](../contracts/k01-api.self-service.yaml), [agents](../contracts/k01-api.agents.yaml) |
 | `k01.internal.v1` (messages to people, data requests) | K01 | K07 (messages of workflows), K17 (what K01 has about the person of an access request) | OpenAPI | draft, [file](../contracts/k01-internal.openapi.yaml) |
 | `k01.web.v1` (files, sign-in and session of the web application) | K01 | web application | OpenAPI | draft, [file](../contracts/k01-web.openapi.yaml) |
 | `k01.mcp-tools.v1` (MCP server tools) | K01 | people's MCP clients; external agents only through `request` (ADR-0022) | MCP 2025-11-25, JSON Schema | draft, [file](../contracts/k01-mcp-tools.json) |
@@ -186,8 +189,9 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k11.events.v1` | K11 | K01, K06, K12, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k11-events.asyncapi.yaml) |
 | `k20.guardian.v1` (check of typed actions, detection profile, probes) | K20 | K04, K07, K11, K15, K17, K21 | OpenAPI | draft (stage 2), [file](../contracts/k20-guardian.openapi.yaml) |
 | `k20.stop.v1` (what a sender gets when nothing was forwarded or no answer came back) | K20 | K01, K11 | JSON Schema (problem body) | draft (stage 2), [file](../contracts/k20-stop.schema.yaml) |
+| `k20.routes.v1` (which requests a guardian takes for its tool) | K20 | K11 | JSON Schema | draft (stage 2), [file](../contracts/k20-routes.schema.yaml) |
 | `k20.configuration.v1` (tool, targets, routes and limits of one guardian) | Operator | K20 | JSON Schema | draft (stage 2), [file](../contracts/k20-configuration.schema.yaml) |
-| `k20.events.v1` | K20 | K11, K14, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k20-events.asyncapi.yaml) |
+| `k20.events.v1` | K20 | K11, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k20-events.asyncapi.yaml) |
 | `k21.incidents.v1` (incidents, reports of people, rules, obligations) | K21 | K01, K08, K17 | OpenAPI | draft (stage 2), [file](../contracts/k21-incidents.openapi.yaml) |
 | `k21.report.v1` | K21 | K01, K04, K08, K11, K14, K15, K20 | AsyncAPI | draft (stage 2), [file](../contracts/k21-report.asyncapi.yaml) |
 | `k21.configuration.v1` | operator | K21 | JSON Schema (YAML) | draft (stage 2), [file](../contracts/k21-configuration.schema.yaml) |

@@ -192,8 +192,34 @@ fn user(installation: &str, workload: &str, subjects: &BTreeSet<&str>) -> Value 
     json!({
         "user": format!("spiffe://{installation}/{workload}"),
         "permissions": {
-            "publish": {"allow": subjects},
+            "publish": only(subjects),
             "subscribe": {"allow": [format!("_INBOX_{workload}.>")]},
         },
     })
+}
+
+/// Returns the rights to these subjects and to nothing else. The server takes an empty list for no
+/// limit, so without a subject every subject is refused.
+fn only(subjects: &BTreeSet<&str>) -> Value {
+    if subjects.is_empty() {
+        json!({"deny": [">"]})
+    } else {
+        json!({"allow": subjects})
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use serde_json::json;
+
+    use super::only;
+
+    #[test]
+    fn a_workload_without_events_may_publish_nothing() {
+        let own = "mycelvion.k18.keys";
+        assert_eq!(only(&BTreeSet::new()), json!({"deny": [">"]}));
+        assert_eq!(only(&BTreeSet::from([own])), json!({"allow": [own]}));
+    }
 }

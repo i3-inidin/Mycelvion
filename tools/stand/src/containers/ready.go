@@ -75,6 +75,11 @@ func (s *Stand) Began() (time.Time, error) {
 	return file.ModTime(), nil
 }
 
+// Fault returns why a unit cannot do its work, in its own words, or nil.
+func (s *Stand) Fault(ctx context.Context, workload string) error {
+	return s.ready(ctx, s.place(workload))
+}
+
 // ready asks a unit in its container, because it tells nobody else.
 func (s *Stand) ready(ctx context.Context, place string) error {
 	given := []string{"compose", "--file", s.path("compose.json"), "exec", "--no-TTY", place, "/unit", "-health"}

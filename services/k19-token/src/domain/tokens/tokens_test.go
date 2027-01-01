@@ -131,7 +131,7 @@ func TestATokenIsReachedByEverythingItDependsOn(t *testing.T) {
 		"installation:", "token:" + string(made.ID), "area:finance", "principal:" + string(anna),
 		"principal:" + string(ben), "agent:" + string(helper), "runtime:" + string(from.Token.Actor.Runtime),
 		"delegation:" + string(from.Token.Delegation), "plan:" + string(from.Token.Step.Plan),
-		"task:" + string(run), "action_type:payment.create", "tool:erp-payments", "tool:erp-payments@3.2.0",
+		"task:" + string(run), "action_type:payment.create", "tool:erp-payments",
 	}
 	slices.Sort(wanted)
 	if got = slices.Compact(got); !slices.Equal(got, wanted) {

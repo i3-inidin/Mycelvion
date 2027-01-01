@@ -65,7 +65,7 @@ func (c callers) ended(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("the destruction of a ring: %w", err)
 	}
-	if err := expected(kept.open(ctx, own), "k18.forbidden.state"); err != nil {
+	if err := expected(kept.open(ctx, own), "k18.forbidden.destroyed"); err != nil {
 		return fmt.Errorf("a ring that is destroyed: %w", err)
 	}
 	return nil

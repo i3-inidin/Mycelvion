@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-identity.plans.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-tool.openapi.yaml by tools/contracts/generate.py",
  "contract": "k11.tool.v1",
- "version": "0.2.0",
+ "version": "0.3.1",
  "consumers": [
   "k11"
  ],
@@ -46,6 +46,9 @@
     "403": {
      "application/problem+json": "op.performAction.403"
     },
+    "422": {
+     "application/problem+json": "op.performAction.422"
+    },
     "501": {
      "application/problem+json": "op.performAction.501"
     },
@@ -58,7 +61,7 @@
    "id": "checkTool",
    "method": "POST",
    "path": "/v1/checks",
-   "summary": "Ask whether a tool can be reached and takes the credential",
+   "summary": "Ask whether an action could be sent now",
    "security": [
     [
      "mtls"
@@ -91,6 +94,9 @@
     },
     "403": {
      "application/problem+json": "op.checkTool.403"
+    },
+    "422": {
+     "application/problem+json": "op.checkTool.422"
     },
     "501": {
      "application/problem+json": "op.checkTool.501"
@@ -139,10 +145,7 @@
       "$ref": "#/$defs/k11-action.Target"
      },
      "resource": {
-      "description": "What the tool calls the target, from the configuration of K11, e.g. the address of a mailbox\n",
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 512
+      "$ref": "#/$defs/k11-tool.Resource"
      },
      "parameters": {
       "type": "object",
@@ -184,6 +187,7 @@
     "type": "object",
     "required": [
      "tool",
+     "version",
      "endpoint"
     ],
     "additionalProperties": false,
@@ -192,6 +196,11 @@
       "description": "ID of the tool. Its credential is secret/<name of the adapter>/<tool> (K18 LLD part 3).",
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+     },
+     "version": {
+      "description": "The declared version of the tool. A guardian stops an action for another one than it was configured for, so the adapter compares them first.\n",
+      "type": "string",
+      "pattern": "^[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}$"
      },
      "endpoint": {
       "description": "Where the adapter connects to: the guardian, if there is one, or else the tool. The host of a tool has to be on the operator's list of the adapter.\n",
@@ -230,6 +239,12 @@
     "minLength": 3,
     "maxLength": 256,
     "pattern": "^[a-z0-9][a-z0-9-]{0,62}:[A-Za-z0-9][A-Za-z0-9._/-]{0,190}$"
+   },
+   "k11-tool.Resource": {
+    "description": "What the tool calls the target, from the configuration of K11, e.g. the address of a mailbox\n",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 512
    },
    "k11-tool.Body": {
     "type": "object",
@@ -276,7 +291,7 @@
     ],
     "properties": {
      "state": {
-      "description": "done: the tool has confirmed the action; failed: the tool has refused it and nothing took place; blocked: a guardian has stopped it; unresolved: the answer was lost or does not say\n",
+      "description": "done: the tool has confirmed the action; failed: the tool says that it has refused it, or its content was never handed over; blocked: a guardian has stopped it; unresolved: the answer was lost or does not say\n",
       "type": "string",
       "enum": [
        "done",
@@ -448,6 +463,9 @@
    "op.performAction.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.performAction.422": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.performAction.501": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -460,11 +478,14 @@
    "op.performAction.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
-   "op.checkTool.request": {
+   "k11-tool.ToolCheck": {
+    "description": "What is known of an action before its token is used",
     "type": "object",
     "required": [
      "connection",
-     "action"
+     "action",
+     "target",
+     "parameters"
     ],
     "additionalProperties": false,
     "properties": {
@@ -473,13 +494,29 @@
      },
      "action": {
       "$ref": "#/$defs/k11-action.ActionType"
+     },
+     "target": {
+      "$ref": "#/$defs/k11-action.Target"
+     },
+     "resource": {
+      "$ref": "#/$defs/k11-tool.Resource"
+     },
+     "parameters": {
+      "type": "object",
+      "description": "Normalised parameters (K11 LLD 2.2)"
      }
     }
+   },
+   "op.checkTool.request": {
+    "$ref": "#/$defs/k11-tool.ToolCheck"
    },
    "op.checkTool.400": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.checkTool.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.checkTool.422": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.checkTool.501": {

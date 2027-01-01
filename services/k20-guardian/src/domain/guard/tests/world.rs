@@ -2,10 +2,10 @@
 
 mod line;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::future::ready;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::{Catalogue, Problem};
@@ -14,20 +14,16 @@ use mycelvion_trust::halt::{Scope, Use};
 use mycelvion_wire::{EvidenceRef, Hash, Id, Pseudonym, Timestamp};
 
 use self::line::Line;
-use super::super::{Guard, Knowledge, Outcome, Ports};
 use crate::api::ERRORS;
 use crate::domain::block::{Block, Reason};
-use crate::domain::limits::{Allowance, Count, Counts, Domains, Kind, Limits, Reached};
+use crate::domain::limits::{Count, Counts, Kind, Reached};
 use crate::domain::ports::{
     Blocks, Connection, Evidence, Halts, KeySource, Ledger, Memory, Prohibitions, Recipients,
     Record, State, Stop, Way,
 };
-use crate::domain::receipt::Receipts;
 use crate::domain::rest::Asked;
-use crate::domain::sample::{Sample, TOKEN, translator};
-use crate::domain::token::{Claims, Token, Tokens, Tool};
-
-const PATIENCE: Duration = Duration::from_secs(30);
+use crate::domain::sample::{Sample, Sent, TOKEN};
+use crate::domain::token::{Claims, Token};
 
 /// Returns something that is counted.
 fn counts() -> Counts {
@@ -44,9 +40,14 @@ fn counts() -> Counts {
 
 /// Plays K13, K14, K18, K19, the rulebook, the database and the tool.
 pub(super) struct World {
-    sample: Sample,
+    /// What K19 and K11 say about the payment.
+    pub(super) sample: Sample,
     /// Signs the request in place of K19 and K11.
     pub(super) forger: Option<Sample>,
+    /// The keys that the guardian still has, when K18 has published others since.
+    pub(super) outdated: HashMap<&'static str, KeySet>,
+    /// What somebody has changed in the request.
+    pub(super) change: fn(&mut Sent),
     /// The code of the error of whoever does not answer.
     pub(super) missing: &'static str,
     pub(super) halted: Option<(Scope, &'static str)>,
@@ -64,7 +65,8 @@ pub(super) struct World {
     told: Mutex<Vec<String>>,
 }
 
-fn catalogue() -> Arc<Catalogue> {
+/// Returns the errors of the component.
+pub(super) fn catalogue() -> Arc<Catalogue> {
     Arc::new(Catalogue::load("k20", ERRORS).unwrap())
 }
 
@@ -74,6 +76,8 @@ impl World {
         let mut world = Self {
             sample: Sample::new(),
             forger: None,
+            outdated: HashMap::new(),
+            change: |_| (),
             missing: "nothing",
             halted: None,
             state: State::Consumed { epoch: 1 },
@@ -103,7 +107,7 @@ impl World {
         !self.used.lock().unwrap().is_empty()
     }
 
-    fn now(&self) -> Timestamp {
+    pub(super) fn now(&self) -> Timestamp {
         let wait = self.is_later().then_some(self.wait);
         Timestamp::now().after(wait.unwrap_or_default())
     }
@@ -142,6 +146,17 @@ impl Halts for World {
 
 impl KeySource for World {
     fn of<'a>(&'a self, purpose: &'a str) -> Pending<'a, Result<Arc<KeySet>, Problem>> {
+        match self.outdated.get(purpose) {
+            Some(old) => Box::pin(ready(Ok(Arc::new(old.clone())))),
+            None => self.since(purpose, Instant::now()),
+        }
+    }
+
+    fn since<'a>(
+        &'a self,
+        purpose: &'a str,
+        _: Instant,
+    ) -> Pending<'a, Result<Arc<KeySet>, Problem>> {
         let keys = self.answers("halted.keys");
         Box::pin(ready(
             keys.map(|()| Arc::new(self.sample.published(purpose))),
@@ -267,35 +282,4 @@ impl Blocks for World {
         self.told.lock().unwrap().push(told);
         Box::pin(ready(()))
     }
-}
-
-/// Sends the payment through a guardian in this world.
-pub(super) async fn pass(world: &Arc<World>, call: &Call) -> Outcome {
-    let clock = Arc::clone(world);
-    let own = Knowledge {
-        tool: Tool {
-            id: "erp-payments".to_owned(),
-            versions: vec!["3.2.0".to_owned()],
-        },
-        translator: translator(),
-        tokens: Tokens::new().unwrap(),
-        receipts: Receipts::new().unwrap(),
-        allowance: Allowance::new(Limits::default(), Domains::default()),
-        catalogue: catalogue(),
-        patience: PATIENCE,
-        clock: Box::new(move || clock.now()),
-    };
-    let ports = Ports {
-        halts: world.clone(),
-        keys: world.clone(),
-        ledger: world.clone(),
-        prohibitions: world.clone(),
-        recipients: world.clone(),
-        memory: world.clone(),
-        way: world.clone(),
-        evidence: world.clone(),
-        blocks: world.clone(),
-    };
-    let request = world.forger.as_ref().unwrap_or(&world.sample).request();
-    Guard::new(own, ports).pass(call, request.arrived()).await
 }

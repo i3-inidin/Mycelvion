@@ -2,13 +2,14 @@
 //! tool, and one that passes reaches it once.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use bytes::Bytes;
-use http::Response;
+use http::{HeaderMap, Response};
 use mycelvion_callctx::Call;
 use mycelvion_contract::{Catalogue, Class, Problem, with_causes};
-use mycelvion_trust::halt::{Scope, Use};
+use mycelvion_jose_pq::KeySet;
+use mycelvion_trust::halt::Use;
 use mycelvion_wire::Timestamp;
 use tracing::error;
 
@@ -19,7 +20,7 @@ use super::ports::{
     Record, State, Stop, Way,
 };
 use super::receipt::{self, Receipts};
-use super::rest::{Arrived, Onward, Translator};
+use super::rest::{Arrived, Asked, Onward, Translator};
 use super::token::{self, Claims, Token, Tokens, Tool};
 
 /// The time that has to be left for the tool.
@@ -123,9 +124,54 @@ impl Guard {
         }
     }
 
-    /// Blocks a request that could not even be read.
-    pub async fn block(&self, call: &Call, block: Block) -> Outcome {
-        self.stop(call, block.into(), None).await
+    /// Checks that no halt covers the tool. When nobody knows, it is halted.
+    pub(crate) fn is_open(&self, call: &Call) -> Result<(), Problem> {
+        self.ports.halts.check(call, &[self.own.tool.in_halts()])
+    }
+
+    /// Stops a request without its body. Only a block uses up the token, and during a halt nothing
+    /// is blocked.
+    pub async fn unread(&self, call: &Call, headers: &HeaderMap, stop: Stop) -> Outcome {
+        let stop = self.is_open(call).err().map_or(stop, Stop::from);
+        let token = match stop {
+            Stop::Blocked(_) => self.token_in(headers).await,
+            Stop::Missing(_) => None,
+        };
+        self.stop(call, stop, token.map(|token| token.claims)).await
+    }
+
+    /// Reads a request. One that is blocked here names its token all the same.
+    async fn read(&self, arrived: Arrived<'_>, known: &mut Option<Token>) -> Result<Asked, Block> {
+        let asked = self.own.translator.read(arrived);
+        if asked.is_err() {
+            *known = self.token_in(arrived.headers).await;
+        }
+        asked
+    }
+
+    /// Returns the token of a request that is blocked before anybody has looked at it, so that K11
+    /// learns which execution has ended. What is wrong with a token has no influence on the reason.
+    async fn token_in(&self, headers: &HeaderMap) -> Option<Token> {
+        let read = |keys: &KeySet| self.own.tokens.read(headers, keys);
+        self.signed(token::PURPOSE, read).await.ok()
+    }
+
+    /// Reads something that others have signed. When the key can be newer than the keys that the
+    /// guardian has, it gets newer ones before it decides: after an emergency rotation K18 signs at
+    /// once with a new key. Without an answer of K18 that is a halt and no block.
+    async fn signed<T>(
+        &self,
+        purpose: &str,
+        read: impl Fn(&KeySet) -> Result<T, Block>,
+    ) -> Result<T, Stop> {
+        let asked = Instant::now();
+        let keys = self.ports.keys.of(purpose).await?;
+        let first = read(&keys);
+        if !first.as_ref().is_err_and(|block| block.needs_keys) {
+            return first.map_err(Stop::from);
+        }
+        let keys = self.ports.keys.since(purpose, asked).await?;
+        read(&keys).map_err(Stop::from)
     }
 
     /// Goes through the checks. The token is kept as soon as its signature is valid.
@@ -136,21 +182,17 @@ impl Guard {
         known: &mut Option<Token>,
     ) -> Result<Passed, Stop> {
         let (own, ports) = (&self.own, &self.ports);
-        let tool = Use {
-            scope: Scope::Tool,
-            target: &own.tool.id,
-        };
-        ports.halts.check(call, &[tool])?;
-        let asked = own.translator.read(arrived)?;
+        self.is_open(call)?;
+        let asked = self.read(arrived, known).await?;
 
-        let keys = ports.keys.of(token::PURPOSE).await?;
-        let token = &*known.insert(own.tokens.read(arrived.headers, &keys)?);
+        let read = |keys: &KeySet| own.tokens.read(arrived.headers, keys);
+        let token = &*known.insert(self.signed(token::PURPOSE, read).await?);
         token.check(&asked, &own.tool, (own.clock)())?;
         let state = ports.ledger.state(call, &token.claims.id).await?;
         check_state(token, state)?;
 
-        let keys = ports.keys.of(receipt::PURPOSE).await?;
-        let receipt = own.receipts.read(arrived.headers, &keys)?;
+        let read = |keys: &KeySet| own.receipts.read(arrived.headers, keys);
+        let receipt = self.signed(receipt::PURPOSE, read).await?;
         receipt.check(&asked, token)?;
         receipt.check_contents(&asked, token)?;
         ports.prohibitions.check(call, &asked, token).await?;
@@ -160,8 +202,8 @@ impl Guard {
 
         // Everything else that can fail comes before the token is used up and the request counted.
         let connection = ports.way.open().await?;
-        let mut uses = uses(token);
-        uses.push(tool);
+        let mut uses = token.in_halts();
+        uses.push(own.tool.in_halts());
         self.may_go_on(call, &uses, token)?;
         ports.memory.use_once(token, &counts).await?;
         // The database may have let the request wait. Now nothing comes between check and sending.
@@ -274,23 +316,6 @@ fn check_state(token: &Token, state: State) -> Result<(), Block> {
         State::Consumed { .. } => return Ok(()),
     };
     Err(Block::new(Reason::TokenInvalid, check))
-}
-
-/// Returns everything the token names that a halt can cover. The run comes with the call.
-fn uses(token: &Token) -> Vec<Use<'_>> {
-    let Token { claims, key } = token;
-    let agents = claims
-        .actors()
-        .map(|actor| (Scope::Agent, actor.subject.as_str()));
-    let others = [
-        (Scope::Area, claims.area.as_str()),
-        (Scope::Tool, claims.tool.as_str()),
-        (Scope::ActionType, claims.action.as_str()),
-        (Scope::Token, claims.id.as_str()),
-        (Scope::Key, key.as_str()),
-    ];
-    let all = agents.chain(others);
-    all.map(|(scope, target)| Use { scope, target }).collect()
 }
 
 #[cfg(test)]

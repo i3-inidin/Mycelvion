@@ -10,6 +10,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -108,12 +109,15 @@ func (r *restored) put(confirmed time.Time) wire.ID {
 	return object.ID
 }
 
-// prove writes the proof of a deletion, and returns the deletion as it was in effect with it.
+// prove writes the proof of a deletion, and returns the deletion as it was in effect with it. An erasure names
+// the decision of K17.
 func (r *restored) prove(number int64, object wire.ID, reason knowledge.Reason) knowledge.Deletion {
 	r.t.Helper()
-	place, err := r.writer.Write(servicetest.Run(r.t), evidence.Entry{Type: "w.deletion", Fields: map[string]any{
-		"original": object, "reason": reason, "deletion_sequence": number,
-	}})
+	fields := map[string]any{"original": object, "reason": reason, "deletion_sequence": number}
+	if reason == knowledge.Erasure {
+		fields["decision"] = somewhere.Form()
+	}
+	place, err := r.writer.Write(servicetest.Run(r.t), evidence.Entry{Type: "w.deletion", Fields: fields})
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -243,7 +247,7 @@ func TestAProofWithoutEffectLeadsToADeletion(t *testing.T) {
 	soon := time.Now().Add(time.Hour)
 	left, back := around.put(time.Now()), around.put(soon)
 	// The unit ended before these could take effect, so another one got their number.
-	around.prove(1, left, knowledge.DeletedInSource)
+	around.prove(1, left, knowledge.Erasure)
 	around.prove(1, back, knowledge.DeletedInSource)
 	last := around.prove(1, around.put(soon), knowledge.Erasure)
 	around.enter(last)
@@ -256,6 +260,9 @@ func TestAProofWithoutEffectLeadsToADeletion(t *testing.T) {
 	log, err := around.database.Deletions(t.Context(), 0, 10)
 	if err != nil || len(log) != 2 || log[1].Object != left || log[1].Sequence != 2 || log[1].Evidence.Sequence != 3 {
 		t.Errorf("the log has %+v, %v", log, err)
+	}
+	if again := string(entries[3].Fields); !strings.Contains(again, `"decision":"`+somewhere.Form()) {
+		t.Errorf("the new proof does not name the decision: %s", again)
 	}
 	// Its source has confirmed the other one since.
 	if object, err := around.database.Item(t.Context(), back); err != nil || object == nil {
@@ -304,4 +311,27 @@ func TestAMissingNumberKeepsTheUnitClosed(t *testing.T) {
 	second.Sequence, second.Object = 2, wire.NewID()
 	around.enter(second)
 	around.opens(gate, first, second, third)
+}
+
+// Nothing is deleted because another unit of K09 has said so, not even what the units themselves have proven, until
+// people have looked at the entry.
+func TestADeletionThatSomebodyElseHasProvenKeepsTheUnitClosed(t *testing.T) {
+	around := prepare(t)
+	kept, own := around.put(time.Now()), around.put(time.Now())
+	around.prove(1, own, knowledge.Erasure)
+	forged := around.Chain.Only(t, "w.deletion")
+	forged.Source = "k09-connector-files"
+	forged.Fields = fmt.Appendf(nil, `{"original":%q,"reason":"erasure","deletion_sequence":2}`, kept)
+	around.Chain.Forge(t, forged)
+	gate, stop := around.run()
+	knowledgetest.Await(t, "the refusal because of the entry", func() bool {
+		refused := gate.Check(callctx.Call{})
+		return refused != nil && errors.Is(refused, evidence.ErrWriter)
+	})
+	stop()
+	for _, object := range []wire.ID{kept, own} {
+		if found, err := around.database.Item(t.Context(), object); err != nil || found == nil {
+			t.Errorf("the object %s is gone, %v", object, err)
+		}
+	}
 }

@@ -41,7 +41,7 @@ type Settings struct {
 	Records   Records
 	// Signer signs with the key for access tokens; Keys and Cutoffs check the tokens K02 gets back.
 	Signer  jose.Signer
-	Keys    func(ctx context.Context) (jose.KeySet, error)
+	Keys    jose.Keys
 	Cutoffs callctx.Cutoffs
 }
 

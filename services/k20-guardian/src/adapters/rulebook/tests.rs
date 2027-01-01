@@ -24,6 +24,14 @@ impl KeySource for NoKeys {
         let problem = catalogue("k20").unwrap().problem("halted.keys");
         Box::pin(ready(Err(problem)))
     }
+
+    fn since<'a>(
+        &'a self,
+        purpose: &'a str,
+        _: std::time::Instant,
+    ) -> Pending<'a, Result<Arc<KeySet>, Problem>> {
+        self.of(purpose)
+    }
 }
 
 /// Returns a rulebook that knows nothing yet, in a time that only the test moves.

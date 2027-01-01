@@ -1,6 +1,6 @@
 //! Who may do what with which keys (K18 LLD 4.3): the rule, the person of a ring, halts, the
-//! evidence and the rate, in this order. Whether the key itself exists and can be used comes only
-//! after that.
+//! evidence, the destruction list and the rate, in this order. Whether the key itself exists and
+//! can be used comes only after that.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -10,6 +10,7 @@ use mycelvion_contract::Problem;
 use mycelvion_wire::{KeyRef, Timestamp};
 
 use super::Refusal;
+use super::comparison::Comparison;
 use super::evidence::Backlog;
 use super::keys::Kind;
 use super::rate::Rates;
@@ -86,6 +87,7 @@ pub struct Admission {
     rates: Rates,
     halts: Arc<dyn Halts>,
     backlog: Backlog,
+    comparison: Comparison,
 }
 
 impl Admission {
@@ -97,7 +99,14 @@ impl Admission {
             rates: Rates::default(),
             halts,
             backlog: Backlog::default(),
+            comparison: Comparison::default(),
         }
+    }
+
+    /// Returns what is known about keys that the evidence chain calls destroyed.
+    #[must_use]
+    pub fn comparison(&self) -> &Comparison {
+        &self.comparison
     }
 
     /// Returns what is known about the entries that K13 has not taken over.
@@ -162,12 +171,44 @@ impl Admission {
         if !goes_on(Stop::Evidence) {
             self.backlog.check()?;
         }
+        self.comparison.check(rule)?;
+        self.count(call, &rule.purpose, rule.max_per_second)
+    }
+
+    /// Returns the rule of a purpose of which the caller may learn what is locked and what K18 has
+    /// signed.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Refusal::Rule`] when the caller does not sign with the purpose, and
+    /// [`Refusal::Unknown`] when its rule does not have it.
+    pub fn confirming(&self, call: &Call, purpose: &str) -> Result<&Rule, Refusal> {
+        let rule = self.rule(call, Operation::Sign, purpose)?;
+        if rule.confirm {
+            Ok(rule)
+        } else {
+            let what = format!("a confirmation for {purpose}");
+            Err(Refusal::Unknown(what))
+        }
+    }
+
+    /// Counts a question about signatures. There can be many at a time, so they take nothing from
+    /// what the purpose may sign.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Refusal::Rate`] when it is one too many.
+    pub fn count_question(&self, call: &Call, rule: &Rule) -> Result<(), Refusal> {
+        let what = format!("signatures of {}", rule.purpose);
+        self.count(call, &what, rule.max_per_second)
+    }
+
+    fn count(&self, call: &Call, what: &str, most: u32) -> Result<(), Refusal> {
         let caller = call.caller.as_deref().unwrap_or_default();
-        let (purpose, most) = (rule.purpose.as_str(), rule.max_per_second);
-        if self.rates.take(caller, purpose, most, Instant::now()) {
+        if self.rates.take(caller, what, most, Instant::now()) {
             Ok(())
         } else {
-            let reason = format!("{caller} uses {purpose} more than {most} times a second");
+            let reason = format!("{caller} uses {what} more than {most} times a second");
             Err(Refusal::Rate(reason))
         }
     }

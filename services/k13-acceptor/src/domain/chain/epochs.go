@@ -16,8 +16,12 @@ import (
 // before it.
 const Beginning = "system.restore"
 
-// first is the epoch of a new installation.
-const first = 1
+const (
+	// first is the epoch of a new installation.
+	first = 1
+	// acceptor is the name in the certificate of the only unit that writes a Beginning.
+	acceptor = "k13"
+)
 
 // beginning is what that entry says.
 type beginning struct {
@@ -97,7 +101,7 @@ func (c *Chain) trace(ctx context.Context) error {
 	var past []confirmed
 	var began beginning
 	for next := c.epoch; next.number > first; next = past[len(past)-1].epoch {
-		said, err := next.begins(ctx)
+		said, err := next.begins(ctx, c.nameOf(acceptor))
 		if err != nil {
 			return err
 		}
@@ -126,8 +130,9 @@ func (c *Chain) reopen(ctx context.Context, number uint64, left beginning) (conf
 	return confirmed{epoch{number, index, record}, left.Size}, doubted(err, Spot{number, ofRoot, left.Size, 0})
 }
 
-// begins returns what the first entry of an epoch says about the one before it.
-func (e epoch) begins(ctx context.Context) (beginning, error) {
+// begins returns what the first entry of an epoch says about the one before it. Only the acceptor, by its whole name,
+// can have written it.
+func (e epoch) begins(ctx context.Context, writer string) (beginning, error) {
 	read, err := e.read(ctx, Section{0, 1})
 	if err != nil {
 		return beginning{}, err
@@ -136,6 +141,8 @@ func (e epoch) begins(ctx context.Context) (beginning, error) {
 	said := beginning{at: stored.Time}
 	if stored.Type != Beginning {
 		err = errors.New("it is a " + stored.Type)
+	} else if stored.Source != writer {
+		err = fmt.Errorf("it is by %q, and only %q may write it", stored.Source, writer)
 	} else if err = json.Unmarshal(stored.Fields, &said); err == nil && said.Epoch != e.number {
 		err = fmt.Errorf("it is that of epoch %d", said.Epoch)
 	}

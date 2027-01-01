@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 )
 
@@ -48,14 +49,27 @@ func TestOnlyARefusalTurnsSomebodyAway(t *testing.T) {
 	said := func(code string) error {
 		return &client.Declared{Status: http.StatusBadRequest, Body: []byte(`{"error":"` + code + `"}`)}
 	}
+	// The same with the problem in it, as K02 answers a component.
+	both := func(code, reason string) error {
+		return problem.Shared("k01").New("unavailable.provider", problem.WithCause(&client.Declared{
+			Status:  http.StatusBadRequest,
+			Body:    []byte(`{"error":"` + code + `"}`),
+			Problem: answer(t, "k02", reason, nil),
+		}))
+	}
 	for name, test := range map[string]struct {
 		err  error
 		away bool
 	}{
-		"a unit":              {failed(t, "k10", "forbidden.identity"), true},
-		"the token endpoint":  {said("invalid_grant"), true},
-		"a wrong proof":       {said("invalid_dpop_proof"), false},
-		"a unit with a fault": {failed(t, "k10", "internal.unexpected"), false},
+		"a unit":                               {failed(t, "k10", "forbidden.identity"), true},
+		"a unit with a fault":                  {failed(t, "k10", "internal.unexpected"), false},
+		"the token endpoint":                   {said("invalid_grant"), true},
+		"a wrong proof":                        {said("invalid_dpop_proof"), false},
+		"the token endpoint, with the problem": {both("invalid_grant", "forbidden.denied"), true},
+		"a wrong proof, with the problem":      {both("invalid_dpop_proof", "forbidden.denied"), false},
+		"a halt":                               {both("temporarily_unavailable", "halted.keys"), false},
+		"a halt that looks like a refusal":     {both("invalid_grant", "halted.keys"), false},
+		"a defect that looks like a refusal":   {both("invalid_grant", "internal.unexpected"), false},
 	} {
 		if turnedAway(test.err) != test.away {
 			t.Errorf("%s: %v", name, test.err)

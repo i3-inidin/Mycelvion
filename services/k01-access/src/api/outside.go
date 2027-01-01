@@ -37,8 +37,10 @@ type Services struct {
 	SignIns  *signin.Service
 	Sessions *session.Service
 	Limits   *limit.Service
-	// Halts says whether the area is halted in which somebody wants to go on with their session.
-	Halts Halts
+	// Halts says whether the area is halted in which somebody wants to go on with their session. Refusals writes
+	// into the evidence chain who has wanted an area that is not theirs.
+	Halts    Halts
+	Refusals server.Recorder
 	// Messages is what people are to be told.
 	Messages Messages
 	// Application is the web application.
@@ -48,18 +50,22 @@ type Services struct {
 // Outside returns the contracts of the outer door.
 func Outside(services Services) []server.Provided {
 	forms := door.Problems(Web)
-	forms["signIn"], forms["signedIn"] = asPage, asPage
+	forms["signedIn"] = notEnded
 	handlers, own := givenOut(services.Application)
 	maps.Copy(forms, own)
 	admitted := &admission{sessions: services.Sessions, limits: services.Limits, halts: services.Halts}
-	signIn, sessions := &signInWay{services.SignIns}, &sessionWay{services.Sessions, services.Messages}
+	signIn := &signInWay{services.SignIns}
+	sessions := &sessionWay{services.Sessions, services.Messages, services.Halts, services.Refusals}
 	maps.Copy(handlers, server.Handlers{
 		"signIn": signIn.begin, "signedIn": signIn.finish,
 		"getSession": sessions.show, "glanceAtSession": sessions.glance, "continueSession": sessions.goOn,
 		"chooseArea": sessions.choose, "signOut": sessions.leave,
 	})
 	return []server.Provided{
-		{Contract: Web, Outside: admitted.to(Web), Forms: forms, DuringHalt: alone, Handlers: handlers},
+		{
+			Contract: Web, Outside: admitted.to(Web), Forms: forms, DuringHalt: alone, Handlers: handlers,
+			FormFor: map[string]func(*http.Request) server.Form{"signIn": notBegun},
+		},
 		{Contract: API, Outside: admitted.to(API), Forms: door.Problems(API), Handlers: answered(services)},
 		{Contract: Identity, Handlers: passedOn(services.Identity), Forms: map[string]server.Form{
 			"authorize": asText, "callback": asText, "clientKeys": door.Problem,

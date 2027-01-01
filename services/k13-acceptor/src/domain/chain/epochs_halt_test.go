@@ -33,6 +33,12 @@ func TestAnEpochHasToBeginWhereTheOneBeforeEnds(t *testing.T) {
 		"it says no number": {change: func(_ *entry.Entry, fields map[string]any) {
 			fields["restored_size"] = "two"
 		}},
+		"somebody else has written it": {change: func(first *entry.Entry, _ map[string]any) {
+			first.Source = "spiffe://test/k13-checkpoint"
+		}},
+		"another installation has written it": {change: func(first *entry.Entry, _ map[string]any) {
+			first.Source = "spiffe://other/k13"
+		}},
 		"it is another entry": {change: func(first *entry.Entry, _ map[string]any) {
 			first.Type = "f.answer"
 		}},

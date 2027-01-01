@@ -147,7 +147,7 @@ func TestNoMajority(t *testing.T) {
 // A finding of K15 brings back what is in observation, and is not written down when nothing is.
 func TestFinding(t *testing.T) {
 	node := haltstest.New()
-	id := node.Order(t, halts.Tool, "mail/send").ID
+	id := node.Order(t, halts.Tool, "mail-gateway").ID
 	find := func(subject string, want halts.Phase, commands int) {
 		t.Helper()
 		before := node.Commands()
@@ -159,10 +159,10 @@ func TestFinding(t *testing.T) {
 			t.Errorf("%s: %s after %d commands", subject, halt.State, node.Commands()-before)
 		}
 	}
-	find("mail/send", halts.Active, 0)
+	find("mail-gateway", halts.Active, 0)
 	node.Release(t, id, 15)
-	find("crm/update", halts.Observation, 1)
-	find("mail/send", halts.Active, 1)
+	find("crm-gateway", halts.Observation, 1)
+	find("mail-gateway", halts.Active, 1)
 	node.Isolate(true)
 	if err := Return(t.Context(), node, Finding{}); !errors.Is(err, halts.ErrNoMajority) {
 		t.Errorf("a finding without a majority: %v", err)

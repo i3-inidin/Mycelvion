@@ -3,6 +3,7 @@
 package server
 
 import (
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -39,12 +40,30 @@ type Request struct {
 	place *place
 }
 
-// Decode reads the JSON body into a value.
+// errBody marks a body that the schema of its contract allows although one of its values has not the form that
+// the contract means, such as a hash that is too short. That is a mistake of the caller.
+var errBody = errors.New("a value in the body is malformed")
+
+// Decode reads the JSON body into a value. When a handler returns the error for a malformed value, the caller gets
+// invalid.request with the place of the value, and never the value itself: nobody knows here whether it is a
+// secret. Any other error means that the contract and the component do not fit together.
 func (r *Request) Decode(into any) error {
-	if err := json.Unmarshal(r.Body, into); err != nil {
+	err := json.Unmarshal(r.Body, into)
+	switch {
+	case errors.Is(err, wire.ErrMalformed):
+		return fmt.Errorf("decode body of %s: %w: %s", r.Operation.ID, errBody, placeIn(err))
+	case err != nil:
 		return fmt.Errorf("decode body of %s: %w", r.Operation.ID, err)
 	}
 	return nil
+}
+
+// placeIn returns where in a body the value is that could not be read, e.g. /expires.
+func placeIn(err error) jsontext.Pointer {
+	if where, known := errors.AsType[*json.SemanticError](err); known {
+		return where.JSONPointer
+	}
+	return ""
 }
 
 // Answer is what a handler returns. Exactly one of Body, Raw and Stream is used.

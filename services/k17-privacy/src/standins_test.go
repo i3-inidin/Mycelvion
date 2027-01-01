@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"fmt"
@@ -90,28 +91,36 @@ func (d *directory) fail(reason string) {
 	d.failure = reason
 }
 
-// knowledge erases objects as K09 does.
+// knowledge erases objects as K09 does, and says before whose they are.
 type knowledge struct {
 	catalogue *problem.Catalogue
 
-	mu      sync.Mutex
-	erased  []string
-	failure string
+	mu     sync.Mutex
+	owners map[wire.ID]wire.Pseudonym
+	erased []string
+	// decisions are the entries that the orders name.
+	decisions []wire.EvidenceRef
+	// failure is that of all operations, broken only that of an erasure.
+	failure, broken string
 }
 
 // newKnowledge returns a K09 that has every object. It answers together with its export (startShelves).
 func newKnowledge(t *testing.T) *knowledge {
 	t.Helper()
-	return &knowledge{catalogue: servicetest.Catalogue(t, "k09")}
+	return &knowledge{catalogue: servicetest.Catalogue(t, "k09"), owners: map[wire.ID]wire.Pseudonym{}}
 }
 
-// erase answers the operation of the same name and remembers who has had what erased.
-func (k *knowledge) erase(_ context.Context, request *server.Request) (*server.Answer, error) {
-	var order struct {
-		Request wire.ID   `json:"request"`
+// handlers are the operations that K17 calls for a decision.
+func (k *knowledge) handlers() server.Handlers {
+	return server.Handlers{"erase": k.erase, "listAffected": k.listAffected}
+}
+
+// listAffected answers the operation of the same name. Only owners are concerned.
+func (k *knowledge) listAffected(_ context.Context, request *server.Request) (*server.Answer, error) {
+	var asked struct {
 		Objects []wire.ID `json:"objects"`
 	}
-	if err := request.Decode(&order); err != nil {
+	if err := request.Decode(&asked); err != nil {
 		return nil, err
 	}
 	k.mu.Lock()
@@ -119,6 +128,33 @@ func (k *knowledge) erase(_ context.Context, request *server.Request) (*server.A
 	if k.failure != "" {
 		return nil, k.catalogue.New(k.failure)
 	}
+	affected := []map[string]any{}
+	for _, each := range asked.Objects {
+		persons := []wire.Pseudonym{}
+		if owner := k.owners[each]; owner != "" {
+			persons = append(persons, owner)
+		}
+		affected = append(affected, map[string]any{"object": each, "persons": persons})
+	}
+	return server.JSON(http.StatusOK, map[string]any{"affected": affected, "gone": []wire.ID{}}), nil
+}
+
+// erase answers the operation of the same name and remembers who has had what erased.
+func (k *knowledge) erase(_ context.Context, request *server.Request) (*server.Answer, error) {
+	var order struct {
+		Request  wire.ID          `json:"request"`
+		Decision wire.EvidenceRef `json:"decision"`
+		Objects  []wire.ID        `json:"objects"`
+	}
+	if err := request.Decode(&order); err != nil {
+		return nil, err
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if failure := cmp.Or(k.failure, k.broken); failure != "" {
+		return nil, k.catalogue.New(failure)
+	}
+	k.decisions = append(k.decisions, order.Decision)
 	done := []map[string]any{}
 	for _, each := range order.Objects {
 		k.erased = append(k.erased, fmt.Sprintf("%s %s %s", request.Call.Token.Subject, order.Request, each))
@@ -130,11 +166,32 @@ func (k *knowledge) erase(_ context.Context, request *server.Request) (*server.A
 	return server.JSON(http.StatusAccepted, map[string]any{"erased": done, "unknown": []wire.ID{}}), nil
 }
 
-// fail lets every erasure fail with a reason; an empty one ends that.
+// fail lets everything fail with a reason; an empty one ends that.
 func (k *knowledge) fail(reason string) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.failure = reason
+}
+
+// spoil lets only erasures fail with a reason; an empty one ends that.
+func (k *knowledge) spoil(reason string) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.broken = reason
+}
+
+// belongs gives an object an owner.
+func (k *knowledge) belongs(object wire.ID, owner wire.Pseudonym) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.owners[object] = owner
+}
+
+// named returns the entries about the decisions that the orders named.
+func (k *knowledge) named() []wire.EvidenceRef {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return slices.Clone(k.decisions)
 }
 
 // orders returns what was erased, as "<person> <request> <object>".

@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/url"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
@@ -77,23 +78,12 @@ func (p *Provider) Begin(ctx context.Context, wish signin.Wish, state string) (s
 	var pushed struct {
 		Request string `json:"request_uri"`
 	}
+	asked := time.Now()
 	_, err = p.endpoint.Calls.Call(ctx, "pushAuthorization",
 		client.Input{Raw: []byte(form.Encode()), MediaType: formType}, &pushed)
 	if err != nil {
-		return "", signin.Proof{}, p.refused(err)
+		return "", signin.Proof{}, p.notBegun(ctx, asked, err)
 	}
 	query := url.Values{"client_id": {self}, "request_uri": {pushed.Request}}
 	return p.address + "/v1/authorize?" + query.Encode(), proof, nil
-}
-
-// refused returns the problem of a request that K02 does not carry out. If K02 refuses it, the two
-// configurations do not fit, and the log says what K02 has against it. The person can only try later, and
-// no stranger can fill the evidence chain with it.
-func (p *Provider) refused(err error) error {
-	reason := tokens.Refusal(err)
-	if reason == "" {
-		return err
-	}
-	return p.catalogue.New("unavailable.provider",
-		problem.WithCause(fmt.Errorf("k02 refuses a request of %s: %s", self, reason)))
 }

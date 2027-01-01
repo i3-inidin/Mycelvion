@@ -14,6 +14,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/knowledgetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/records"
@@ -23,6 +24,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/adapters/choice"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/domain/ingest"
 )
@@ -95,7 +97,9 @@ func start(t *testing.T, wanted wish) *stage {
 	made.save()
 	settings["EVENTS_ADDRESS"] = "127.0.0.1:1"
 	if len(wanted.subjects) > 0 {
-		made.events = knowledgetest.Listen(t, made.Installation, "k09-ingest", api.Events, wanted.subjects...)
+		made.events = knowledgetest.Listen(t, made.Installation, transport.Unit{
+			Workload: "k09-ingest", Publishes: api.Events, Follows: choice.Subjects,
+		}, wanted.subjects...)
 		maps.Copy(settings, made.events.Settings)
 	}
 	maps.Copy(settings, knowledgetest.StartOriginals(t, made.Installation))

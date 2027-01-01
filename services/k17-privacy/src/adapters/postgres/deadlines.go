@@ -18,6 +18,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/losses"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
 )
 
@@ -80,8 +81,8 @@ func (l *late) notice() string {
 
 // Proceed looks at every request that has not ended, and ends those for which nothing is left to do. The
 // notice names the delayed ones. An error in one request does not hold up the others, but without the
-// evidence chain all of them wait. If K18 does not answer, it gets no more orders in this round, and
-// everything else is done.
+// evidence chain all of them wait, and so they do as long as the database was not compared with it. If K18
+// does not answer, it gets no more orders in this round, and everything else is done.
 func (r *Requests) Proceed(ctx context.Context) (notice string, err error) {
 	open, err := r.unfinished(ctx)
 	if err != nil {
@@ -92,7 +93,7 @@ func (r *Requests) Proceed(ctx context.Context) (notice string, err error) {
 	for _, id := range open {
 		request, failure := r.proceed(ctx, id, orders)
 		stopped, known := problem.As(failure)
-		if known && stopped.HasReason("halted.evidence") {
+		if known && stopped.HasReason("halted.evidence") || errors.Is(failure, losses.ErrNotCompared) {
 			return "", failure
 		}
 		if known && stopped.HasReason("halted.keys") {
@@ -131,6 +132,9 @@ func (r *Requests) measure(found late) {
 // unfinished returns the requests that have not ended, the oldest first.
 func (r *Requests) unfinished(ctx context.Context) (found []wire.ID, err error) {
 	err = r.Database.Read(ctx, func(tx pgx.Tx) error {
+		if err := r.Comparison.check(ctx, tx); err != nil {
+			return err
+		}
 		rows, err := tx.Query(ctx, unfinished)
 		if err != nil {
 			return err
@@ -150,6 +154,9 @@ func (r *Requests) proceed(
 	defer cancel()
 	var unanswered error
 	err = r.Database.Write(ctx, func(tx pgx.Tx) error {
+		if err := r.Comparison.check(ctx, tx); err != nil {
+			return err
+		}
 		if request, err = r.lock(ctx, tx, lockFree, id); err != nil || request == nil {
 			return err
 		}

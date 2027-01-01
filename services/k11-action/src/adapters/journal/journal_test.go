@@ -21,6 +21,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/postgres"
@@ -57,10 +58,11 @@ func (b *bus) next(t *testing.T) events.Event {
 
 // chain stands in for K13. It takes nothing as long as it is down.
 type chain struct {
-	mu      sync.Mutex
-	down    bool
-	keys    []string
-	entries []string
+	mu       sync.Mutex
+	down     bool
+	keys     []string
+	entries  []string
+	versions []int
 }
 
 func (c *chain) Write(ctx context.Context, entry evidence.Entry) (wire.EvidenceRef, error) {
@@ -73,6 +75,7 @@ func (c *chain) Write(ctx context.Context, entry evidence.Entry) (wire.EvidenceR
 	call, _ := callctx.From(ctx)
 	fields, _ := entry.Fields.(jsontext.Value)
 	c.entries = append(c.entries, fmt.Sprintf("%s %s %s %s", call.Purpose, call.Run, entry.Type, fields))
+	c.versions = append(c.versions, entry.Version)
 	return wire.EvidenceRef{Sequence: 7, Hash: wire.SHA256(fields)}, nil
 }
 
@@ -253,6 +256,14 @@ func TestWhatEndsWithoutACallIsProvenInItsRun(t *testing.T) {
 	for keys, _ := made.chain.tried(); len(keys) < 2; keys, _ = made.chain.tried() {
 		time.Sleep(20 * time.Millisecond)
 	}
+	// The unit is updated meanwhile, and the types have other versions afterwards.
+	err = made.database.Write(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, trusttest.Aged)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	made.chain.set(false)
 	select {
 	case at := <-made.notes.ended:
@@ -276,6 +287,11 @@ func TestWhatEndsWithoutACallIsProvenInItsRun(t *testing.T) {
 	}
 	if !slices.Equal(entries, wanted) {
 		t.Errorf("%q\ninstead of\n%q", entries, wanted)
+	}
+	made.chain.mu.Lock()
+	defer made.chain.mu.Unlock()
+	if !slices.Equal(made.chain.versions, []int{1, 1}) {
+		t.Errorf("sent with the versions %v", made.chain.versions)
 	}
 	// Every try of an entry has the same key, so K13 knows a repeat.
 	if keys = slices.Compact(keys); len(keys) != 2 {

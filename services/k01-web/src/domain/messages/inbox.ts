@@ -14,12 +14,16 @@ export interface Elsewhere {
   readonly unseen: number;
 }
 
-/** A part of the messages, the newest first. */
-export interface Part {
-  readonly messages: readonly Message[];
-  /** How many the person has not seen, of all in this area and in none; K01 has counted them. */
+/** How many messages the person has not seen, as K01 has counted them. */
+export interface Count {
+  /** Those in this area and in none. */
   readonly unseen: number;
   readonly elsewhere: readonly Elsewhere[];
+}
+
+/** A part of the messages, the newest first. */
+export interface Part extends Count {
+  readonly messages: readonly Message[];
   /** Whether there are no older ones. */
   readonly isLast: boolean;
 }
@@ -49,10 +53,24 @@ export type InboxState =
       readonly failed?: { readonly wish: Wish; readonly trouble: Trouble };
     };
 
+/** What is known about the number of messages. It can be newer than the messages that are there. */
+export type CountState =
+  | { readonly kind: "looking" }
+  | { readonly kind: "failed" }
+  | {
+      readonly kind: "there";
+      readonly count: Count;
+      readonly asOf: Date;
+      /** Whether the application has tried since then and could not find out more. */
+      readonly isOld: boolean;
+    };
+
 /** The messages of the person who is signed in. */
 export class Inbox {
   /** What there is to show now. */
   readonly state = new Changing<InboxState>({ kind: "looking" });
+  /** How many wait for the person. */
+  readonly count = new Changing<CountState>({ kind: "looking" });
   readonly #post: Post;
   #isBusy = false;
 
@@ -65,18 +83,40 @@ export class Inbox {
     await this.#alone(async () => {
       this.state.set({ kind: "looking" });
       try {
-        this.state.set({ kind: "there", part: await this.#post.read() });
+        const part = await this.#post.read();
+        this.state.set({ kind: "there", part });
+        this.#counted(part);
       } catch (thrown) {
         this.state.set({ kind: "failed", trouble: troubleIn(thrown) });
+        this.#notCounted();
       }
     });
+  }
+
+  /**
+   * Notes what a look in between has found out: how many messages wait, or nothing because it did
+   * not work. What the application has learned after it had asked counts more.
+   */
+  hear(count: Count | undefined, asked: Date): void {
+    const known = this.count.now();
+    if (known.kind === "there" && known.asOf > asked) {
+      return;
+    }
+    if (count === undefined) {
+      this.#notCounted();
+    } else {
+      this.#counted(count, asked);
+    }
   }
 
   /** Asks for the messages that are older than those that are there. */
   async lookFurther(): Promise<void> {
     await this.#wish({ kind: "older" }, async (part) => {
       const further = await this.#post.read(part.messages.at(-1)?.id);
-      this.#show({ ...further, messages: [...part.messages, ...further.messages] });
+      const messages = [...part.messages, ...further.messages];
+      // The numbers go with the newest messages, and those are as they were.
+      this.#show({ ...part, messages, isLast: further.isLast });
+      this.#counted(further);
     });
   }
 
@@ -91,9 +131,17 @@ export class Inbox {
       let now = part;
       for (let start = 0; start < wanted.length; start += MOST_SEEN) {
         const some = wanted.slice(start, start + MOST_SEEN);
+        const asked = new Date();
         await this.#post.noteSeen(some);
         now = withSeen(now, some);
         this.#show(now, wish);
+        const known = this.count.now();
+        if (known.kind !== "there") {
+          this.#counted(without(part, some.length));
+        } else if (known.asOf <= asked) {
+          this.#counted(without(known.count, some.length));
+        }
+        // K01 has counted later than that, so these messages are not among the new ones any more.
       }
       this.#show(now);
     });
@@ -122,6 +170,16 @@ export class Inbox {
     this.state.set({ kind: "there", part, ...(open !== undefined && { open }) });
   }
 
+  #counted({ unseen, elsewhere }: Count, asOf = new Date()): void {
+    this.count.set({ kind: "there", count: { unseen, elsewhere }, asOf, isOld: false });
+  }
+
+  /** What was known stays, but it is out of date. Nothing known is something else than none. */
+  #notCounted(): void {
+    const known = this.count.now();
+    this.count.set(known.kind === "there" ? { ...known, isOld: true } : { kind: "failed" });
+  }
+
   /** Does one thing after the other: what comes meanwhile is left out. */
   async #alone(work: () => Promise<void>): Promise<void> {
     if (this.#isBusy) {
@@ -141,5 +199,10 @@ function withSeen(part: Part, seen: readonly string[]): Part {
   const messages = part.messages.map((each) =>
     seen.includes(each.id) ? { ...each, isSeen: true } : each,
   );
-  return { ...part, messages, unseen: Math.max(0, part.unseen - seen.length) };
+  return { ...without(part, seen.length), messages };
+}
+
+/** Returns the same after the person has seen some messages more. */
+function without<T extends Count>(count: T, seen: number): T {
+  return { ...count, unseen: Math.max(0, count.unseen - seen) };
 }

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.2 (four eyes for authors and requesters, D4) |
+| **Status** | Draft |
 | **Build stage** | 1 (minimal: agents and models), 2 (tools, skills, knowledge spaces, apps), 3 (internal catalogue), 4 (marketplace across customers) |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K04, I-15, I-16, data model "Registry entry"; [ADR-0004](../../decisions/ADR-0004.md), [ADR-0007](../../decisions/ADR-0007.md), [ADR-0014](../../decisions/ADR-0014.md); [K02 LLD](../K02-identity/lld.md), [K03 LLD](../K03-access-decision/lld.md), [K12 LLD](../K12-learning-loop/lld.md), [K21 LLD](../K21-reporting-system/lld.md) |
 | **LLD** | [lld.md](lld.md) |

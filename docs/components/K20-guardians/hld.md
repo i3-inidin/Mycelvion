@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.3 (one guardian per tool, K20-D5; memory of its own, K20-D6; state of a token from K19; guardians hold no credentials, ADR-0033) |
+| **Status** | Draft |
 | **Build stage** | 2 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K20, I-17; [ADR-0005](../../decisions/ADR-0005.md), [ADR-0014](../../decisions/ADR-0014.md); analysis 3.3, 3.6, 3.7 (Actarius guardian and its gaps); [K11 LLD](../K11-action-gateway/lld.md), [K19 LLD](../K19-token-service/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -33,6 +33,7 @@ Guardians are the **last barrier** in front of target systems. Independently of 
 | Provided | Proxy endpoints per protocol (Microsoft Graph, SMTP, REST), Envoy `ext_authz` service | `k20.guardian.v1` (OpenAPI for the check API; protocols as their standards) |
 | Provided | Detection profile, probe results | same contract |
 | Provided | Answer to the sender when nothing was forwarded, or no answer came back | `k20.stop.v1` (JSON Schema) |
+| Provided | Which requests the guardian takes for its tool | `k20.routes.v1` (JSON Schema) |
 | Provided | Events: blocked, probe failed | `k20.events.v1` (AsyncAPI) |
 | Read | Tool, targets, routes and limits of one guardian | `k20.configuration.v1` (JSON Schema) |
 | Used | Verification keys | `k18.verification-keys.v1` (K19, K11 keys) |

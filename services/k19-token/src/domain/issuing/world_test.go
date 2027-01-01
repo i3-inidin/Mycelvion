@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/mldsa"
 	"encoding/json/v2"
+	"fmt"
 	"maps"
 	"slices"
 	"testing"
@@ -119,12 +120,18 @@ func (w *world) step(name string) error {
 	return w.before(name)
 }
 
-// KeySet implements issuing.Keys.
-func (w *world) KeySet(_ context.Context, purpose string) (jose.KeySet, error) {
-	if err := w.step("keys of " + purpose); err != nil {
-		return jose.KeySet{}, err
+// Published implements issuing.Keys.
+func (w *world) Published(purpose string) jose.Keys {
+	return func(ctx context.Context, check func(jose.KeySet) error) error {
+		if err := w.step("keys of " + purpose); err != nil {
+			return fmt.Errorf("%w: %w", jose.ErrNoKeys, err)
+		}
+		set, err := jose.NewKeySet(w.gateway.Public())
+		if err != nil {
+			w.t.Fatal(err)
+		}
+		return set.Check(ctx, check)
 	}
-	return jose.NewKeySet(w.gateway.Public())
 }
 
 // CheckUse implements issuing.Halts.

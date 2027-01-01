@@ -57,10 +57,21 @@ fn a_set_is_verified_with_and_without_its_payload() {
         set.verify(Some(b"other"), &keys).unwrap_err(),
         Refusal::Unexpected(_)
     ));
-    assert!(matches!(
-        set.verify(None, pair.keys_for("k14.release")).unwrap_err(),
-        Refusal::Unexpected(_)
-    ));
+}
+
+/// The answer is the same as in go-jose-pq (`TestASetByAKeyOfAnotherPurposeIsRefused`).
+#[test]
+fn a_set_by_a_key_of_another_purpose_is_refused() {
+    let pair = Pair::new("k13.checkpoint");
+    let set = pair.sign(b"tree");
+    let error = set.verify(None, pair.keys_for("k14.release")).unwrap_err();
+    // The set of signatures knows no purposes, only that the verifier does not accept this key. That
+    // it is of another purpose says `may_lack`: not even for an empty set is it worth another look.
+    let name = "k13.checkpoint/classical@1";
+    assert_eq!(error, Refusal::UnknownKey(name.to_owned()));
+    let nothing = KeySet::default();
+    assert!(!nothing.may_lack("k14.release", name));
+    assert!(nothing.may_lack("k13.checkpoint", name));
 }
 
 #[test]

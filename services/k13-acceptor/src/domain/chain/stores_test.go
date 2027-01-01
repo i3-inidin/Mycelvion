@@ -69,8 +69,8 @@ func newState(seed uint64) *state {
 // ports returns everything the chain works with.
 func (s *state) ports() chain.Ports {
 	return chain.Ports{
-		Index: memoryIndex{s}, Tree: memoryTree{s}, Archive: memoryArchive{s}, Keys: s.people,
-		Checkpoints: memoryCheckpoints{s}, Draft: own,
+		Installation: "test", Index: memoryIndex{s}, Tree: memoryTree{s}, Archive: memoryArchive{s},
+		Keys: s.people, Checkpoints: memoryCheckpoints{s}, Draft: own,
 	}
 }
 

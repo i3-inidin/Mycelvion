@@ -3,6 +3,7 @@
 package directory_test
 
 import (
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -167,7 +168,7 @@ func TestASignInSaysNothingThatAListingTells(t *testing.T) {
 	follow(t, own, ada("", true, "g-staff"))
 	subject := ada("", true).Subject
 	version := people.All[subject].Version
-	person, err := own.SignIn(t.Context(), ada("", true, "a"))
+	person, _, err := own.SignIn(t.Context(), ada("", true, "a"))
 	if err != nil || person.Version != version || person.Source != directory.Reconcile {
 		t.Errorf("after a sign-in %+v, %v", person, err)
 	}
@@ -178,7 +179,7 @@ func TestASignInSaysNothingThatAListingTells(t *testing.T) {
 	}
 	rules := directory.Rules{issuer: {Allowed: []string{"g-staff"}}}
 	own = directory.New(people, directorytest.Vault{}, areas, rules)
-	person, err = own.SignIn(t.Context(), ada("", true, "g-staff", "a"))
+	person, _, err = own.SignIn(t.Context(), ada("", true, "g-staff", "a"))
 	if err != nil || person.Source != directory.SignIn || len(person.Groups) != 2 {
 		t.Errorf("without the listing %+v, %v", person, err)
 	}
@@ -214,5 +215,41 @@ func TestTheGroupsThatTheConfigurationNames(t *testing.T) {
 	own := directory.New(directorytest.NewPeople(), directorytest.Vault{}, areas, rules)
 	if found := own.Mapped(issuer); !slices.Equal(found, []string{"g-admins", "g-guests", "g-staff", "g-works"}) {
 		t.Errorf("groups %v", found)
+	}
+}
+
+func TestAPushTakesOverOnlyTheSuspensionThatItNames(t *testing.T) {
+	renamed := func(before directory.Profile) (directory.Profile, error) {
+		before.Names.Display = "Ada L."
+		return before, nil
+	}
+	for name, test := range map[string]struct {
+		push   func(directory.Profile) (directory.Profile, error)
+		source directory.Source
+		// called is the name after the push, and back the state after the return into the allowed group.
+		called string
+		back   directory.State
+	}{
+		"a new name":   {renamed, directory.Reconcile, "Ada L.", directory.Active},
+		"a suspension": {saying(false), directory.SCIM, "Ada", directory.Suspended},
+	} {
+		open, halted, people := bothWays(t, directory.Rule{Pushed: true, Listed: true})
+		subject := observe(t, open, ada(directory.SignIn, true, "g-staff")).Subject
+		follow(t, open, ada("", true, "g-other"))
+		if _, err := halted.Revise(t.Context(), subject, renamed); !errors.Is(err, directory.ErrNamesHalted) ||
+			people.All[subject].Source != directory.Reconcile {
+			t.Errorf("%s, while the key is halted: %+v, %v", name, people.All[subject], err)
+		}
+		person, err := open.Revise(t.Context(), subject, test.push)
+		if err != nil || person.State != directory.Suspended || person.Source != test.source {
+			t.Fatalf("%s: %+v, %v", name, person, err)
+		}
+		if names, err := open.Names(t.Context(), person); err != nil || names.Display != test.called {
+			t.Errorf("%s: called %+v, %v", name, names, err)
+		}
+		follow(t, open, ada("", true, "g-staff"))
+		if found := people.All[subject]; found.State != test.back {
+			t.Errorf("%s, back in the group: %+v", name, found)
+		}
 	}
 }

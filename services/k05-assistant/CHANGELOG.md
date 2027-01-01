@@ -21,8 +21,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Held-back claims: what rests on something that K09 does not know, for example after a restore, stays stored but is not given out, and comes back when K09 knows it again. The answer and the health report say how much is held back; an access request gets all of it. Update K13, K09 and K01 before this unit (README, Operations).
 - Contradictions: an answer also says how many of the sources that contradict were removed or are held back.
 - The end of conversations: at the wish of the person or after 30 days without a question, never against a legal hold, never without evidence, and again after a restore.
+- The readiness report has the notice `lost questions` when questions whose instance has died cannot get their end.
 
 ### Fixed
 
+- Claims in a draft that says itself that the passages do not answer the question count as dropped. Nobody got them before either, but no number told of them.
+- One question whose end cannot be written no longer keeps the questions after it without theirs, and a clock that was ahead or is set back leaves none out as long as an instance runs.
 - After a restore, conversations that had ended before a loss in the evidence chain end again. The unit read only the epoch after the loss.
 - When the comparison with the evidence chain breaks off after a restore, or another instance starts meanwhile, no conversation is left out any more that had ended more than a day before.

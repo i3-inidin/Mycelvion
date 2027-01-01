@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-identity"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -61,11 +62,12 @@ func (c *Chain) epoch(request *server.Request) (int, *tree) {
 // content returns what an entry says, without its place and its personal parts.
 func (t *tree) content(place int) map[string]any {
 	entry, previous := t.entries[place], wire.SHA256(nil)
+	source := identity.Name{Installation: "test", Component: entry.Source}
 	if place > 0 {
 		previous = t.leaves[place-1]
 	}
 	form := map[string]any{
-		"type": entry.Type, "version": entry.Version, "time": t.times[place], "source": entry.Source,
+		"type": entry.Type, "version": entry.Version, "time": t.times[place], "source": source.String(),
 		"run": entry.Run, "purpose": entry.Purpose, "fields": entry.Fields, "previous": previous,
 	}
 	for name, value := range map[string]string{

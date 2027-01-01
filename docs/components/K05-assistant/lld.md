@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.9 (ended statements, the comparison with K09 and what is held back 3.4, questions whose instance has died 2.6, how an instance is 6, what is open 11, what a person wants to be remembered 2.1, 2.5, 4, what goes where in a call to a model 2.2, contradictions known from K09 2.3, when an answer counts 2.6, storage, deletion and data requests 3.1 to 3.4, limits and measurements 6, failure cases 7, threats 9; latency targets per question class, [ADR-0040](../../decisions/ADR-0040.md); assistant steps for agents, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k05-assistant.openapi.yaml`](../../../contracts/k05-assistant.openapi.yaml), [`k05-events.asyncapi.yaml`](../../../contracts/k05-events.asyncapi.yaml); errors in [`k05-errors.yaml`](../../../contracts/k05-errors.yaml); evidence types `f.question`, `f.answer`, `k05.conversation` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -116,7 +116,7 @@ K05 gives K10 no tools, so there is nothing an injected instruction could call. 
    3. Status: `authoritative` and `reviewed` (same rank) beat `proven`, which beats `proposal`.
 
    If one side ranks higher, the claims from the lower side are dropped, the answer is built from the higher side and lists the lower side under `differing` with status and date. If both sides rank the same, the answer abstains with reason `contradictory` and shows both sources under `conflicting`. Two originals that contradict each other always rank the same: the assistant never decides between source systems. A side ranks as high as its best evidence.
-4. **Coverage:** if more than half of the claims are dropped in steps 1 and 2, or nothing remains, the answer abstains with reason `insufficient`. Claims of a lower side do not count here, because the answer names that side.
+4. **Coverage:** if more than half of the claims are dropped in steps 1 and 2, or nothing remains, the answer abstains with reason `insufficient`. Claims of a lower side do not count here, because the answer names that side. If the draft itself says that the passages do not answer the question, all its claims are dropped without a check and count in `dropped_claims`.
 
 The checks of different claims run at the same time. A claim that a contradiction could still take back waits until the composer is done; every other one goes out as soon as it and those before it are verified.
 
@@ -142,7 +142,7 @@ If several apply, the first in this order counts: `not_allowed_model`, `no_quest
 ### 2.6 When an answer counts
 
 - `f.question` is written before anything else happens, `f.answer` before the answer leaves. A question that has the first entry always gets the second one, also when a part failed, a halt came, the caller left (`unavailable.deadline`) or the instance is told to stop; `reason` then names the error. The end has up to 10 s of its own for this, so it is also proven when the time of the answer is over.
-- An instance that dies cannot write the end. Therefore every instance looks into the evidence chain every 10 minutes for questions of K05 that are older than 10 minutes and have no end. It ends them in their own run, with the outcome `unavailable` and the reason `k05.internal.lost`. K05 writes this entry on its own account, so it names neither a person nor an area (K13 LLD, L13-5); the entry of the question has both. Nobody has got an answer to such a question, at most claims of a stream without its end.
+- An instance that dies cannot write the end. Therefore every instance looks into the evidence chain every 5 minutes for questions of K05 that are older than 10 minutes and have no end. It ends them in their own run, with the outcome `unavailable` and the reason `k05.internal.lost`. K05 writes this entry on its own account, so it names neither a person nor an area (K13 LLD, L13-5); the entry of the question has both. Nobody has got an answer to such a question, at most claims of a stream without its end. Only `k05` may write questions and their ends (K13 LLD 2.2). When K05 finds one by anybody else, it ends no question any more and says so with a notice in the readiness report (`lost questions`), which names the entry; answers go on. A question whose end K13 does not take, because it has one already, is left alone and does not keep the others from theirs. How old a question is follows from the clock of the database, and nothing counts as settled beyond the newest question that was read, so a clock of the database that is ahead alone leaves no question out. If the clock of the database is ahead of that of K13 by some minutes, K05 can end a question that is still being answered; the person gets no answer then. When that clock is set back, new questions can have an earlier time than what was settled. K05 notices that, goes a day back and says so with the notice until the next look; how, and what is left then, is the same as for calls to models (K10 LLD 3.6; L05-4). K05 reads only the current epoch of the chain (K13 LLD 5.1): a question that was open when an epoch ended stays without an end for good.
 - `f.answer` names the entry of its question, and this name is also its key (K13 LLD 3.1). So a question has one end, whoever writes it: an instance that was only slow cannot give an answer any more.
 - In a stream claims go out before `f.answer`. They are verified and rest on passages that K09 has released with an entry each, but the answer is only what the event `done` holds, and `f.answer` is written before it (as in K10, I-03). After `error`, or without either event, the caller discards what it received.
 - The turn is stored before the answer leaves. An answer that could not be stored is not given, because it could neither be shown again nor rated. Abstentions and answers with `unavailable` are turns like all others; a question that ends with an error leaves none.
@@ -282,7 +282,7 @@ External agents and other people's agents do not call K05. They send an inbound 
 
 There is one deadline for the whole answer and none for single steps: a step that is slower than its budget is measured, not cut off. Only K09 gets its budget as `deadline_ms`, because it can say in time what is missing (`partial`).
 
-**Measurements** for K15, never per person: time of the answer and of the first verified claim, time of every step, answers above their target, dropped claims by reason, abstentions by reason, answers without the person's preferences, what people want to be remembered by what came of it, questions in line, conversations that wait for their deletion. The targets of ADR-0040 are not limits; an answer that misses one is given and counted.
+**Measurements** for K15, never per person: time of the answer and of the first verified claim, time of every step, answers above their target, dropped claims by reason, abstentions by reason, answers without the person's preferences, what people want to be remembered by what came of it, questions in line, questions whose instance has died (2.6), conversations that wait for their deletion. The targets of ADR-0040 are not limits; an answer that misses one is given and counted.
 
 ---
 
@@ -348,6 +348,7 @@ Pilot targets as acceptance tests (ADR-0009): 100 % answers with evidence and st
 | L05-1 | Partial support | Off by default; reconsider after the pilot |
 | L05-2 | Multi-turn grounding across earlier answers | Earlier claims are re-cited from their passages, never used as evidence themselves |
 | L05-3 | Answer languages | Answer in the question's language; passages may be in another language (translation is a claim of the composer and is verified like any claim) |
+| L05-4 | Until where every question has its end is a time (2.6), so after a clock was set back a lost question can stay without its end in two cases | As for the calls of K10: the number of an entry instead of a time (K10 LLD, L10-8) |
 
 ---
 

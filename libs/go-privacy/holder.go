@@ -65,6 +65,9 @@ type Holder struct {
 	duties Duties
 	holds  *Holds
 
+	// lost is what the component has to erase again after a restore.
+	lost comparison
+
 	// wake ends the pause between two rounds.
 	wake    chan struct{}
 	tidied  time.Time
@@ -94,6 +97,7 @@ func Follow(base *unit.Base, parts Parts, duties Duties) (*Holder, error) {
 		waits:   base.Telemetry.Gauge("data-requests.waiting", "{request}", telemetry.Kind),
 		learned: base.Telemetry.Counter("data-requests.confirmed", "{request}", telemetry.Kind, telemetry.Outcome),
 	}
+	made.lost.state = errNotCompared
 	made.own, _ = holders.Find(base.Name.Component)
 	if made.export, err = export(made.own, parts.Own); err != nil {
 		return nil, err
@@ -102,7 +106,9 @@ func Follow(base *unit.Base, parts Parts, duties Duties) (*Holder, error) {
 		return nil, err
 	}
 	base.Health.AddNotice(name, made.Fault)
+	base.Health.AddNotice(repetition, made.lost.missing)
 	base.Go(name, made.run)
+	base.Go(repetition, made.compare)
 	return made, nil
 }
 
@@ -151,11 +157,16 @@ func (h *Holder) take(ctx context.Context, event events.Event) error {
 	if err != nil {
 		return err
 	}
+	h.hurry()
+	return nil
+}
+
+// hurry ends the pause between two rounds.
+func (h *Holder) hurry() {
 	select {
 	case h.wake <- struct{}{}:
 	default: // The next round is due already.
 	}
-	return nil
 }
 
 // close notes the end of a request, and tells the unit when it wants to know.

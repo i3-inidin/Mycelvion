@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
@@ -167,6 +168,26 @@ func TestNobodyHearsAboutThePeople(t *testing.T) {
 	if entry := s.Chain.Only(t, "k16.budget"); !strings.Contains(string(entry.Fields), string(person)) ||
 		strings.Contains(string(entry.Fields), string(anna)) {
 		t.Errorf("entry %s", entry.Fields)
+	}
+}
+
+// K16 was updated while the entry waited, and the type has another version now.
+func TestAnEntryThatHasWaitedKeepsItsVersion(t *testing.T) {
+	s := start(t)
+	s.budget("user", "group:g-field", 80)
+	gateway := s.client("k10", of(anna))
+	made := s.reserves(gateway, wants(80))
+	s.Chain.Fail("halted.provider")
+	if code := s.call(gateway, "commit", about(made.ID, map[string]any{"amount_cents": 80}), nil); code != "" {
+		t.Fatal(code)
+	}
+	s.wait("the waiting entry", func() bool { return s.count("SELECT count(*) FROM outbox WHERE kind = 'entry'") == 1 })
+	s.execute(trusttest.Aged)
+	s.Chain.Accept("k16.budget", 1)
+	s.Chain.Fail("")
+	s.wait("the entry", func() bool { return len(s.Chain.Entries("k16.budget")) > 0 })
+	if entry := s.Chain.Only(t, "k16.budget"); entry.Version != 1 {
+		t.Errorf("the entry was sent with version %d", entry.Version)
 	}
 }
 

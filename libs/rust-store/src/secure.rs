@@ -7,21 +7,37 @@ use std::task::{Context, Poll};
 use mycelvion_callctx::Pending;
 use mycelvion_identity::{Connector, Refusal};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
-use tokio::net::TcpStream;
-use tokio_postgres::tls::{ChannelBinding, TlsConnect, TlsStream};
+use tokio_postgres::Socket;
+use tokio_postgres::tls::{ChannelBinding, MakeTlsConnect, TlsConnect, TlsStream};
 
-/// Secures a connection to the database, whose certificate must carry the name of the connector.
-pub(crate) struct Secure {
-    pub(crate) connector: Connector,
-    pub(crate) host: String,
+/// Secures connections to the database, whose certificate must carry the name of the connector.
+pub(crate) struct Security(pub(crate) Connector);
+
+impl MakeTlsConnect<Socket> for Security {
+    type Stream = Secured;
+    type TlsConnect = Secure;
+    type Error = Refusal;
+
+    fn make_tls_connect(&mut self, host: &str) -> Result<Secure, Refusal> {
+        Ok(Secure {
+            connector: self.0.clone(),
+            host: host.to_owned(),
+        })
+    }
 }
 
-impl TlsConnect<TcpStream> for Secure {
+/// Secures one connection to a host.
+pub(crate) struct Secure {
+    connector: Connector,
+    host: String,
+}
+
+impl TlsConnect<Socket> for Secure {
     type Stream = Secured;
     type Error = Refusal;
     type Future = Pending<'static, Result<Secured, Refusal>>;
 
-    fn connect(self, stream: TcpStream) -> Self::Future {
+    fn connect(self, stream: Socket) -> Self::Future {
         Box::pin(async move {
             let secured = self.connector.secure(&self.host, stream).await?;
             Ok(Secured(Box::pin(secured)))

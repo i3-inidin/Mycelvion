@@ -16,5 +16,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Checkpoints that were kept outside of the installation (`known_checkpoints`): after a restore of log and register from the same backup they show whether entries are lost.
 - `latestCheckpoint` can also return the last checkpoint that has a time stamp of its own (`stamped`).
 - The change to a new epoch after a restore that has lost entries: its first entry is compared with the register, and the tree that came back is signed together with the new one. That entry may name more lost entries than were signed, and need not name a time stamp from the hour before it.
+- The first entry of a new epoch counts only when `k13-acceptor` of this installation has written it.
 - `latestCheckpoint` can be limited to an epoch (`epoch`) and to trees of a size (`within`).
 - The entry `k13.timestamp` names the epoch of its checkpoint.
+
+### Fixed
+
+- An entry that waits for K13 during an update of the unit is sent with the version of its type with which it was made. Before, it got the number of the new version, whose fields it does not have.

@@ -1,5 +1,6 @@
 // A conversation with the assistant: one question after the other (K05 LLD 2.6 and 3).
 
+import type { Whereabouts } from "../access/whereabouts.ts";
 import { Changing } from "../changing.ts";
 import { type Trouble, troubleIn } from "../trouble.ts";
 import type { Answer, Claim } from "./answer.ts";
@@ -24,8 +25,8 @@ export interface Assistant {
 /** A question on which the assistant works. */
 export interface OpenQuestion {
   readonly question: string;
-  /** Undefined until the assistant has begun. */
-  readonly step: Step | undefined;
+  /** Undefined until the assistant has begun; waiting as long as the question is not sent. */
+  readonly step: Step | "waiting" | undefined;
   /** What the assistant has checked so far. Only the answer counts; it can say something else. */
   readonly claims: readonly Claim[];
 }
@@ -45,11 +46,13 @@ export class Conversation {
   /** What there is to show now. */
   readonly state = new Changing<ConversationState>({ answers: [] });
   readonly #assistant: Assistant;
+  readonly #whereabouts: Whereabouts;
   #id: string | undefined;
   #work: AbortController | undefined;
 
-  constructor(assistant: Assistant) {
+  constructor(assistant: Assistant, whereabouts: Whereabouts) {
     this.#assistant = assistant;
+    this.#whereabouts = whereabouts;
   }
 
   /**
@@ -86,7 +89,11 @@ export class Conversation {
     const { answers } = this.state.now();
     let open: OpenQuestion = { question, step: undefined, claims: [] };
     this.state.set({ answers, open });
-    this.#id ??= await this.#assistant.begin(signal);
+    await this.#holdBack(open, signal);
+    if (this.#id === undefined) {
+      this.#id = await this.#assistant.begin(signal);
+      await this.#holdBack(open, signal);
+    }
     for await (const progress of this.#assistant.ask(this.#id, question, signal)) {
       if (progress.kind === "answer") {
         return progress.answer;
@@ -98,5 +105,16 @@ export class Conversation {
       this.state.set({ answers, open });
     }
     throw new Error("the assistant has ended without an answer");
+  }
+
+  /** Waits until it is known that a question would come to the area in which it belongs (I-15). */
+  async #holdBack(open: OpenQuestion, signal: AbortSignal): Promise<void> {
+    if (this.#whereabouts.isKnown()) {
+      return;
+    }
+    const { answers } = this.state.now();
+    this.state.set({ answers, open: { ...open, step: "waiting" } });
+    await this.#whereabouts.whenKnown(signal);
+    this.state.set({ answers, open });
   }
 }

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k20-errors.yaml by tools/contracts/generate.py",
  "contract": "k20.errors.v1",
- "version": "0.1.1",
+ "version": "0.2.0",
  "consumers": [
   "all"
  ],
@@ -114,6 +114,16 @@
    "reaction": "abort",
    "person_message": "try_again_later",
    "admin_message": "The target could not be reached, or it did not prove who it is with the trust anchor in the configuration of the guardian. Nothing was forwarded. Check the target, its certificate and the way from the guardian to it.",
+   "alert": "warning"
+  },
+  {
+   "code": "unavailable.incomplete",
+   "status": 503,
+   "title": "Not available at the moment",
+   "retryable": true,
+   "reaction": "abort",
+   "person_message": "try_again_later",
+   "admin_message": "The body of the request did not arrive as a whole: the connection of the sender broke, or it took longer than 30 seconds. Nothing was forwarded and the action token is not used up. Check the way from K11 to the guardian and the load of both.",
    "alert": "warning"
   },
   {

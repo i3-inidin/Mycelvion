@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-api.schemas.yaml contracts/k01-internal.openapi.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py",
  "contract": "k01.internal.v1",
- "version": "0.1.1",
+ "version": "0.2.0",
  "consumers": [
   "k07",
   "k17"
@@ -726,6 +726,10 @@
       "items": {
        "$ref": "#/$defs/common.Area"
       }
+     },
+     "connection": {
+      "description": "session: the connection to the IDM that the sign-in named, if it named one",
+      "type": "string"
      },
      "used": {
       "description": "session: when K01 asked K02 for its last token. That is usually with the last request, or up to a tenth of the time before it for which the session may rest (at most three minutes)\n",

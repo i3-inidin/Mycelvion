@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.2.0"
+  version: "0.3.1"
   description: >
     The inner interface between the gateway of K11 and its adapters k11-adapter-<protocol>, the only
     units that reach tools and hold their credentials (K11 LLD 4.1). The gateway has decided
@@ -37,8 +37,10 @@ paths:
       summary: Send one decided action to a tool, once
       description: >
         Send one decided action to a tool, once. The adapter builds the request only from the normalised
-        parameters, the bodies and constants of its own (K11 LLD 2.2). It never answers done unless the
-        tool has confirmed the action, and never failed unless it is certain that nothing took place.
+        parameters, the bodies and constants of its own (K11 LLD 2.2). It answers done only when the
+        tool has confirmed the action, and failed only when the tool itself says that it has refused it
+        or when its content was never handed over. Whether a tool that says no has really done nothing,
+        the adapter cannot know; where the protocol leaves that open, the answer is unresolved.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -55,17 +57,20 @@ paths:
               schema: { $ref: "#/components/schemas/ToolOutcome" }
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
         "501": { $ref: "#/components/responses/NotBuilt" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /v1/checks:
     post:
       tags: [Actions]
       operationId: checkTool
-      summary: Ask whether a tool can be reached and takes the credential
+      summary: Ask whether an action could be sent now
       description: >
-        Ask whether a tool can be reached and takes the credential, without any effect there, and whether
-        the adapter can carry out this type of action. The gateway asks before it consumes a token, so
-        that a tool that is down costs nobody a step (K11 LLD 6).
+        Ask whether this action could be sent now, without any effect at the tool: whether the adapter
+        can carry out this type of action for this target, whether the request can be written with these
+        parameters, whether whoever stands before the tool expects this version of it, and whether tool
+        and credential are there. The gateway asks before it consumes a token, so that nothing that is
+        known before costs anybody a step (K11 LLD 4 and 6).
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -73,17 +78,12 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [connection, action]
-              additionalProperties: false
-              properties:
-                connection: { $ref: "#/components/schemas/Connection" }
-                action: { $ref: "k11-action.schemas.yaml#/$defs/ActionType" }
+            schema: { $ref: "#/components/schemas/ToolCheck" }
       responses:
-        "204": { description: The tool answers and takes the credential }
+        "204": { description: Nothing is known that would keep the action from being sent }
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
         "501": { $ref: "#/components/responses/NotBuilt" }
         "503": { $ref: "#/components/responses/Unavailable" }
 components:
@@ -107,13 +107,19 @@ components:
     Connection:
       description: How to reach the tool, from its manifest in K04 and the configuration of K11
       type: object
-      required: [tool, endpoint]
+      required: [tool, version, endpoint]
       additionalProperties: false
       properties:
         tool:
           description: ID of the tool. Its credential is secret/<name of the adapter>/<tool> (K18 LLD part 3).
           type: string
           pattern: "^[a-z0-9][a-z0-9-]{1,62}$"
+        version:
+          description: >
+            The declared version of the tool. A guardian stops an action for another one than it was
+            configured for, so the adapter compares them first.
+          type: string
+          pattern: "^[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}$"
         endpoint:
           description: >
             Where the adapter connects to: the guardian, if there is one, or else the tool. The host of a
@@ -138,6 +144,23 @@ components:
           type: string
           maxLength: 64
           pattern: "^[A-Za-z][A-Za-z0-9_-]*$"
+    ToolCheck:
+      description: What is known of an action before its token is used
+      type: object
+      required: [connection, action, target, parameters]
+      additionalProperties: false
+      properties:
+        connection: { $ref: "#/components/schemas/Connection" }
+        action: { $ref: "k11-action.schemas.yaml#/$defs/ActionType" }
+        target: { $ref: "k11-action.schemas.yaml#/$defs/Target" }
+        resource: { $ref: "#/components/schemas/Resource" }
+        parameters: { type: object, description: "Normalised parameters (K11 LLD 2.2)" }
+    Resource:
+      description: >
+        What the tool calls the target, from the configuration of K11, e.g. the address of a mailbox
+      type: string
+      minLength: 1
+      maxLength: 512
     ToolAction:
       type: object
       required: [execution, connection, action, mode, target, parameters, correlation, idempotency_key]
@@ -148,12 +171,7 @@ components:
         action: { $ref: "k11-action.schemas.yaml#/$defs/ActionType" }
         mode: { type: string, enum: [write, change, delete] }
         target: { $ref: "k11-action.schemas.yaml#/$defs/Target" }
-        resource:
-          description: >
-            What the tool calls the target, from the configuration of K11, e.g. the address of a mailbox
-          type: string
-          minLength: 1
-          maxLength: 512
+        resource: { $ref: "#/components/schemas/Resource" }
         parameters: { type: object, description: "Normalised parameters (K11 LLD 2.2)" }
         bodies:
           description: Contents K11 has added, in the order in which content_hash names them
@@ -187,8 +205,9 @@ components:
       properties:
         state:
           description: >
-            done: the tool has confirmed the action; failed: the tool has refused it and nothing took
-            place; blocked: a guardian has stopped it; unresolved: the answer was lost or does not say
+            done: the tool has confirmed the action; failed: the tool says that it has refused it, or
+            its content was never handed over; blocked: a guardian has stopped it; unresolved: the
+            answer was lost or does not say
           type: string
           enum: [done, failed, blocked, unresolved]
         target_ref: { type: string, maxLength: 512, description: "ID in the tool, e.g. the message ID of a mail" }
@@ -210,9 +229,19 @@ components:
     Forbidden:
       description: "Another caller than the gateway, or a host that is not on the operator's list; nothing was sent"
       content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }
+    Unprocessable:
+      description: >
+        A parameter cannot be written into a request to this tool, e.g. one with a slash that belongs into
+        a path (invalid.parameters); nothing was sent
+      content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }
     NotBuilt:
-      description: The adapter cannot carry out this action type; nothing was sent
+      description: >
+        The adapter cannot carry this out yet, e.g. this action type, a target of the principal's own,
+        contents beside the parameters or a tool without a guardian, or it and the guardian are
+        configured for different things, e.g. versions of the tool; nothing was sent
       content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }
     Unavailable:
-      description: "Halted, or the tool, its guardian or its credential is not there; nothing was sent"
+      description: >
+        Halted, too little time is left, or the tool, its guardian or its credential is not there;
+        nothing was sent
       content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }

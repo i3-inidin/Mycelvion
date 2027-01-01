@@ -11,6 +11,7 @@ The frame every Go component runs in, so that the rules of [ADR-0042](../../docs
 | `client` | Calls another component by contract: context, answer check, error chain, at most one repeat |
 | `answers` | Keeps answers of another component for as long as it allows, and asks once for all calls that need the same |
 | `eventstream` | Reads Server-Sent Events of our own components and of systems outside |
+| `schedule` | Does the work that no request asks for, once or again and again, and not during a halt |
 | `config` | Reads settings from the environment and reports all faults together |
 | `companion` | Stands between a program that is not ours and the installation, in both directions, with the identity of the program |
 | `door` | The outer door of a unit that people reach: a listener with a certificate that browsers know, a log without the addresses of their devices, and errors without their origin |
@@ -33,11 +34,11 @@ A request passes these checks in this order; the first that fails gives the code
 | The access token and its proof are valid | `forbidden.identity`; `halted.provider` if they cannot be checked |
 | No halt covers the call | `halted.halt`, `halted.halt_state` |
 | A place is free | `unavailable.overloaded` |
-| Parameters and body match the contract | `invalid.request` |
+| Parameters and body match the contract, and what `Request.Decode` reads is well-formed | `invalid.request` |
 | The operation is built | `unavailable.not_built` |
 | The component's own answer matches the contract | `internal.unexpected` |
 
-The caller learns only the class and a reference. Codes with `evidence: true` in the error catalogue go into the evidence chain through `Settings.Recorder` before the answer leaves, unless the handler has already written an entry; if that fails, the answer is `halted.evidence`. Operations that people need to see or end a halt are named in `Provided.DuringHalt`. A caller from outside without proof leaves only a line in the log, because otherwise anybody could fill the evidence chain. Whoever names no run, because they call from outside, learns it from the header `Mycelvion-Run`.
+The caller learns only the class and a reference. An `invalid.request` also names the field, and never repeats what was in it. Codes with `evidence: true` in the error catalogue go into the evidence chain through `Settings.Recorder` before the answer leaves, unless the handler has already written an entry; if that fails, the answer is `halted.evidence`. Operations that people need to see or end a halt are named in `Provided.DuringHalt`. A caller from outside without proof leaves only a line in the log, because otherwise anybody could fill the evidence chain. Whoever names no run, because they call from outside, learns it from the header `Mycelvion-Run`.
 
 A stream ends when its caller leaves, its deadline passes, the unit stops, or a halt covers the call: while it runs, the gate is asked every second. `WhileOpen` does the same for any other work that takes long. With `Events.StayAlive` it sends a sign of life while there is no news. A handler that does something it cannot undo before its stream begins calls `Request.TakeStream` first; otherwise it could find at its end that the unit has no place for another stream. A stream that fails after it has begun ends with the event `error`, if its contract has one; the reason is evidenced and logged like that of a refused call. If the operation reduces problems for its callers (`Forms`), the event is reduced in the same way. For the client it is an error of the provider, as if the call had been refused.
 

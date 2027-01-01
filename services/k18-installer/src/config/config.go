@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-identity"
@@ -80,7 +81,7 @@ func (c *Config) options() *flag.FlagSet {
 		from(&c.Enrolment.Credential, trimmed))
 	flags.StringVar(&c.Enrolment.State, "state", "",
 		"`file` that keeps the certificate with its key, so that the next check needs no new credential")
-	flags.Func("confirm", "`item=record`: a person confirms an item that no program can see, R-12, R-13 or R-14,\n"+
+	flags.Func("confirm", "`item=record`: a person confirms an item that no program can see ("+byPeople()+"),\n"+
 		"and says where the record is; may be named several times", c.confirm)
 	flags.StringVar(&c.Report, "report", "", "new `file` for the report as a document (k18.readiness.v1)")
 	return flags
@@ -94,14 +95,24 @@ func trimmed(text []byte) (string, error) {
 // confirm reads what a person has confirmed.
 func (c *Config) confirm(text string) error {
 	id, record, _ := strings.Cut(text, "=")
-	if !readiness.Confirmable(readiness.ID(id)) {
-		return errors.New("only R-12, R-13 and R-14 are confirmed by a person")
+	if !slices.Contains(readiness.ByPeople(), readiness.ID(id)) {
+		return fmt.Errorf("a person confirms only these items: %s", byPeople())
 	}
 	if record = strings.TrimSpace(record); record == "" {
 		return fmt.Errorf("say where the record for %s is", id)
 	}
 	c.Confirmed[readiness.ID(id)] = record
 	return nil
+}
+
+// byPeople names the items that a person confirms.
+func byPeople() string {
+	items := readiness.ByPeople()
+	names := make([]string, len(items))
+	for index, each := range items {
+		names[index] = string(each)
+	}
+	return strings.Join(names, ", ")
 }
 
 // complete reads the file about the installation and checks that the check can get its certificate.

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-web.openapi.yaml by tools/contracts/generate.py",
  "contract": "k01.web.v1",
- "version": "0.7.0",
+ "version": "0.13.0",
  "consumers": [
   "web application"
  ],
@@ -13,7 +13,14 @@
    "summary": "Open the web application",
    "security": [],
    "public": true,
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "connection",
+     "in": "query",
+     "required": false,
+     "schema": "op.openApplication.parameter.connection"
+    }
+   ],
    "request": null,
    "responses": {
     "200": {
@@ -46,6 +53,12 @@
      "in": "path",
      "required": true,
      "schema": "op.openConversation.parameter.conversation"
+    },
+    {
+     "name": "connection",
+     "in": "query",
+     "required": false,
+     "schema": "op.openConversation.parameter.connection"
     }
    ],
    "request": null,
@@ -74,7 +87,14 @@
    "summary": "Open the web application with the messages of the person",
    "security": [],
    "public": true,
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "connection",
+     "in": "query",
+     "required": false,
+     "schema": "op.openMessages.parameter.connection"
+    }
+   ],
    "request": null,
    "responses": {
     "200": {
@@ -210,6 +230,12 @@
      "in": "query",
      "required": false,
      "schema": "op.signedIn.parameter.error"
+    },
+    {
+     "name": "error_class",
+     "in": "query",
+     "required": false,
+     "schema": "op.signedIn.parameter.error_class"
     }
    ],
    "request": null,
@@ -251,11 +277,20 @@
     "200": {
      "application/json": "op.getSession.200"
     },
+    "400": {
+     "application/problem+json": "op.getSession.400"
+    },
     "401": {
      "application/problem+json": "op.getSession.401"
     },
     "403": {
      "application/problem+json": "op.getSession.403"
+    },
+    "429": {
+     "application/problem+json": "op.getSession.429"
+    },
+    "500": {
+     "application/problem+json": "op.getSession.500"
     },
     "503": {
      "application/problem+json": "op.getSession.503"
@@ -273,15 +308,34 @@
      "session"
     ]
    ],
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "only_if_over",
+     "in": "query",
+     "required": false,
+     "schema": "op.signOut.parameter.only_if_over"
+    }
+   ],
    "request": null,
    "responses": {
     "204": {},
+    "400": {
+     "application/problem+json": "op.signOut.400"
+    },
     "401": {
      "application/problem+json": "op.signOut.401"
     },
     "403": {
      "application/problem+json": "op.signOut.403"
+    },
+    "409": {
+     "application/problem+json": "op.signOut.409"
+    },
+    "429": {
+     "application/problem+json": "op.signOut.429"
+    },
+    "500": {
+     "application/problem+json": "op.signOut.500"
     },
     "503": {
      "application/problem+json": "op.signOut.503"
@@ -304,11 +358,20 @@
     "200": {
      "application/json": "op.glanceAtSession.200"
     },
+    "400": {
+     "application/problem+json": "op.glanceAtSession.400"
+    },
     "401": {
      "application/problem+json": "op.glanceAtSession.401"
     },
     "403": {
      "application/problem+json": "op.glanceAtSession.403"
+    },
+    "429": {
+     "application/problem+json": "op.glanceAtSession.429"
+    },
+    "500": {
+     "application/problem+json": "op.glanceAtSession.500"
     },
     "503": {
      "application/problem+json": "op.glanceAtSession.503"
@@ -332,11 +395,23 @@
     "200": {
      "application/json": "op.continueSession.200"
     },
+    "400": {
+     "application/problem+json": "op.continueSession.400"
+    },
     "401": {
      "application/problem+json": "op.continueSession.401"
     },
     "403": {
      "application/problem+json": "op.continueSession.403"
+    },
+    "429": {
+     "application/problem+json": "op.continueSession.429"
+    },
+    "500": {
+     "application/problem+json": "op.continueSession.500"
+    },
+    "502": {
+     "application/problem+json": "op.continueSession.502"
     },
     "503": {
      "application/problem+json": "op.continueSession.503"
@@ -365,11 +440,23 @@
     "200": {
      "application/json": "op.chooseArea.200"
     },
+    "400": {
+     "application/problem+json": "op.chooseArea.400"
+    },
     "401": {
      "application/problem+json": "op.chooseArea.401"
     },
     "403": {
      "application/problem+json": "op.chooseArea.403"
+    },
+    "429": {
+     "application/problem+json": "op.chooseArea.429"
+    },
+    "500": {
+     "application/problem+json": "op.chooseArea.500"
+    },
+    "502": {
+     "application/problem+json": "op.chooseArea.502"
     },
     "503": {
      "application/problem+json": "op.chooseArea.503"
@@ -395,6 +482,10 @@
    "op.openApplication.503": {
     "type": "string"
    },
+   "op.openApplication.parameter.connection": {
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,30}$"
+   },
    "op.openConversation.200": {
     "type": "string"
    },
@@ -418,6 +509,10 @@
    "op.openConversation.parameter.conversation": {
     "$ref": "#/$defs/common.Id"
    },
+   "op.openConversation.parameter.connection": {
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,30}$"
+   },
    "op.openMessages.200": {
     "type": "string"
    },
@@ -432,6 +527,10 @@
    },
    "op.openMessages.503": {
     "type": "string"
+   },
+   "op.openMessages.parameter.connection": {
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,30}$"
    },
    "op.getAsset.200": {
     "type": "string"
@@ -528,6 +627,10 @@
     "type": "string",
     "maxLength": 64
    },
+   "op.signedIn.parameter.error_class": {
+    "type": "string",
+    "maxLength": 64
+   },
    "k01-web.Session": {
     "type": "object",
     "required": [
@@ -556,6 +659,11 @@
       "items": {
        "$ref": "#/$defs/common.Area"
       }
+     },
+     "connection": {
+      "description": "Connection to the IDM over which the person signed in, for their next sign-in. It is not there if the sign-in named none, so that K02 took its first one, nor in a session that a version of K01 before k01.web.v1 0.11 began\n",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,30}$"
      },
      "signed_in": {
       "description": "When the person signed in at the IDM",
@@ -718,13 +826,25 @@
      }
     }
    },
+   "op.getSession.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getSession.401": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getSession.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.getSession.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getSession.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getSession.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.signOut.400": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.signOut.401": {
@@ -733,8 +853,21 @@
    "op.signOut.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.signOut.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.signOut.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.signOut.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.signOut.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.signOut.parameter.only_if_over": {
+    "type": "boolean",
+    "default": false
    },
    "k01-web.Glance": {
     "type": "object",
@@ -785,10 +918,19 @@
    "op.glanceAtSession.200": {
     "$ref": "#/$defs/k01-web.Glance"
    },
+   "op.glanceAtSession.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.glanceAtSession.401": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.glanceAtSession.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.glanceAtSession.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.glanceAtSession.500": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.glanceAtSession.503": {
@@ -797,10 +939,22 @@
    "op.continueSession.200": {
     "$ref": "#/$defs/k01-web.Session"
    },
+   "op.continueSession.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.continueSession.401": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.continueSession.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.continueSession.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.continueSession.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.continueSession.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.continueSession.503": {
@@ -820,10 +974,22 @@
    "op.chooseArea.200": {
     "$ref": "#/$defs/k01-web.Session"
    },
+   "op.chooseArea.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.chooseArea.401": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.chooseArea.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.chooseArea.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.chooseArea.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.chooseArea.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.chooseArea.503": {

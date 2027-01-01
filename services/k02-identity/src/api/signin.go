@@ -75,6 +75,8 @@ func notPushed(err error) error {
 	switch {
 	case errors.As(err, &fault) && fault.Answer == signin.InvalidClient:
 		return Catalogue.New("forbidden.identity", problem.WithCause(err))
+	case errors.As(err, &fault) && errors.Is(err, signin.ErrUnknownIDM):
+		return Catalogue.New("invalid.connection", problem.WithCause(err))
 	case errors.As(err, &fault):
 		return Catalogue.New("invalid.request", problem.WithCause(err))
 	case errors.Is(err, signin.ErrNoIDM):
@@ -126,9 +128,17 @@ func browserOf(request *server.Request) string {
 // next sends the browser on. The log has why a client gets no code; the client learns only what the
 // person can do. The address of this page has values of the sign-in, so no other site learns it.
 func (w *signInWay) next(ctx context.Context, step *signin.Step) *server.Answer {
+	if step.Unnamed {
+		w.log.WarnContext(ctx, "names of a person not updated, because the key k02.data is halted",
+			"provider", step.Connection, "run", step.Run)
+	}
 	var refusal *signin.Refusal
 	if errors.As(step.Failure, &refusal) {
-		w.log.InfoContext(ctx, "sign-in refused", "provider", step.Connection, "run", step.Run,
+		level := slog.LevelInfo
+		if refusal.NeedsAdministrator() {
+			level = slog.LevelWarn // an administrator has to do something
+		}
+		w.log.Log(ctx, level, "sign-in refused", "provider", step.Connection, "run", step.Run,
 			"reason", refusal.Reason, "error", refusal)
 	} else if step.Failure != nil {
 		w.log.WarnContext(ctx, "sign-in not possible", "provider", step.Connection, "run", step.Run,
@@ -163,7 +173,10 @@ func Page(failure *problem.Problem) *server.Answer {
 	case problem.Invalid, problem.Forbidden:
 		status, text = http.StatusBadRequest,
 			"This sign-in has expired, or it was begun in another browser. Please go back and start again."
-	case problem.Halted, problem.Unavailable:
+	case problem.Halted:
+		status, text = http.StatusServiceUnavailable,
+			"The platform is paused. Nobody can sign in until it goes on."
+	case problem.Unavailable:
 		status, text = http.StatusServiceUnavailable,
 			"Nobody can sign in at the moment. Please try again later."
 	}

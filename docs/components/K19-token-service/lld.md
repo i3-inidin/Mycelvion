@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.4 (origin of every claim 1, order of the checks 3, one use 4, revocations and the list for verifiers 5, epochs and what a restore loses 6, ledger 7, errors 8, threats 10, deviations 12; retry of idempotent unresolved writes, ADR-0034; plan steps, 180 s cap, retry, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k19-action-token.openapi.yaml`](../../../contracts/k19-action-token.openapi.yaml), [`k19-action-token.schema.yaml`](../../../contracts/k19-action-token.schema.yaml), [`k19-events.asyncapi.yaml`](../../../contracts/k19-events.asyncapi.yaml), [`k19-errors.yaml`](../../../contracts/k19-errors.yaml); the decision of K11 it verifies: contract `k11.decision.v1` ([K11 LLD](../K11-action-gateway/lld.md) 3.3); evidence types `h.token.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -76,7 +76,7 @@ K11 calls `issue` with its signed decision, the question it asked K03, the key o
 | | Step | If not |
 |---|---|---|
 | 1 | The caller is K11, the access token is valid and names a plan step; no halt applies to installation, area, agent or run. A halt in observation counts too (K14 LLD 3.4) | `forbidden.*`, `halted.*` |
-| 2 | The decision is signed with `k11.decision`, not older than 60 s, and names the same person, agent, delegation, area, purpose and plan step as the access token and the call; its target is that of the step. The question to K03 is about the same action and target. No halt applies to tool or action type | `k19.forbidden.decision`, `halted.*` |
+| 2 | The decision is signed with `k11.decision`, not older than 60 s, and names the same person, agent, delegation, area, purpose and plan step as the access token and the call; its target is that of the step. The question to K03 is about the same action and target. No halt applies to the action type or to the tool; a halt names a tool without its version and covers all of them (K14 LLD 2) | `k19.forbidden.decision`, `halted.*` |
 | 3 | K03 answers `allow` to K19 | `k19.forbidden.denied` |
 | 4 | The reservation is `open` at K16 | `k19.forbidden.reservation` |
 | 5 | At least 10 s are left until `exp` | `k19.forbidden.too_late` |

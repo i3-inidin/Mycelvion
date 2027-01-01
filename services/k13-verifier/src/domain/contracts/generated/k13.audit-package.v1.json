@@ -90,50 +90,53 @@
      "keys": {
       "type": "array",
       "items": {
-       "type": "object",
-       "required": [
-        "kty",
-        "kid",
-        "alg",
-        "use"
-       ],
-       "properties": {
-        "kty": {
-         "type": "string"
-        },
-        "kid": {
-         "description": "Key reference with version",
-         "type": "string"
-        },
-        "alg": {
-         "type": "string"
-        },
-        "use": {
-         "type": "string",
-         "const": "sig"
-        },
-        "crv": {
-         "type": "string"
-        },
-        "x": {
-         "type": "string"
-        },
-        "y": {
-         "type": "string"
-        },
-        "pub": {
-         "description": "Public key for ML-DSA (kty AKP, RFC 9964)",
-         "type": "string"
-        },
-        "x-mycelvion-state": {
-         "type": "string",
-         "enum": [
-          "active",
-          "verify_only"
-         ]
-        }
-       }
+       "$ref": "#/$defs/k18-key-service.Jwk"
       }
+     }
+    }
+   },
+   "k18-key-service.Jwk": {
+    "type": "object",
+    "required": [
+     "kty",
+     "kid",
+     "alg",
+     "use"
+    ],
+    "properties": {
+     "kty": {
+      "type": "string"
+     },
+     "kid": {
+      "description": "Key reference with version",
+      "type": "string"
+     },
+     "alg": {
+      "type": "string"
+     },
+     "use": {
+      "type": "string",
+      "const": "sig"
+     },
+     "crv": {
+      "type": "string"
+     },
+     "x": {
+      "type": "string"
+     },
+     "y": {
+      "type": "string"
+     },
+     "pub": {
+      "description": "Public key for ML-DSA (kty AKP, RFC 9964)",
+      "type": "string"
+     },
+     "x-mycelvion-state": {
+      "type": "string",
+      "enum": [
+       "active",
+       "verify_only"
+      ]
      }
     }
    },

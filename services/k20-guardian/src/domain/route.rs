@@ -6,11 +6,13 @@ use std::sync::Arc;
 use http::Method;
 use mycelvion_contract::percent::{decode, encode};
 use mycelvion_wire::Area;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::Contradiction;
 use super::action_type::{ActionType, ActionTypes, Form};
+
+mod place;
 
 /// What stands in a path for the target.
 const TARGET: &str = "$target";
@@ -30,7 +32,7 @@ pub struct Target {
 }
 
 /// A route as the operator describes it.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct Description {
     /// The action type the request carries out.
     pub action: String,
@@ -39,7 +41,14 @@ pub struct Description {
     /// The path below the address of the tool, with parameters in braces.
     pub path: String,
     /// The name of the target, when the path does not name one.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,
+    /// The parameter that has to say the same as the resource of the target.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
+    /// The parameter that names a place inside the target, so that nobody can compare it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place_inside: Option<String>,
 }
 
 /// All routes to a tool.
@@ -55,6 +64,7 @@ struct Route {
     segments: Vec<Segment>,
     /// The target of a path that does not name one.
     target: Option<Arc<Target>>,
+    place: Option<String>,
 }
 
 enum Segment {
@@ -69,6 +79,8 @@ pub struct Found {
     pub action: Arc<ActionType>,
     /// The target.
     pub target: Arc<Target>,
+    /// The parameter that has to say the same as the resource of the target.
+    pub place: Option<String>,
     /// The parameters in the path.
     pub values: Map<String, Value>,
 }
@@ -92,6 +104,10 @@ impl Routes {
                 let reason = format!("target {} or its resource is there twice", target.name);
                 return Err(Contradiction(reason));
             }
+            if value(&encode(&target.resource)).is_none() {
+                let reason = "its resource cannot be in a path (K20 LLD 2.1)";
+                return Err(Contradiction(format!("target {}: {reason}", target.name)));
+            }
         }
         let mut routes: Vec<Route> = Vec::with_capacity(described.len());
         for each in described {
@@ -100,9 +116,8 @@ impl Routes {
                 let (method, path) = (&each.method, &each.path);
                 Contradiction(format!("route {method} {path}: {reason}"))
             })?;
-            if routes.iter().any(|other| other.overlaps(&route)) {
+            if let Some(reason) = routes.iter().find_map(|other| other.conflict(&route)) {
                 let (method, path) = (&each.method, &each.path);
-                let reason = "another route takes the same requests";
                 return Err(Contradiction(format!("route {method} {path}: {reason}")));
             }
             routes.push(route);
@@ -142,12 +157,34 @@ impl Route {
             }
             _ => return Err("either its path or its target has to name the target".to_owned()),
         };
+        if let Some(name) = place::compared(described, action)? {
+            let own = target.as_ref().map(|own| &own.name);
+            let is_meant = |one: &&Arc<Target>| own.is_none_or(|name| *name == one.name);
+            place::can_be(name, action, targets.values().filter(is_meant))?;
+        }
         Ok(Self {
             method: described.method.parse().map_err(|_| "no method")?,
             action: Arc::clone(action),
             segments,
             target,
+            place: described.place.clone(),
         })
+    }
+
+    /// Says why the document cannot have both routes. A sender chooses one by action and target, so
+    /// with two of them it would have to guess.
+    fn conflict(&self, other: &Self) -> Option<&'static str> {
+        let same_action = self.action.name == other.action.name;
+        let targets = self.target.as_ref().zip(other.target.as_ref());
+        // A path that names the target is for all of them.
+        let same_target = targets.is_none_or(|(one, two)| one.name == two.name);
+        if self.overlaps(other) {
+            Some("another route takes the same requests")
+        } else if same_action && same_target {
+            Some("another route is for the same action and target")
+        } else {
+            None
+        }
     }
 
     /// Reports whether there can be a request that both routes take.
@@ -183,6 +220,7 @@ impl Route {
         Some(Found {
             action: Arc::clone(&self.action),
             target: target?,
+            place: self.place.clone(),
             values,
         })
     }
@@ -214,11 +252,12 @@ impl Segment {
     }
 }
 
-/// Reads a text in a path. Each has one spelling only, and none could lead a reader to another path,
-/// also one that decodes it twice.
+/// Reads a text in a path. Each has one spelling only, and none could lead a reader to another
+/// path, also one that decodes it twice, that reads the decoded path again and ends it at a question
+/// mark or a number sign, or that cuts off what follows a semicolon (RFC 3986, 3.3).
 fn value(text: &str) -> Option<String> {
     let value = decode(text)?;
-    let leads_away = |letter: char| matches!(letter, '/' | '\\' | '%') || letter.is_control();
+    let leads_away = |letter: char| r"/\%?#;".contains(letter) || letter.is_control();
     let is_plain = !matches!(value.as_str(), "" | "." | "..") && !value.contains(leads_away);
     (is_plain && encode(&value) == text).then_some(value)
 }

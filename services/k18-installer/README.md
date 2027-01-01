@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`mycelvion-installer readiness` checks whether an installation has everything it needs ([K18 LLD](../../docs/components/K18-keys-package-operations/lld.md) 5.5). A person starts it, after the installation and whenever something has changed at the IdP or in Microsoft 365. It goes through the items of the [installation guide](../../docs/operations/installation.md) and says for each one what it has found: `pass`, `fail` or `unknown`. It repairs nothing, and it never guesses: what it could not see is `unknown`.
+`mycelvion-installer readiness` checks whether an installation has everything it needs ([K18 LLD](../../docs/components/K18-keys-package-operations/lld.md) 5.5). A person starts it, after the installation and whenever something has changed at the IdP or in Microsoft 365. It goes through the items of the [installation guide](../../docs/operations/installation.md) and says for each one what it has found: `pass`, `fail` or `unknown`. An item that has not passed also says what somebody has to do, and in which steps of the guide. It repairs nothing, and it never guesses: what it could not see is `unknown`.
 
 It does not know what runs the units. It asks them over their contracts, at the addresses that somebody has written down for it.
 
@@ -15,14 +15,14 @@ It does not know what runs the units. It asks them over their contracts, at the 
 | `src/api` | The report, as a document and as text |
 | `src/config` | The command line and the files it names |
 
-What this version looks at: R-01, and what people confirm for R-12 to R-14. All other items are `unknown`.
+What this version looks at: R-01, and what people confirm for R-12 to R-14, R-17 and R-18. All other items are `unknown`.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
 | `k18.installation.v1` | 0.1 | read: where the installation answers |
-| `k18.readiness.v1` | 0.1 | written: the report as a document |
+| `k18.readiness.v1` | 0.2 | written: the report as a document |
 | `k22.certificates.v1` | 0.1 | consumed, for the certificate of the check |
 | `k18.unit-health.v1` | 0.1 | consumed: every unit says whether it is ready |
 
@@ -52,7 +52,7 @@ The file about the installation comes from whoever runs the units, best from the
 | `-bundle-key` | File with the key that verifies the trust bundle of the installation. It comes with the package, never from K22 |
 | `-credential` | File with a credential of K22 for the name `k18-installer`. K22 takes it once |
 | `-state` | File in which the check keeps its certificate and its key. As long as the certificate is valid, at most 24 hours, the next check needs no new credential |
-| `-confirm` | `R-12=<where the record is>`: a person confirms what no program can see. For R-12, R-13 and R-14; may be named several times |
+| `-confirm` | `R-12=<where the record is>`: a person confirms what no program can see. For R-12, R-13, R-14, R-17 and R-18; may be named several times |
 | `-report` | New file for the report as a document. A file that is already there stays as it is, and nothing is checked |
 
 The report goes to the standard output. For another program the result is a number:

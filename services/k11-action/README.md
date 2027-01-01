@@ -4,7 +4,7 @@
 
 Takes every action from its declaration through decision and approval to its receipt. Design: [HLD](../../docs/components/K11-action-gateway/hld.md), [LLD](../../docs/components/K11-action-gateway/lld.md).
 
-An agent, a workflow or K12 declares an action and gets an action token, a denial, or the information that a person has to look at it first. Whoever has declared can read what has become of it and take it back. Guardians get the rules in force, and people can read them. Every other operation still answers `k11.unavailable.not_built`: the execution, the decision of a person, and the administration of rules (LLD 10).
+An agent, a workflow or K12 declares an action and gets an action token, a denial, or the information that a person has to look at it first. Whoever has declared can read what has become of it and take it back. Whoever plans, tests or shows an action first can ask what K11 would say about it. Guardians get the rules in force, and people can read them. Every other operation still answers `k11.unavailable.not_built`: the execution, the decision of a person, and the administration of rules (LLD 10).
 
 `src/main.go` connects the parts, `src/api` answers the contract, and `src/config` reads the configuration. The rest:
 
@@ -13,7 +13,7 @@ An agent, a workflow or K12 declares an action and gets an action token, a denia
 | `actiontype` | The types of actions and the one form of their parameters, with its hashes (LLD 2) |
 | `installation` | What is connected: targets, tools and the domains of the organisation (LLD 2.5) |
 | `execution` | How an allowed action is carried out once at the most, and what its outcome is (LLD 4). No operation uses it yet |
-| `declaration` | What K11 decides about an action, in which order it asks whom, for which attempt of a plan step, and when an attempt is used up (LLD 3.1 and 3.5) |
+| `declaration` | What K11 decides about an action, in which order it asks whom, for which attempt of a plan step, and when an attempt is used up (LLD 3.1 and 3.5); what it would decide (LLD 3.6) |
 | `referral` | Actions that wait for a person: what a confirmation is bound to and how long it counts (LLD 3.4) |
 | `detect` | What the content of an action contains, as numbers and codes: account numbers, recipients, amounts and personal data (LLD 3.2) |
 | `rulebook` | The rules: what the module of one may do, its tests, how the rules in force become one decision, and those of the product in `shipped`, which are the only ones in force so far. The library signs them for the installation and says who may read them (LLD 3.2) |
@@ -22,6 +22,7 @@ An agent, a workflow or K12 declares an action and gets an action token, a denia
 | `adapters/tokens` | Signs the decision and gets the action token for it from K19 (LLD 3.3); reads the token when the agent brings it back, and has K19 use it up (LLD 4) |
 | `adapters/receipts` | Signs what K11 is about to send (LLD 4) |
 | `adapters/tools` | Hands actions to the adapters, the only units that reach tools, and says what their answers mean (LLD 4.1). No operation uses it yet |
+| `adapters/guardians` | Hears from K20 which action tokens a guardian has stopped without sending anything (LLD 4) |
 | `adapters/proofs` | Writes declarations and decisions into the evidence chain before they take effect |
 | `adapters/neighbourstest` | Plays K04, K16, K19 and the adapters in the tests, each with its real contract; not in the program |
 | `adapters/postgres` | Attempts, declarations, referrals, executions and rule documents in the unit's own database (LLD 6.2) |
@@ -32,22 +33,23 @@ An agent, a workflow or K12 declares an action and gets an action token, a denia
 
 | Contract | Version | Role |
 |---|---|---|
-| `k11.action.v1` | 0.10 | provided |
-| `k11.events.v1` | 0.8 | published; `k11.step.refused` not yet |
-| `k11.action-types.v1` | 0.6 | embedded; the types of actions of the product |
-| `k11.configuration.v1` | 0.1 | read; what the operator connects with K11 |
+| `k11.action.v1` | 0.13 | provided |
+| `k11.events.v1` | 0.9 | published; `k11.step.refused` not yet |
+| `k11.action-types.v1` | 0.7 | embedded; the types of actions of the product |
+| `k11.configuration.v1` | 0.2 | read; what the operator connects with K11 |
 | `k11.rulebook.v1` | 0.3 | provided and embedded; what a module may call and what it sees |
 | `k11.decision.v1` | 0.1 | signed; what K19 believes about an action |
 | `k11.receipt.v1` | 0.3 | signed; what K11 sends, for guardians and tools |
-| `k11.tool.v1` | 0.2 | called inside K11, as soon as actions are carried out |
+| `k11.tool.v1` | 0.3 | called inside K11, as soon as actions are carried out |
 | `k19.action-token-claims.v1` | – | read; what an action token says |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k04.registry.v1`, `k16.budget.v1`, `k19.action-token.v1` | – | called |
 | `k04.events.v1` | – | watched |
+| `k20.events.v1` | 0.6 | followed; the blocks of guardians |
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation. It needs a PostgreSQL database, the event transport, K22, K02, K03, K04, K13, K14, K16, K18 and K19.
+The unit runs in a container with the other units of an installation. It needs a PostgreSQL database, the event transport, K22, K02, K03, K04, K13, K14, K16, K18 and K19. K20 is not needed to start.
 
 ## Test
 
@@ -62,7 +64,7 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 | Setting | Meaning |
 |---|---|
 | `MYCELVION_K11_K04_ADDRESS`, `MYCELVION_K11_K16_ADDRESS`, `MYCELVION_K11_K19_ADDRESS` | Addresses of the registry, the budget and the action tokens |
-| `MYCELVION_K11_CONFIGURATION_FILE` | The document of `k11.configuration.v1`: the domains of the organisation, the tools with their adapters and guardians, and the targets. [`tests/configuration.json`](tests/configuration.json) is an example |
+| `MYCELVION_K11_CONFIGURATION_FILE` | The document of `k11.configuration.v1`: the domains of the organisation, the tools with their adapters and guardians, and the targets. [`tests/configuration.json`](tests/configuration.json) is an example. Only one tool can have a guardian for now, and the name of the guardian is `k20`; otherwise the unit does not start |
 
 An action is only allowed when K03 has a policy for it, K04 has admitted the tool, and the area has a limit in K16 for everything the action counts in. Nothing of that comes with the product.
 
@@ -80,6 +82,10 @@ K11 waits 2 seconds for K04 and K16 and 10 seconds for K19. A decision ends afte
 | `an undecided declaration is blocked until its time is over` | K11 could not store that it has given up; the agent can declare again after 30 seconds at the latest |
 | `an action token that nobody has got lives until its end` | K19 could not withdraw it. Nobody has it, and it ends after three minutes at the latest |
 | `k16 does not take what became of an action` | K16 has refused it, with the reason in the same line. With `commit` an action is missing in its limits; with `release` its room comes back when the reservation ends |
+| `a guardian has stopped an action token that K11 does not know` | The declaration is not in the database, for example because an older one was restored. Nothing changes |
+| `a guardian has spoken too late` | The second attempt of the step has begun, so the outcome of the first one stays unknown. The table `block` has the statement |
+| `an outcome is in doubt` | The tool has answered an action, and its guardian says that it has never sent it. Look at the tool and at the entries `h.guardian` and `h.execution`: one of the two is wrong, or somebody reaches the tool past its guardian |
+| `a guardian names a reason that no action can have` | K20 is newer than K11 or breaks its contract. The event is ignored, and the execution stays unresolved |
 | `upkeep fails and is tried again` | Attempts and referrals end later, or nothing is deleted, as long as the cause lasts |
 
 ## Security notes

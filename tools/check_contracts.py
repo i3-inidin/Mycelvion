@@ -17,6 +17,8 @@ Checks (each failure is printed as "path: message"):
 10. The alert rules and the dashboards of K15 use only measurements and labels of that contract, and
    every alert has its tests.
 11. No comma cuts off the end of a text: YAML reads { description: Names, in order } as two members.
+12. The readiness check of K18 knows every item of the installation guide with the same steps, and every step
+   names an item.
 
 Usage: tools/check_contracts.py   Exit code 1 if any check fails. Licence: AGPL-3.0-only
 """
@@ -28,7 +30,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import yaml
-from contracts import alert_rules, dashboards
+from contracts import alert_rules, dashboards, guide
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
@@ -254,6 +256,7 @@ def main() -> int:
     check_collector()
     alert_rules.check(ROOT, fail)
     dashboards.check(ROOT, fail)
+    guide.check(ROOT, fail)
     for line in errors:
         print(line)
     print(f"{len(errors)} problem(s)" if errors else "contracts and documents: ok")

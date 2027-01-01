@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.13 (units and the way of the sandbox 1, what a sandbox has to give 1.1, order of a start 2.3, presence of the person 3.2, triggers from the signed order 5, sessions and fires at rest 7, errors 8; tests of agents 3.1; how K06 knows a front session 2, error for a feature that is off 8; front sessions of calls and session signals, ADR-0029; feature switches, ADR-0028; front sessions; scheduled throughput and jitter 5.1; delivery to the principal and structured availability under the rule of two; approved drafts and workflow starts, 2.2) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-session-proxy.md](lld-session-proxy.md): the session proxy and the only way of a sandbox to the platform |
 | **Contracts** | [`k06-runtime.openapi.yaml`](../../../contracts/k06-runtime.openapi.yaml), [`k06-events.asyncapi.yaml`](../../../contracts/k06-events.asyncapi.yaml); K03 context `session` and baseline rules `baseline.rule-of-two.*` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema) and [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar); source `trust` in [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml); [`k06-errors.yaml`](../../../contracts/k06-errors.yaml); evidence types `k06.session` and `k06.trigger` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |

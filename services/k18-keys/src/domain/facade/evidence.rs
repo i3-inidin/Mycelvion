@@ -1,6 +1,7 @@
 //! How the journal gets into the evidence chain (K18 LLD 4.6). One instance hands over the sections
 //! of all; every instance looks how far K13 is and stops when it is too far behind.
 
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use mycelvion_wire::Timestamp;
@@ -56,7 +57,14 @@ impl Facade {
     }
 
     /// Makes sections of what is due, hands over what K13 does not have and removes what is old.
+    /// Before that the instance has to know which sections K13 has, or that the database was just
+    /// in use. If it is an older one even so, K13 refuses what does not fit. What is wrong with an
+    /// entry about a key does not matter here.
     async fn keep_sections(&self) -> Result<(), Refusal> {
+        let is_known = self.knows_sections.load(Ordering::Relaxed);
+        if !is_known && !self.admission.comparison().is_open() {
+            return Ok(());
+        }
         for _ in 0..AT_ONCE {
             if !self.make_sections().await? {
                 break;
@@ -96,7 +104,11 @@ impl Facade {
             let signature = self.attest(&statement).await?;
             self.sections.signed(&section.id, &signature).await?;
         }
-        let place = self.evidence.take_over(section).await?;
-        self.sections.taken_over(&section.id, &place).await
+        let place = self.evidence.take_over(section).await;
+        if place.as_ref().is_err_and(Refusal::is_other) {
+            // Somebody has handed over other entries of this chain. The next comparison finds them.
+            self.has_others.store(true, Ordering::Relaxed);
+        }
+        self.sections.taken_over(&section.id, &place?).await
     }
 }

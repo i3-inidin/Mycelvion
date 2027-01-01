@@ -8,13 +8,17 @@
 #     or a hash; ref_list: up to 200 of them;
 #   short_text: an identifier or a version, max. 64 characters, without spaces and "@".
 #   None of them is free text: all are ASCII without spaces, so names and addresses do not fit.
-# writers: the components that may write the type; "all" means every component.
+# writers: the components that may write the type; "all" means every component. The name of a component
+#   stands for all of its units, except those that people outside the organisation reach.
+# exact: true = writers are names of units, as in their certificates, and no other unit of the component may
+#   write the type. It is for entries that somebody acts upon: a component that repeats after a restore what
+#   it has proven, or one that takes an entry as an order. A reader stops at an entry of anybody else.
 # personal: true = may only appear under "persons" and is encrypted; there short_text is any text up
 #   to 64 characters.
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.59.0
+version: 0.73.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -24,6 +28,7 @@ types:
   f.question:
     version: 1
     writers: [k05]
+    exact: true
     fields:
       channel: { type: code, values: [web, teams, mcp, rest, slack] }
       question_hash: { type: hash }
@@ -58,6 +63,7 @@ types:
   k03.policy-set:
     version: 1
     writers: [k03]
+    exact: true
     fields:
       set: { type: short_text }
       tier: { type: code, values: [baseline, default, area] }
@@ -90,30 +96,34 @@ types:
       rights_age_s: { type: number, note: "age of the indexed rights at release; only with rights_check index" }
       index_generation: { type: number }
   f.model:
-    version: 2
+    version: 3
     writers: [k10]
+    exact: true
     fields:
       model: { type: ref, note: "absent only when no model was called (result refused)" }
       provider: { type: short_text }
       data_class: { type: code }
       routing_rule: { type: ref, note: "area whose rules applied, with their revision, e.g. sales@12" }
-      result: { type: code, values: [complete, broken, stopped, failed, refused], note: "one entry per provider that received the call. broken: the answer broke off; stopped: ended by the caller, its deadline or a halt; failed: no answer; refused: no model may or can take the call, so nothing left K10" }
-      reason: { type: code, note: "error code, unless the result is complete" }
+      result: { type: code, values: [sent, complete, broken, stopped, failed, refused], note: "two entries per provider that gets the call. sent: written before anything goes to the provider, which may have the data from then on. The end follows. broken: the answer broke off; stopped: ended by the caller, its deadline or a halt, or closed later by K10, because the chain had no end (reason k10.internal.lost); failed: no answer; refused: no model may or can take the call, so nothing left K10" }
+      reason: { type: code, note: "error code, unless the result is sent or complete" }
+      refers_to: { type: ref, note: "only at an end: the entry f.model with the result sent that it belongs to, as <sequence>@<hash>. This is also the key of the end, so a call has one end. When the token of the person or agent does not count any more, K10 writes the end on its own account; it names nobody and has no area then, and the entry named here has both" }
       left_out: { type: ref_list, note: "models that could not be used, as reason:model, e.g. location:large-2" }
       tokens_in: { type: number }
       tokens_out: { type: number }
       estimated: { type: boolean, note: "the provider gave no number of tokens; K10 counted them itself" }
-      cost_cents: { type: number, note: "exact, with fractions of a cent" }
+      cost_cents: { type: number, note: "exact, with fractions of a cent; missing without an answer, and with the reason k10.internal.lost: K16 has the cost if the answer had come before K10 lost the call" }
       task: { type: code }
       masked: { type: boolean }
       fallbacks: { type: number, note: "attempts of the same call with other models before this one" }
-      prompt_hash: { type: hash }
+      prompt_hash: { type: hash, note: "over the request as the caller sent it" }
+      sent_hash: { type: hash, note: "only with sent: over the texts and parameters as the provider gets them, after masking" }
       output_hash: { type: hash }
       audio_seconds: { type: number, note: "transcribe: seconds of audio in; speak: seconds of audio out" }
       characters: { type: number, note: "speak: characters synthesised" }
   f.answer:
     version: 3
     writers: [k05]
+    exact: true
     fields:
       question: { type: ref, note: "entry f.question of what was asked; every one gets one end" }
       answer_hash: { type: hash, note: "over the canonical form of the answer as its conversation keeps it: without quotes, without the reference to this entry, and before anything was removed from it or held back" }
@@ -131,6 +141,7 @@ types:
   k05.conversation:
     version: 1
     writers: [k05]
+    exact: true
     fields:
       conversation: { type: id, note: "missing with erasure" }
       conversations: { type: ref_list, note: "with erasure: those that went together" }
@@ -170,13 +181,16 @@ types:
       derivative: { type: ref }
       kind: { type: code, values: [fulltext, vector, statement, glossary] }
       generator: { type: ref }
+  # Two units, because both work on one database, and each has to repeat what the other has proven.
   w.deletion:
     version: 1
-    writers: [k09]
+    writers: [k09, k09-ingest]
+    exact: true
     fields:
       original: { type: ref }
       derivatives: { type: ref_list }
-      request: { type: id }
+      request: { type: id, note: "with erasure: the request at K17" }
+      decision: { type: ref, note: "with erasure of objects that the controller has chosen: entry k17.request about it" }
       reason: { type: code, values: [source_deleted, erasure, retention, admin] }
       deletion_sequence: { type: number }
   k09.statement:
@@ -241,13 +255,14 @@ types:
       change: { type: code, values: [proposed, promoted, demoted, reviewed, expired, withdrawn, published] }
       runs: { type: ref_list }
   k02.sign-in:
-    version: 1
+    version: 2
     writers: [k02]
     fields:
       idm: { type: short_text }
       method: { type: code, values: [oidc, saml, teams] }
       result: { type: code, values: [success, refused] }
       reason: { type: code }
+      names_kept: { type: code, values: [key_halted], note: "only when K02 has not taken over the names that the IDM said: their key k02.data is halted, and the names may be older than the sign-in" }
   k02.token.exchange:
     version: 1
     writers: [k02]
@@ -265,6 +280,7 @@ types:
       step: { type: number }
       attempt: { type: number }
       retry_of: { type: number, note: "sequence number of the t.step entry of the failed attempt" }
+  # Not exact: all three units of K02 write it, and nobody acts upon these changes.
   k02.person:
     version: 1
     writers: [k02]
@@ -529,7 +545,7 @@ types:
       step: { type: number }
       attempt: { type: number }
   h.decision:
-    version: 2
+    version: 3
     writers: [k11]
     fields:
       declaration: { type: id }
@@ -540,6 +556,8 @@ types:
       rules: { type: ref_list }
       rulebook_version: { type: short_text }
       facts_hash: { type: hash }
+      access: { type: ref, note: "entry f.access of K03 that the decision rests on: its last answer, also a no that K19 has got; missing when K03 has not answered, and in a denial at the execution, where nobody is asked again" }
+      limits: { type: ref, note: "entry of K16 about the check of the limits; missing when K16 has not answered, and in a denial at the execution" }
   h.approval:
     version: 1
     writers: [k11]
@@ -553,6 +571,7 @@ types:
   h.token.issued:
     version: 1
     writers: [k19]
+    exact: true
     fields:
       jti: { type: id }
       declaration: { type: id }
@@ -567,12 +586,14 @@ types:
   h.token.consumed:
     version: 1
     writers: [k19]
+    exact: true
     fields:
       jti: { type: id }
       result: { type: code, values: [consumed, mismatch, expired, invalid] }
   h.token.revoked:
     version: 2
     writers: [k19]
+    exact: true
     fields:
       jti: { type: id, note: "for one token; several have scope and count" }
       scope: { type: code, values: [token, installation, area, principal, agent, runtime, delegation, plan, task, action_type, tool, key] }
@@ -582,14 +603,14 @@ types:
       revision: { type: number, note: "number of the revocation; a higher one here than in the ledger shows that the ledger has lost data (K19 LLD 6)" }
       epoch: { type: number, note: "the new epoch, if this revocation began one" }
   h.execution:
-    version: 4
+    version: 5
     writers: [k11]
     fields:
       execution: { type: id }
       jti: { type: id }
       state: { type: code, values: [done, not_executed, blocked, unresolved, failed, unknown] }
       guarantee: { type: code, values: [idempotent, verifiable, unverifiable], note: "outcome guarantee of the tool (ADR-0034)" }
-      resolved_by: { type: code, values: [target, observer, person], note: "only on the entry that resolves an unresolved execution" }
+      resolved_by: { type: code, values: [target, observer, guardian, person], note: "only on the entry that resolves an unresolved execution; guardian only with blocked" }
       block_reason: { type: code, values: [halted, token_invalid, token_mismatch, receipt_invalid, content_mismatch, prohibited_content, limit, unsupported_request, internal] }
       receipt_hash: { type: hash }
       content_hash: { type: hash }

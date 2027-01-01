@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.6 (secrets as a part of K18.O, 2 and 4; keys and areas, 6; ADR-0020; feature switches, ADR-0028; secrets held by components, ADR-0038) |
+| **Status** | Draft |
 | **Build stage** | 1 (base of all components) |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K18, 7.2, I-03, I-09, I-13, I-15, I-20; [ADR-0002](../../decisions/ADR-0002.md), [ADR-0011](../../decisions/ADR-0011.md), [ADR-0016](../../decisions/ADR-0016.md), [ADR-0017](../../decisions/ADR-0017.md); analysis section 9 (Sigillarch) |
-| **LLD** | [lld.md](lld.md), part 2 [lld-features.md](lld-features.md) (feature switches), part 3 [lld-secrets.md](lld-secrets.md) (secrets, ADR-0038) |
+| **LLD** | [lld.md](lld.md), part 2 [lld-features.md](lld-features.md) (feature switches), part 3 [lld-secrets.md](lld-secrets.md) (secrets, ADR-0038), part 4 [lld-operations.md](lld-operations.md) (package and operations) |
 
 ## 1. Purpose
 
@@ -58,7 +58,7 @@ K18 is the foundation on which every other component runs. It has three parts:
 
 | Direction | Interface | Contract |
 |---|---|---|
-| Provided | Key service: sign, wrap, unwrap, create key, rotate, destroy, health | `k18.key-service.v1` |
+| Provided | Key service: sign, wrap, unwrap, create key, rotate, destroy, health; which keys are locked, and whether a signature is its own | `k18.key-service.v1` |
 | Provided | Verification keys (JWKS), public within the installation, also outside for target systems and guardians | `k18.verification-keys.v1` |
 | Provided | Events: key created, rotated, destroyed; restore; update | `k18.events.v1` |
 | Provided | Operations: version, health, maintenance window | `k18.operations.v1` (planned) |

@@ -71,8 +71,8 @@ func TestAnAdmissionComesWithItsManifest(t *testing.T) {
 			!slices.Equal(found.ActionTypes, []string{"mail.send"}) {
 			t.Fatalf("%+v, %s", found, code)
 		}
-		if manifest := found.Manifest; !manifest.Guarded || manifest.Protocol != "smtp" || manifest.Class != "C" ||
-			manifest.Outcome.Guarantee != installation.Unverifiable || !manifest.Offers("mail.send") {
+		if manifest := found.Manifest; manifest.Guarded || manifest.Protocol != "smtp" || manifest.Class != "B" ||
+			manifest.Outcome.Guarantee != installation.Verifiable || !manifest.Offers("mail.send") {
 			t.Errorf("manifest %+v", manifest)
 		}
 	}
@@ -87,7 +87,10 @@ func TestAnAdmissionIsForOneVersionInOneArea(t *testing.T) {
 	for _, each := range []struct {
 		tool, version string
 		area          wire.Area
-	}{{"mail-gateway", "1.4.1", neighbourstest.Area}, {"mail-gateway", "1.4.0", "sales"}, {"erp", "1.4.0", "default"}} {
+	}{
+		{"mail-gateway", "1.4.1", neighbourstest.Area}, {"mail-gateway", "1.4.0", "sales"},
+		{"erp-payments", "3.2.0", "default"},
+	} {
 		if found, code := s.ask(each.tool, each.version, each.area); found.Admitted || code != "" {
 			t.Errorf("%+v: %+v, %s", each, found, code)
 		}

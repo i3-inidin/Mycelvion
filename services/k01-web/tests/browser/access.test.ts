@@ -35,6 +35,85 @@ test("a browser that keeps no cookies does not lead anybody in a circle", async 
   await heading(page, HOME).waitFor();
 });
 
+test("a link in a portal leads to the IDM that it names, and later back to it", async (t) => {
+  const { k01, page } = await visitSignedIn(t);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await heading(page, "You have signed out").waitFor();
+  await page.goto(`${k01.elsewhere}/portal?connection=partnres`);
+  await page.getByRole("link", { name: "Mycelvion" }).click();
+  await page.getByText("This address is wrong.").waitFor();
+  await page.goto(`${k01.elsewhere}/portal?connection=partners`);
+  await page.getByRole("link", { name: "Mycelvion" }).click();
+  // The first sign-in has led nowhere, so the application does not begin another one by itself.
+  await heading(page, "You are not signed in").waitFor();
+  assert.equal(page.url(), `${k01.address}/`);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByText("IDM: partners").waitFor();
+  await goOnAtIdm(page);
+  await heading(page, HOME).waitFor();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByText("IDM: partners").waitFor();
+});
+
+test("a wrong link is forgotten as soon as somebody signs in", async (t) => {
+  const { k01, page } = await visitSignedIn(t);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await heading(page, "You have signed out").waitFor();
+  await page.goto(`${k01.elsewhere}/portal?connection=partnres`);
+  await page.getByRole("link", { name: "Mycelvion" }).click();
+  await page.getByRole("link", { name: "to the sign-in" }).click();
+  await page.getByText("IDM: the first one").waitFor();
+  await goOnAtIdm(page);
+  await heading(page, HOME).waitFor();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByText("IDM: the first one").waitFor();
+});
+
+test("whoever does not belong to the IDM of a link signs in another way", async (t) => {
+  const { k01, page } = await visit(t);
+  // Until it is there, the application is still on its way and would lead away from the portal.
+  await page.getByText("IDM: the first one").waitFor();
+  await page.goto(`${k01.elsewhere}/portal?connection=partners`);
+  await page.getByRole("link", { name: "Mycelvion" }).click();
+  await page.getByText("A link has chosen over which organisation you sign in.").waitFor();
+  await assertAccessible(page);
+  await page.getByRole("button", { name: "Sign in another way" }).click();
+  await page.getByText("IDM: the first one").waitFor();
+  await goOnAtIdm(page);
+  await heading(page, HOME).waitFor();
+});
+
+test("people can sign in when the storage of the browser takes nothing", async (t) => {
+  const { page } = await visit(t, {
+    before: async ({ page }) => {
+      await page.addInitScript(() => {
+        Storage.prototype.setItem = () => {
+          throw new DOMException("full", "QuotaExceededError");
+        };
+      });
+    },
+  });
+  await heading(page, "You are not signed in").waitFor();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await goOnAtIdm(page);
+  await heading(page, HOME).waitFor();
+});
+
+test("a link on a page changes nothing for somebody who is signed in", async (t) => {
+  const { k01, page } = await visitSignedIn(t);
+  await heading(page, HOME).waitFor();
+  await page.goto(`${k01.elsewhere}/portal?connection=partners`);
+  await page.getByRole("link", { name: "Mycelvion" }).click();
+  await heading(page, HOME).waitFor();
+  assert.equal(page.url(), `${k01.address}/`);
+  assert.equal(signIns(k01.called), 2);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByText("IDM: the first one").waitFor();
+});
+
 test("a person can sign out and in again with the keyboard alone", async (t) => {
   const { page } = await visitSignedIn(t);
   await heading(page, HOME).waitFor();

@@ -7,8 +7,9 @@ use http::{HeaderMap, HeaderName};
 use mycelvion_callctx::Actor;
 use mycelvion_contract::{Contract, Unusable};
 use mycelvion_jose_pq::{Algorithm, KeySet, Refusal, verify};
+use mycelvion_trust::halt::{Scope, Use};
 use mycelvion_wire::{Area, Hash, Id, Pseudonym, Timestamp, read};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::block::{Block, Reason};
 use super::rest::Asked;
@@ -32,7 +33,7 @@ pub const SKEW: i64 = 30;
 const LONGEST: i64 = 180;
 
 /// The tool behind the guardian, as K04 has admitted it.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Tool {
     /// The name without the version.
     pub id: String,
@@ -41,6 +42,15 @@ pub struct Tool {
 }
 
 impl Tool {
+    /// Returns what a halt of the tool with all its versions names.
+    #[must_use]
+    pub fn in_halts(&self) -> Use<'_> {
+        Use {
+            scope: Scope::Tool,
+            target: &self.id,
+        }
+    }
+
     /// Reports whether a name like `erp-payments@3.2.0` is one of the tool.
     #[must_use]
     pub fn is(&self, name: &str) -> bool {
@@ -141,7 +151,8 @@ impl Tokens {
         let message = verify(text, KIND, &[Algorithm::MlDsa65], |header| {
             keys.find_for(PURPOSE, header.key_id.as_deref()?).cloned()
         });
-        let message = message.map_err(|refusal| invalid(check_of(&refusal)).because(&refusal))?;
+        let refused = |refusal| of_signature(Reason::TokenInvalid, &refusal, keys, PURPOSE);
+        let message = message.map_err(refused)?;
         let malformed = |error: String| invalid("malformed").because(&error);
         let checked = self.claims.check_document(&message.payload);
         checked.map_err(|fault| malformed(fault.to_string()))?;
@@ -154,6 +165,24 @@ impl Tokens {
 }
 
 impl Token {
+    /// Returns what the token names and a halt can cover. The run comes with the call, and the tool
+    /// from [`Tool::in_halts`], because a halt names it without its version.
+    #[must_use]
+    pub fn in_halts(&self) -> Vec<Use<'_>> {
+        let Self { claims, key } = self;
+        let agents = claims
+            .actors()
+            .map(|actor| (Scope::Agent, actor.subject.as_str()));
+        let others = [
+            (Scope::Area, claims.area.as_str()),
+            (Scope::ActionType, claims.action.as_str()),
+            (Scope::Token, claims.id.as_str()),
+            (Scope::Key, key.as_str()),
+        ];
+        let all = agents.chain(others);
+        all.map(|(scope, target)| Use { scope, target }).collect()
+    }
+
     /// Checks that the token is valid now, for this tool and for what the request asks for.
     ///
     /// # Errors
@@ -240,11 +269,21 @@ pub(super) fn only<'a>(headers: &'a HeaderMap, name: &HeaderName) -> Result<&'a 
     }
 }
 
-/// Returns the check for a message that was refused.
-pub(super) fn check_of(refusal: &Refusal) -> &'static str {
-    match refusal {
+/// Returns the block for a message whose signature was refused with the keys of a purpose.
+pub(super) fn of_signature(
+    reason: Reason,
+    refusal: &Refusal,
+    keys: &KeySet,
+    purpose: &str,
+) -> Block {
+    let check = match refusal {
         Refusal::Malformed(_) => "malformed",
         _ => "signature",
+    };
+    let is_newer = |name: &str| keys.may_lack(purpose, name);
+    Block {
+        needs_keys: matches!(refusal, Refusal::UnknownKey(name) if is_newer(name)),
+        ..Block::new(reason, check).because(refusal)
     }
 }
 

@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 
 import { aboutThis } from "./adapters/browser/page.ts";
 import { placesOfTab } from "./adapters/browser/places.ts";
-import { tab } from "./adapters/browser/tab.ts";
+import { tab, whenBack, whenTold } from "./adapters/browser/tab.ts";
 import { apiAt } from "./adapters/k01/api.ts";
 import { K01Assistant } from "./adapters/k01/assistant.ts";
 import { K01Post } from "./adapters/k01/post.ts";
@@ -25,7 +25,9 @@ document.documentElement.lang = language;
 
 const sessions = new K01Sessions(location.origin);
 const access = new Access(sessions, tab);
-const api = apiAt(location.origin, sessions.proof);
+const api = apiAt(location.origin, sessions.proof, () => {
+  access.watch.wake();
+});
 const ownLanguage = ownLanguageOf(navigator.languages);
 const root = createRoot(place);
 root.render(
@@ -70,5 +72,12 @@ window.addEventListener("pageshow", (event) => {
   if (event.persisted) {
     void access.enter();
   }
+});
+// Timers stand still while a device sleeps, and slow down while nobody sees the tab.
+whenBack(() => {
+  access.comeBack();
+});
+whenTold((news) => {
+  access.hear(news);
 });
 void access.enter();

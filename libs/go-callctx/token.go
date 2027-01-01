@@ -137,8 +137,8 @@ type Verifier struct {
 	Issuer string
 	// Audience is the component's own number, e.g. k09.
 	Audience string
-	// Keys returns the verification keys of k02.access-token, at most five minutes old.
-	Keys func(ctx context.Context) (jose.KeySet, error)
+	// Keys runs a check with the verification keys of k02.access-token, which are at most five minutes old.
+	Keys jose.Keys
 	// Cutoffs returns what was revoked.
 	Cutoffs Cutoffs
 	// Proofs checks the proofs of possession; its zero value is ready.
@@ -182,15 +182,12 @@ func (v *Verifier) VerifyText(ctx context.Context, text string) (*Token, error) 
 
 // verifyToken checks signature, form, issuer, audience and times.
 func (v *Verifier) verifyToken(ctx context.Context, text string) (*Token, error) {
-	keys, err := v.Keys(ctx)
-	if err != nil {
+	message, err := v.Keys.VerifyCompact(ctx, text, tokenPurpose, jose.Expectation{
+		Type: tokenType, Algorithms: []jose.Algorithm{jose.MLDSA65},
+	})
+	if errors.Is(err, jose.ErrNoKeys) {
 		return nil, fmt.Errorf("%w: %w", ErrUnverifiable, err)
 	}
-	message, err := jose.VerifyCompact(text, jose.Expectation{
-		Type:       tokenType,
-		Algorithms: []jose.Algorithm{jose.MLDSA65},
-		Key:        jose.KeysOf(keys, tokenPurpose),
-	})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrToken, err)
 	}

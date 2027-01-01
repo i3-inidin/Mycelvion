@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.59.0",
+ "version": "0.73.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -15,6 +15,7 @@
    "writers": [
     "k05"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.f.question",
    "persons": ""
@@ -25,6 +26,7 @@
    "writers": [
     "k03"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.f.access",
    "persons": ""
@@ -35,6 +37,7 @@
    "writers": [
     "k03"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k03.decision.batch",
    "persons": ""
@@ -45,6 +48,7 @@
    "writers": [
     "k03"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.k03.policy-set",
    "persons": ""
@@ -55,6 +59,7 @@
    "writers": [
     "k03"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k03.catalogue",
    "persons": ""
@@ -65,16 +70,18 @@
    "writers": [
     "k09"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.f.retrieval.evidence",
    "persons": ""
   },
   {
    "type": "f.model",
-   "version": 2,
+   "version": 3,
    "writers": [
     "k10"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.f.model",
    "persons": ""
@@ -85,6 +92,7 @@
    "writers": [
     "k05"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.f.answer",
    "persons": ""
@@ -95,6 +103,7 @@
    "writers": [
     "k05"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.k05.conversation",
    "persons": ""
@@ -105,6 +114,7 @@
    "writers": [
     "k09"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.w.ingest",
    "persons": ""
@@ -115,6 +125,7 @@
    "writers": [
     "k09"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.w.rights",
    "persons": ""
@@ -125,6 +136,7 @@
    "writers": [
     "k09"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.w.derivative",
    "persons": ""
@@ -133,8 +145,10 @@
    "type": "w.deletion",
    "version": 1,
    "writers": [
-    "k09"
+    "k09",
+    "k09-ingest"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.w.deletion",
    "persons": ""
@@ -145,6 +159,7 @@
    "writers": [
     "k09"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k09.statement",
    "persons": ""
@@ -155,6 +170,7 @@
    "writers": [
     "k09"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k09.source",
    "persons": ""
@@ -165,6 +181,7 @@
    "writers": [
     "k09"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k09.space",
    "persons": ""
@@ -175,6 +192,7 @@
    "writers": [
     "k12"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.l.recorded",
    "persons": ""
@@ -185,6 +203,7 @@
    "writers": [
     "k12"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.l.feedback",
    "persons": ""
@@ -195,6 +214,7 @@
    "writers": [
     "k12"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.l.deletion",
    "persons": ""
@@ -205,16 +225,18 @@
    "writers": [
     "k12"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.l.entry",
    "persons": ""
   },
   {
    "type": "k02.sign-in",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k02"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k02.sign-in",
    "persons": ""
@@ -225,6 +247,7 @@
    "writers": [
     "k02"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k02.token.exchange",
    "persons": ""
@@ -235,6 +258,7 @@
    "writers": [
     "k02"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k02.person",
    "persons": ""
@@ -245,6 +269,7 @@
    "writers": [
     "k02"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k02.agent",
    "persons": "persons.k02.agent"
@@ -255,6 +280,7 @@
    "writers": [
     "k02"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k02.deployment",
    "persons": "persons.k02.deployment"
@@ -265,6 +291,7 @@
    "writers": [
     "k02"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k02.service-account",
    "persons": "persons.k02.service-account"
@@ -275,6 +302,7 @@
    "writers": [
     "k02"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k02.delegation",
    "persons": ""
@@ -285,6 +313,7 @@
    "writers": [
     "k02"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k02.runtime",
    "persons": ""
@@ -295,6 +324,7 @@
    "writers": [
     "k02"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k02.user-assertion",
    "persons": ""
@@ -305,6 +335,7 @@
    "writers": [
     "k02"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k02.task-grant",
    "persons": "persons.k02.task-grant"
@@ -315,6 +346,7 @@
    "writers": [
     "k02"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k02.standing-order",
    "persons": ""
@@ -325,6 +357,7 @@
    "writers": [
     "k02"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k02.order-key",
    "persons": ""
@@ -335,6 +368,7 @@
    "writers": [
     "k01"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.t.request",
    "persons": ""
@@ -345,6 +379,7 @@
    "writers": [
     "k02"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.t.plan",
    "persons": ""
@@ -359,6 +394,7 @@
     "k10",
     "k11"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.t.step",
    "persons": ""
@@ -369,6 +405,7 @@
    "writers": [
     "k02"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k02.reconcile",
    "persons": ""
@@ -379,6 +416,7 @@
    "writers": [
     "k10"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k10.catalogue",
    "persons": ""
@@ -389,6 +427,7 @@
    "writers": [
     "k16"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k16.limit",
    "persons": ""
@@ -399,6 +438,7 @@
    "writers": [
     "k16"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k16.budget",
    "persons": ""
@@ -409,6 +449,7 @@
    "writers": [
     "k16"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k16.limit-definition",
    "persons": ""
@@ -419,6 +460,7 @@
    "writers": [
     "k01-front"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k01.external",
    "persons": "persons.k01.external"
@@ -429,6 +471,7 @@
    "writers": [
     "k01-voice"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k01.call",
    "persons": "persons.k01.call"
@@ -439,6 +482,7 @@
    "writers": [
     "k02"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k02.partner",
    "persons": ""
@@ -449,6 +493,7 @@
    "writers": [
     "k01"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k01.outbound",
    "persons": ""
@@ -459,6 +504,7 @@
    "writers": [
     "k01"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k01.session",
    "persons": ""
@@ -469,16 +515,18 @@
    "writers": [
     "k11"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.h.declaration",
    "persons": ""
   },
   {
    "type": "h.decision",
-   "version": 2,
+   "version": 3,
    "writers": [
     "k11"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.h.decision",
    "persons": ""
@@ -489,6 +537,7 @@
    "writers": [
     "k11"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.h.approval",
    "persons": "persons.h.approval"
@@ -499,6 +548,7 @@
    "writers": [
     "k19"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.h.token.issued",
    "persons": ""
@@ -509,6 +559,7 @@
    "writers": [
     "k19"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.h.token.consumed",
    "persons": ""
@@ -519,16 +570,18 @@
    "writers": [
     "k19"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.h.token.revoked",
    "persons": ""
   },
   {
    "type": "h.execution",
-   "version": 4,
+   "version": 5,
    "writers": [
     "k11"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.h.execution",
    "persons": ""
@@ -539,6 +592,7 @@
    "writers": [
     "k11"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.h.reconciliation",
    "persons": ""
@@ -549,6 +603,7 @@
    "writers": [
     "k11"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k11.rule-document",
    "persons": ""
@@ -559,6 +614,7 @@
    "writers": [
     "k20"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.h.guardian",
    "persons": ""
@@ -569,6 +625,7 @@
    "writers": [
     "k21"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k21.incident",
    "persons": ""
@@ -579,6 +636,7 @@
    "writers": [
     "k21"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k21.rule",
    "persons": ""
@@ -589,6 +647,7 @@
    "writers": [
     "k21"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k21.erasure",
    "persons": ""
@@ -599,6 +658,7 @@
    "writers": [
     "k04"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k04.entry",
    "persons": "persons.k04.entry"
@@ -609,6 +669,7 @@
    "writers": [
     "k04"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k04.admission",
    "persons": ""
@@ -619,6 +680,7 @@
    "writers": [
     "k06"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k06.session",
    "persons": ""
@@ -629,6 +691,7 @@
    "writers": [
     "k06"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k06.trigger",
    "persons": ""
@@ -639,6 +702,7 @@
    "writers": [
     "k07"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k07.campaign",
    "persons": ""
@@ -649,6 +713,7 @@
    "writers": [
     "k07"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k07.hook",
    "persons": ""
@@ -659,6 +724,7 @@
    "writers": [
     "k07"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k07.run",
    "persons": ""
@@ -669,6 +735,7 @@
    "writers": [
     "k08"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k08.test-run",
    "persons": ""
@@ -679,6 +746,7 @@
    "writers": [
     "k13"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k13.timestamp",
    "persons": ""
@@ -689,6 +757,7 @@
    "writers": [
     "k13"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k13.audit-package",
    "persons": ""
@@ -699,6 +768,7 @@
    "writers": [
     "k14"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k14.halt",
    "persons": ""
@@ -709,6 +779,7 @@
    "writers": [
     "k14"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.k14.release",
    "persons": ""
@@ -719,6 +790,7 @@
    "writers": [
     "k14"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k14.journal.gap",
    "persons": ""
@@ -729,6 +801,7 @@
    "writers": [
     "k17"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.k17.access-request",
    "persons": ""
@@ -739,6 +812,7 @@
    "writers": [
     "k17"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.k17.erasure",
    "persons": ""
@@ -749,6 +823,7 @@
    "writers": [
     "k17"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.k17.request",
    "persons": "persons.k17.request"
@@ -759,8 +834,20 @@
    "writers": [
     "k17"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.k17.legal-hold",
+   "persons": ""
+  },
+  {
+   "type": "k17.loss",
+   "version": 1,
+   "writers": [
+    "k17"
+   ],
+   "exact": true,
+   "retention": "standard",
+   "fields": "type.k17.loss",
    "persons": ""
   },
   {
@@ -769,6 +856,7 @@
    "writers": [
     "k17"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.k17.configuration",
    "persons": ""
@@ -779,18 +867,42 @@
    "writers": [
     "k18"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.k18.journal.section",
    "persons": ""
   },
   {
-   "type": "k18.key.destroyed",
+   "type": "k18.journal.loss",
    "version": 1,
    "writers": [
     "k18"
    ],
+   "exact": true,
+   "retention": "standard",
+   "fields": "type.k18.journal.loss",
+   "persons": ""
+  },
+  {
+   "type": "k18.key.destroyed",
+   "version": 2,
+   "writers": [
+    "k18"
+   ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.k18.key.destroyed",
+   "persons": ""
+  },
+  {
+   "type": "k18.key.locked",
+   "version": 1,
+   "writers": [
+    "k18"
+   ],
+   "exact": true,
+   "retention": "standard",
+   "fields": "type.k18.key.locked",
    "persons": ""
   },
   {
@@ -799,6 +911,7 @@
    "writers": [
     "k18"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k18.update",
    "persons": ""
@@ -809,6 +922,7 @@
    "writers": [
     "k18"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k18.readiness",
    "persons": ""
@@ -819,6 +933,7 @@
    "writers": [
     "k18"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k18.restore",
    "persons": ""
@@ -829,6 +944,7 @@
    "writers": [
     "k18"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k18.remote-access",
    "persons": "persons.k18.remote-access"
@@ -837,8 +953,9 @@
    "type": "k18.feature",
    "version": 1,
    "writers": [
-    "k18"
+    "k18-features"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.k18.feature",
    "persons": "persons.k18.feature"
@@ -847,8 +964,9 @@
    "type": "k18.secret",
    "version": 1,
    "writers": [
-    "k18"
+    "k18-secrets"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.k18.secret",
    "persons": "persons.k18.secret"
@@ -859,6 +977,7 @@
    "writers": [
     "k22"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k22.certificate",
    "persons": ""
@@ -869,6 +988,7 @@
    "writers": [
     "k22"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.k22.trust-bundle",
    "persons": ""
@@ -879,6 +999,7 @@
    "writers": [
     "all"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.system.refused",
    "persons": ""
@@ -889,6 +1010,7 @@
    "writers": [
     "k13"
    ],
+   "exact": false,
    "retention": "standard",
    "fields": "type.system.timestamp.gap",
    "persons": ""
@@ -899,6 +1021,7 @@
    "writers": [
     "k13"
    ],
+   "exact": true,
    "retention": "standard",
    "fields": "type.system.restore",
    "persons": ""
@@ -1166,6 +1289,7 @@
      "result": {
       "type": "string",
       "enum": [
+       "sent",
        "complete",
        "broken",
        "stopped",
@@ -1176,6 +1300,11 @@
      "reason": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "refers_to": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
      },
      "left_out": {
       "type": "array",
@@ -1209,6 +1338,9 @@
       "type": "number"
      },
      "prompt_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "sent_hash": {
       "$ref": "#/$defs/common.Hash"
      },
      "output_hash": {
@@ -1493,6 +1625,11 @@
      "request": {
       "$ref": "#/$defs/common.Id"
      },
+     "decision": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     },
      "reason": {
       "type": "string",
       "enum": [
@@ -1769,6 +1906,12 @@
      "reason": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "names_kept": {
+      "type": "string",
+      "enum": [
+       "key_halted"
+      ]
      }
     },
     "additionalProperties": false
@@ -2938,6 +3081,16 @@
      },
      "facts_hash": {
       "$ref": "#/$defs/common.Hash"
+     },
+     "access": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     },
+     "limits": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
      }
     },
     "additionalProperties": false
@@ -3124,6 +3277,7 @@
       "enum": [
        "target",
        "observer",
+       "guardian",
        "person"
       ]
      },
@@ -4140,7 +4294,8 @@
        "delayed",
        "resumed",
        "completed",
-       "rejected"
+       "rejected",
+       "repeated"
       ]
      },
      "due": {
@@ -4169,6 +4324,12 @@
       }
      },
      "reason_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "objects_count": {
+      "type": "number"
+     },
+     "objects_hash": {
       "$ref": "#/$defs/common.Hash"
      },
      "proof_hash": {
@@ -4221,6 +4382,35 @@
     },
     "additionalProperties": false
    },
+   "type.k17.loss": {
+    "type": "object",
+    "properties": {
+     "loss": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "access",
+       "erasure",
+       "rectification",
+       "objection",
+       "legal_hold",
+       "proposed_hold"
+      ]
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "handled"
+      ]
+     },
+     "until": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    },
+    "additionalProperties": false
+   },
    "type.k17.configuration": {
     "type": "object",
     "properties": {
@@ -4261,11 +4451,55 @@
     },
     "additionalProperties": false
    },
+   "type.k18.journal.loss": {
+    "type": "object",
+    "properties": {
+     "instance": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "last": {
+      "type": "number"
+     },
+     "last_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "known": {
+      "type": "number"
+     }
+    },
+    "additionalProperties": false
+   },
    "type.k18.key.destroyed": {
     "type": "object",
     "properties": {
      "certificate": {
       "$ref": "#/$defs/common.Id"
+     },
+     "subject": {
+      "type": "string",
+      "enum": [
+       "ring",
+       "key"
+      ]
+     },
+     "keys": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
+     },
+     "reason": {
+      "type": "string",
+      "enum": [
+       "data_subject_erasure",
+       "retention_end",
+       "compromise",
+       "replacement"
+      ]
      },
      "grade": {
       "type": "string",
@@ -4276,6 +4510,24 @@
      },
      "backup_free_from": {
       "$ref": "#/$defs/common.Timestamp"
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k18.key.locked": {
+    "type": "object",
+    "properties": {
+     "key": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "at": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "reason": {
+      "type": "string",
+      "enum": [
+       "halt"
+      ]
      }
     },
     "additionalProperties": false

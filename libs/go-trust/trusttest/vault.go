@@ -4,6 +4,7 @@
 package trusttest
 
 import (
+	"cmp"
 	"context"
 	"crypto"
 	"crypto/cipher"
@@ -49,12 +50,20 @@ type Vault struct {
 	mu        sync.Mutex
 	signing   map[string]*signingKeys
 	wrapping  map[string]cipher.AEAD
+	// locked says for a version of a key why it signs no more, and renewed how many versions of a purpose came
+	// after the first one.
+	locked    map[string]string
+	renewed   map[string]int
 	destroyed map[destruction]map[string]any
+	// ended has the certificate of every key whose ring is destroyed.
+	ended map[string]map[string]any
 	// held are the rings that a legal hold keeps, and late says that the key store does not answer.
 	held    map[string]bool
 	late    bool
 	journal []string
 	failure string
+	// halted are the purposes whose wrapping key is halted.
+	halted []string
 }
 
 // signingKeys are the keys of one purpose. One of the classical keys is set for dual purposes.
@@ -84,7 +93,8 @@ func startVault(kernel *Kernel) *Vault {
 	vault := &Vault{
 		catalogue: problem.MustLoad("k18", errorsOfK18),
 		signing:   map[string]*signingKeys{}, wrapping: map[string]cipher.AEAD{},
-		destroyed: map[destruction]map[string]any{}, held: map[string]bool{},
+		locked: map[string]string{}, renewed: map[string]int{},
+		destroyed: map[destruction]map[string]any{}, ended: map[string]map[string]any{}, held: map[string]bool{},
 	}
 	vault.Address = kernel.serve("k18", keys.Contract, server.Handlers{
 		"jwksForPurpose": vault.jwks, "sign": vault.sign, "wrap": vault.wrap, "unwrap": vault.unwrap,
@@ -151,10 +161,10 @@ func (v *Vault) signingFor(purpose string) (*signingKeys, error) {
 		if made.postQuantum, err = mldsa.GenerateKey(mldsa.MLDSA65()); err != nil {
 			return nil, err
 		}
-		public["/post-quantum@1"] = made.postQuantum.PublicKey()
+		public["/post-quantum"] = made.postQuantum.PublicKey()
 	}
 	if slices.Contains(withEd25519, purpose) {
-		if public["/classical@1"], made.edwards, err = ed25519.GenerateKey(rand.Reader); err != nil {
+		if public["/classical"], made.edwards, err = ed25519.GenerateKey(rand.Reader); err != nil {
 			return nil, err
 		}
 	}
@@ -162,10 +172,10 @@ func (v *Vault) signingFor(purpose string) (*signingKeys, error) {
 		if made.ecdsa, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader); err != nil {
 			return nil, err
 		}
-		public["/classical@1"] = made.ecdsa.Public()
+		public["/classical"] = made.ecdsa.Public()
 	}
 	for name, key := range public {
-		described, err := jose.NewPublicKey(purpose+name, key)
+		described, err := jose.NewPublicKey(fmt.Sprintf("%s%s@%d", purpose, name, v.renewed[purpose]+1), key)
 		if err != nil {
 			return nil, err
 		}
@@ -210,6 +220,9 @@ func (v *Vault) sign(_ context.Context, request *server.Request) (*server.Answer
 	note, err := v.use("sign", order.Purpose)
 	if err != nil {
 		return nil, err
+	}
+	if reason := cmp.Or(v.locked[order.Key], v.locked[order.AdditionalKey]); reason != "" {
+		return nil, v.catalogue.New(reason)
 	}
 	private, err := v.usable(order.Purpose)
 	if err != nil {

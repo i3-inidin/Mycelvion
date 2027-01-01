@@ -62,6 +62,11 @@ type course struct {
 	Reference string    `json:"reference,omitzero"`
 	Status    string    `json:"status,omitzero"`
 	Ended     time.Time `json:"ended,omitzero"`
+
+	Guardian     string `json:"guardian,omitzero"`
+	BlockReason  string `json:"block_reason,omitzero"`
+	Contradicted bool   `json:"contradicted,omitzero"`
+	ResolvedBy   string `json:"resolved_by,omitzero"`
 }
 
 // courseOf returns what is stored of an execution.
@@ -70,6 +75,8 @@ func courseOf(from execution.Execution) course {
 		Content: from.Content, Guarantee: from.Guarantee, Rulebook: from.Rulebook, Sent: from.Sent,
 		Receipt: from.Receipt.Signed, Statement: from.Receipt.Hash, Reason: from.Reason,
 		Reference: from.Reference, Status: from.Status, Ended: from.Ended,
+		Guardian: from.Guardian, BlockReason: from.BlockReason, Contradicted: from.Contradicted,
+		ResolvedBy: from.ResolvedBy,
 	}
 }
 
@@ -78,6 +85,8 @@ func (c course) read(into *execution.Execution) {
 	into.Content, into.Guarantee, into.Rulebook, into.Sent = c.Content, c.Guarantee, c.Rulebook, c.Sent
 	into.Receipt = execution.Receipt{Signed: c.Receipt, Hash: c.Statement}
 	into.Reason, into.Reference, into.Status, into.Ended = c.Reason, c.Reference, c.Status, c.Ended
+	into.Guardian, into.BlockReason = c.Guardian, c.BlockReason
+	into.Contradicted, into.ResolvedBy = c.Contradicted, c.ResolvedBy
 }
 
 // parametersPlace is where the parameters of an execution are sealed for.
@@ -127,21 +136,31 @@ func allowedNoMore(err error) error {
 
 // Settle implements execution.Records. It needs nobody but the database, because an outcome that is not
 // stored is lost.
-func (e *Executions) Settle(ctx context.Context, settled execution.Execution) error {
-	return e.beside.database.Write(ctx, func(tx pgx.Tx) error {
+func (e *Executions) Settle(ctx context.Context, settled execution.Execution) (execution.Execution, error) {
+	var stored execution.Execution
+	err := e.beside.database.Write(ctx, func(tx pgx.Tx) error {
 		at := settled.Declared.Attempt
 		if err := lockUsable(ctx, tx, at); err != nil {
 			return err
 		}
-		err := changed(tx.Exec(ctx, settleExecution, string(settled.ID), string(settled.State), courseOf(settled)))
+		said, heard, err := blockOf(ctx, tx, settled)
 		if err != nil {
 			return err
 		}
-		if err := endAttempt(ctx, tx, at, settled.End()); err != nil {
+		stored = settled
+		if heard {
+			stored = settled.Against(said)
+		}
+		err = changed(tx.Exec(ctx, settleExecution, string(stored.ID), string(stored.State), courseOf(stored)))
+		if err != nil {
 			return err
 		}
-		return e.beside.journal.Settled(ctx, tx, settled)
+		if err := endAttempt(ctx, tx, at, stored.End()); err != nil {
+			return err
+		}
+		return e.beside.journal.Settled(ctx, tx, stored)
 	})
+	return stored, err
 }
 
 // Recant implements execution.Records.
@@ -191,25 +210,32 @@ func (e *Executions) Settled(ctx context.Context, id wire.ID) (outcome, step wir
 // find returns the executions that a statement finds, with their declarations.
 func (e *Executions) find(ctx context.Context, statement string, arguments ...any) ([]execution.Execution, error) {
 	var found []execution.Execution
-	err := e.beside.database.Read(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, statement, arguments...)
-		if err != nil {
-			return err
-		}
-		if found, err = pgx.CollectRows(rows, readExecution); err != nil {
-			return err
-		}
-		for index := range found {
-			declared, err := one(ctx, tx, declarationByID, string(found[index].Declared.ID))
-			if err != nil {
-				return err
-			}
-			found[index].Declared = declared.Declaration
-			found[index].StepEvidence = declared.Decision.StepEvidence
-		}
-		return nil
+	err := e.beside.database.Read(ctx, func(tx pgx.Tx) (err error) {
+		found, err = executionsOf(ctx, tx, statement, arguments...)
+		return err
 	})
 	return found, err
+}
+
+// executionsOf does the same in a transaction that has begun.
+func executionsOf(ctx context.Context, tx pgx.Tx, statement string, arguments ...any) ([]execution.Execution, error) {
+	rows, err := tx.Query(ctx, statement, arguments...)
+	if err != nil {
+		return nil, err
+	}
+	found, err := pgx.CollectRows(rows, readExecution)
+	if err != nil {
+		return nil, err
+	}
+	for index := range found {
+		declared, err := one(ctx, tx, declarationByID, string(found[index].Declared.ID))
+		if err != nil {
+			return nil, err
+		}
+		found[index].Declared = declared.Declaration
+		found[index].StepEvidence = declared.Decision.StepEvidence
+	}
+	return found, nil
 }
 
 // readExecution reads a row of selectExecution. Of its declaration it knows the ID.

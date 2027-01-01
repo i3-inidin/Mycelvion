@@ -23,6 +23,9 @@ type Tool struct {
 	Adapter string `json:"adapter"`
 	// Guardian stands in front of the tool; nil when none does.
 	Guardian *Guardian `json:"guardian"`
+	// LearnsPerson says that the adapter tells the tool for whom an action is. No adapter does yet, and it is no
+	// setting: an operator could say it although it is not true.
+	LearnsPerson bool `json:"-"`
 }
 
 // Guardian is a guardian of K20.
@@ -71,6 +74,9 @@ func New(domains []string, tools []Tool, targets []Target) (*Installation, error
 		}
 		made.tools[tool.ID] = tool
 	}
+	if err := haveOneGuardian(tools); err != nil {
+		return nil, err
+	}
 	for _, target := range targets {
 		_, twice := made.targets[target.Name]
 		_, reached := made.tools[target.Tool]
@@ -85,6 +91,25 @@ func New(domains []string, tools []Tool, targets []Target) (*Installation, error
 		made.targets[target.Name] = target
 	}
 	return made, nil
+}
+
+// haveOneGuardian refuses a second tool with a guardian. A guardian stands before one tool, so the second tool would
+// need another one. The event transport proves only that some guardian has spoken and not which one, so that one could
+// say for the first that nothing was sent, and K11 would believe it (K20 LLD 5.1).
+func haveOneGuardian(tools []Tool) error {
+	guarded := ""
+	for _, tool := range tools {
+		switch {
+		case tool.Guardian == nil:
+		case guarded == "":
+			guarded = tool.ID
+		default:
+			return fmt.Errorf("the tools %s and %s both have a guardian: only one tool can have one for now, because "+
+				"a guardian stands before one tool, and K11 cannot tell yet which of two has reported a block",
+				guarded, tool.ID)
+		}
+	}
+	return nil
 }
 
 // Tool returns a tool by its ID.

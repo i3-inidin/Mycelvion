@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.facts.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k10-model.catalogue.schemas.yaml contracts/k10-model.schemas.yaml contracts/k17-privacy.holds.yaml contracts/k17-privacy.openapi.yaml contracts/k17-privacy.schemas.yaml by tools/contracts/generate.py",
  "contract": "k17.privacy.v1",
- "version": "0.8.0",
+ "version": "0.11.0",
  "consumers": [
   "k01",
   "k02",
@@ -436,6 +436,127 @@
     },
     "503": {
      "application/problem+json": "op.getProofPackage.503"
+    }
+   }
+  },
+  {
+   "id": "checkRequest",
+   "method": "GET",
+   "path": "/v1/requests/{request}/check",
+   "summary": "Whether a holder may still act on a request",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01",
+    "k02",
+    "k05",
+    "k09",
+    "k12",
+    "k13",
+    "k16",
+    "k21"
+   ],
+   "parameters": [
+    {
+     "name": "request",
+     "in": "path",
+     "required": true,
+     "schema": "op.checkRequest.parameter.request"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.checkRequest.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.checkRequest.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.checkRequest.200"
+    },
+    "400": {
+     "application/problem+json": "op.checkRequest.400"
+    },
+    "403": {
+     "application/problem+json": "op.checkRequest.403"
+    },
+    "404": {
+     "application/problem+json": "op.checkRequest.404"
+    },
+    "503": {
+     "application/problem+json": "op.checkRequest.503"
+    }
+   }
+  },
+  {
+   "id": "listErasures",
+   "method": "GET",
+   "path": "/v1/erasures",
+   "summary": "The erasures that the calling holder has confirmed since a time",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01",
+    "k02",
+    "k05",
+    "k09",
+    "k12",
+    "k13",
+    "k16",
+    "k21"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listErasures.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listErasures.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "since",
+     "in": "query",
+     "required": true,
+     "schema": "op.listErasures.parameter.since"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.listErasures.parameter.after"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listErasures.200"
+    },
+    "400": {
+     "application/problem+json": "op.listErasures.400"
+    },
+    "403": {
+     "application/problem+json": "op.listErasures.403"
+    },
+    "503": {
+     "application/problem+json": "op.listErasures.503"
     }
    }
   },
@@ -1110,6 +1231,9 @@
      },
      "note": {
       "type": "string"
+     },
+     "repetition": {
+      "$ref": "#/$defs/k17-privacy.Repetition"
      }
     }
    },
@@ -1140,6 +1264,33 @@
     "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
     "type": "string",
     "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "k17-privacy.Repetition": {
+    "description": "The last time that the holder had to carry out an erasure again, because its database did not know it any more, usually after a restore from a backup. It says what holds now; the state of the part stays as it was\n",
+    "type": "object",
+    "required": [
+     "at",
+     "result"
+    ],
+    "properties": {
+     "at": {
+      "description": "When the holder learned of it",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "result": {
+      "description": "As in Confirmation; refused_legal_hold means that the data is there again as long as the hold lasts",
+      "type": "string",
+      "enum": [
+       "done",
+       "nothing_held",
+       "partial",
+       "refused_legal_hold"
+      ]
+     },
+     "note": {
+      "type": "string"
+     }
+    }
    },
    "k17-privacy.DestroyedKey": {
     "description": "An order to K18 to destroy a ring of the person. A ring is there twice when something could come under the pseudonym after its first destruction (K17 LLD 3.4).\n",
@@ -1210,6 +1361,7 @@
       "$ref": "#/$defs/k17-privacy.Component"
      },
      "justification": {
+      "description": "Empty when K17 knows the decision only from the evidence chain, which never has the words",
       "type": "string"
      },
      "at": {
@@ -1472,6 +1624,10 @@
       "description": "What the holder left out and why, in fixed words of its own; never content or a name",
       "type": "string",
       "maxLength": 500
+     },
+     "repeated": {
+      "description": "Only for an erasure from listErasures whose data had come back: when the holder has learned that it has to carry it out again. The same time means the same repetition; its result can still change, from refused_legal_hold to another one\n",
+      "$ref": "#/$defs/common.Timestamp"
      }
     }
    },
@@ -1669,6 +1825,112 @@
     "type": "string"
    },
    "op.getProofPackage.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k17-privacy.RequestCheck": {
+    "type": "object",
+    "required": [
+     "wanted"
+    ],
+    "properties": {
+     "wanted": {
+      "type": "boolean",
+      "description": "false when the controller has refused the request: the holder drops it and touches nothing of the person\n"
+     }
+    }
+   },
+   "op.checkRequest.200": {
+    "$ref": "#/$defs/k17-privacy.RequestCheck"
+   },
+   "op.checkRequest.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.checkRequest.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.checkRequest.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.checkRequest.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.checkRequest.parameter.request": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.checkRequest.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.checkRequest.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k17-privacy.ErasureList": {
+    "type": "object",
+    "required": [
+     "erasures"
+    ],
+    "properties": {
+     "erasures": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "$ref": "#/$defs/k17-privacy.ConfirmedErasure"
+      }
+     },
+     "next": {
+      "description": "Where the following page starts; missing in the last one",
+      "$ref": "#/$defs/common.Id"
+     }
+    }
+   },
+   "k17-privacy.ConfirmedErasure": {
+    "description": "An erasure that a holder has confirmed, as the events named it",
+    "type": "object",
+    "required": [
+     "request",
+     "subject",
+     "due",
+     "round"
+    ],
+    "properties": {
+     "request": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "subject": {
+      "description": "The pseudonym with which the holder was asked. After the erasure in K02 it leads to nobody any more, and it is still what the data in a backup is found by\n",
+      "$ref": "#/$defs/k17-privacy.Person"
+     },
+     "due": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "round": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The last one that the holder has confirmed"
+     }
+    }
+   },
+   "op.listErasures.200": {
+    "$ref": "#/$defs/k17-privacy.ErasureList"
+   },
+   "op.listErasures.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listErasures.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listErasures.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listErasures.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listErasures.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listErasures.parameter.since": {
+    "$ref": "#/$defs/common.Timestamp"
+   },
+   "op.listErasures.parameter.after": {
     "$ref": "#/$defs/common.Id"
    },
    "k17-privacy.LegalHoldRef": {
@@ -1870,6 +2132,7 @@
       "$ref": "#/$defs/common.Timestamp"
      },
      "justification": {
+      "description": "Missing for a proposal, and for a step that K17 knows only from the evidence chain",
       "type": "string"
      }
     }
