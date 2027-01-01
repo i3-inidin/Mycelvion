@@ -95,17 +95,9 @@ func Halts(ctx context.Context, stand *containers.Stand, units *installation.Ins
 // discover lets both officers halt the installation, waits until every unit that must stop does so, and
 // returns the call at which each of them showed it. Then both release the halt.
 func (o *officers) discover(ctx context.Context) ([]gate, error) {
-	id, state, err := o.call(ctx, o.first, "orderHalt", "", order(""))
-	if err := inState(state, "pending", err); err != nil {
-		return nil, fmt.Errorf("a halt of the installation by one person: %w", err)
-	}
-	_, _, err = o.call(ctx, o.first, "confirmHalt", id, nil)
-	if err := expected(err, "k14.conflict.same_person"); err != nil {
-		return nil, fmt.Errorf("the same person confirms the halt: %w", err)
-	}
-	_, state, err = o.call(ctx, o.second, "confirmHalt", id, nil)
-	if err := inState(state, "active", err); err != nil {
-		return nil, fmt.Errorf("a halt that a second person has confirmed: %w", err)
+	id, err := o.halt(ctx)
+	if err != nil {
+		return nil, err
 	}
 	gates, err := o.gates(ctx)
 	return gates, errors.Join(err, o.release(ctx, id, gates))
