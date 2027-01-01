@@ -181,3 +181,24 @@ func TestADestructionIsRefusedOrTakesItsTime(t *testing.T) {
 		t.Errorf("afterwards: %+v, %v", done, err)
 	}
 }
+
+// The evidence chain can have a destruction later than the key store. The same certificate says so then.
+func TestACertificateSaysWhenTheEvidenceChainHasIt(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	own := service(t, kernel, "k13", kernel.Vault.Address)
+	ring := keys.Ring{Purpose: "k13.person", Holder: holder, Year: 2026, Retention: "short"}
+	if err := own.CreateRing(ctx, ring); err != nil {
+		t.Fatal(err)
+	}
+	kernel.Vault.Unrecord(true)
+	order := keys.Destruction{Reason: "retention_end", Request: wire.NewID(), Checked: time.Now()}
+	made, err := own.DestroyRing(ctx, ring, order)
+	if err != nil || made.State != keys.Executed || made.Evidence != (wire.EvidenceRef{}) {
+		t.Errorf("without K13: %+v, %v", made, err)
+	}
+	kernel.Vault.Unrecord(false)
+	proven, err := own.DestroyRing(ctx, ring, order)
+	if err != nil || proven.ID != made.ID || proven.Evidence.Hash == "" {
+		t.Errorf("with K13: %+v, %v", proven, err)
+	}
+}
