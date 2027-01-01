@@ -80,6 +80,7 @@ const (
 	AutonomyTooHigh   Reason = "autonomy_too_high"
 	GuardianUnknown   Reason = "guardian_unknown"
 	RequesterUnknown  Reason = "requester_unknown"
+	OwnerUnknown      Reason = "owner_unknown"
 )
 
 // Wish is what somebody declares.

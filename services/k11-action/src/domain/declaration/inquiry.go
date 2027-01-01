@@ -185,7 +185,7 @@ func (q *inquiry) flaw(ctx context.Context) (Reason, error) {
 		return "", err
 	}
 	tool, _ := q.Installation.Tool(id)
-	return Unusable(admission, tool, declared.Action, q.acting), nil
+	return Unusable(admission, tool, target, declared.Action, q.acting), nil
 }
 
 // classify looks the purpose up and finds the data class of the action: that of what went into it or
