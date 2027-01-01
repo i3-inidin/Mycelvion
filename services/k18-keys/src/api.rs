@@ -1,5 +1,6 @@
 //! The contract `k18.key-service.v1` and the operations behind it.
 
+mod confirming;
 mod destructions;
 mod keys;
 mod publishing;
@@ -73,7 +74,9 @@ pub fn provided(api: &Arc<Api>) -> Result<Provided, Unusable> {
         .handle("getDestructionCertificate", api, destructions::certificate)
         .handle("health", api, |api, _| ready(Ok(publishing::health(&api))))
         .handle("jwksForPurpose", api, publishing::keys_of_purpose)
-        .handle("jwksAll", api, publishing::all_keys);
+        .handle("jwksAll", api, publishing::all_keys)
+        .handle("getLockedKeys", api, confirming::locked_keys)
+        .handle("confirmSignatures", api, confirming::confirm);
     Ok(provided)
 }
 

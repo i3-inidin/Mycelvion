@@ -16,8 +16,8 @@ type Return struct {
 	State  string
 	Issuer string
 	Code   string
-	// Error is why there is no code.
-	Error string
+	// Error is why there is no code, and Class says more about it, if K02 can: halted.
+	Error, Class string
 }
 
 // Next is where a browser goes after its return.
@@ -70,8 +70,13 @@ func (s *Service) goOn(ctx context.Context, attempt *Attempt, came Return, brows
 		return Next{Address: address}, err
 	case "access_denied":
 		return Next{}, ErrRefused
-	case "temporarily_unavailable", "server_error":
+	case "temporarily_unavailable":
+		if came.Class == "halted" {
+			return Next{}, ErrHalted
+		}
 		return Next{}, ErrAway
+	case "server_error":
+		return Next{}, ErrUnusable
 	}
 	return Next{}, ErrStale
 }

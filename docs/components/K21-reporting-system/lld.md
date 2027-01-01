@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.8 (step tokens refused at a crossing 1; review of a legal hold 2.3; reports about components 2.4; data of people 2.5; agents that K04 does not block 2.2; events and kinds of all signals 1, rules and configuration 2.1, revalidation 2.2, obligations 2.3, access 2.4, failures 5; unknown outcomes, ADR-0034; voice line signals, ADR-0029; plan failures, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k21-configuration.schema.yaml`](../../../contracts/k21-configuration.schema.yaml), [`k21-incidents.openapi.yaml`](../../../contracts/k21-incidents.openapi.yaml) with [`k21-incidents.schemas.yaml`](../../../contracts/k21-incidents.schemas.yaml), [`k21-report.asyncapi.yaml`](../../../contracts/k21-report.asyncapi.yaml), [`k21-errors.yaml`](../../../contracts/k21-errors.yaml); evidence types `k21.incident`, `k21.rule` and `k21.erasure` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -187,7 +187,7 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 | L21-4 | The event about a rights violation in the quality tests (`k15.quality.regression`, K15 LLD 4) names only the run of the tests, so all violations are one incident of the platform. No rule can halt anything for it: K14 takes halts by rule only for agents, tools and action types (K14 LLD 3.2) | `k15.events.v1` names the test set and its area; then K21 opens an incident for each test set, in its area, and a person halts what has to be halted |
 | L21-6 | During a halt of the installation, and while the state of K14 is unknown, K03 halts every decision except those about halts (K03 LLD, evaluation). So nobody can read then what has happened | K03 decides about `incident.read` and `incident.manage` then as well |
 | L21-7 | Closed incidents, reports and notes, and the people whom they name, have no end of retention | A time that the configuration sets; before the end K21 asks K17 for legal holds |
-| L21-8 | After a restore the database has again what was erased since the backup, and nobody tells K21 whose data that was: the entry `k21.erasure` does not name the person | The same way for all holders: K17 names to a holder the erasures that it has confirmed since a time, and `libs/go-privacy` repeats them before the unit answers |
+| L21-8 | After a restore the database has again what was erased since the backup, and nobody tells K21 whose data that was: the entry `k21.erasure` does not name the person | Built in K17 and `libs/go-privacy` (K17 LLD 3.6): K17 names to a holder the erasures that it has confirmed since a time, and the library repeats them. K21 still has to wait for that before it answers |
 
 ---
 
@@ -198,4 +198,4 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 | A rule counts from the moment its entry is in the evidence chain (2.1) | The entry is in the chain before the transaction ends. When the database fails in between, the chain names a version that never counted; the next attempt writes another entry with the same version | The other order would let a rule count without its proof (I-03) |
 | The entry `k21.erasure` says what an erasure has taken (2.5) | It is in the chain before the transaction ends too. When the database fails in between, nothing was taken yet, and the next attempt writes another entry | As above |
 | K05, K09, K10 and K11 tell of the step tokens they refuse (1) | K21 takes their events, but none of the four sends them yet. Until then only the refusals of K02 are signals | The events are newer than those units; steps of agents are not built at K05 and K09 yet |
-| A restore replays erasures (K17 HLD 6) | Not built: what was erased since the backup is there again | L21-8 |
+| A restore replays erasures (K17 HLD 6) | What was erased since the backup is erased again after the start, but K21 answers meanwhile | L21-8 |

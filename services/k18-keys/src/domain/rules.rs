@@ -60,6 +60,10 @@ pub struct Rule {
     pub max_per_second: u32,
     #[serde(default)]
     continues: Vec<Stop>,
+    /// Set when their component learns which versions are locked, and whether K18 has made a
+    /// signature.
+    #[serde(default)]
+    pub confirm: bool,
     /// Set when the keys exist only after their component has created them.
     #[serde(default)]
     pub on_request: bool,
@@ -137,6 +141,24 @@ impl Rule {
         self.keep_days.map(|days| DAY * days)
     }
 
+    /// Reports whether keys of the purpose can be destroyed: rings on request, others when nobody
+    /// needs a version any more.
+    #[must_use]
+    pub fn ends(&self) -> bool {
+        self.ring.is_some() || self.keep_days.is_some()
+    }
+
+    /// Reports whether the evidence chain can say that a key of the purpose works no more: it is
+    /// destroyed, or a signing key is locked for good. Purposes that go on without the chain do
+    /// not wait for that, because the chain itself needs them. Nor does the key at the entrance of
+    /// the platform, which K01 rotates: without it nobody reads what is wrong. Whoever has stolen
+    /// that key does not need K18 to use it.
+    #[must_use]
+    pub fn waits_for_chain(&self) -> bool {
+        let is_exempt = self.continues(Stop::Evidence) || self.callers_rotate();
+        (self.signs() || self.ends()) && !is_exempt
+    }
+
     /// Says what in the rule contradicts itself.
     fn fault(&self) -> Option<&'static str> {
         let has_ring = self.ring.is_some();
@@ -171,6 +193,10 @@ impl Rule {
             (
                 !self.destroy.is_empty() && !has_ring,
                 "callers that destroy what is no ring",
+            ),
+            (
+                self.confirm && (!self.signs() || !self.is_in_catalogue() || self.ends()),
+                "signatures to confirm although its keys do not stay",
             ),
             (self.max_per_second == 0, "no use at all"),
         ];

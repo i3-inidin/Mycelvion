@@ -50,7 +50,7 @@ func TestTheRoundInTheMiddleCounts(t *testing.T) {
 }
 
 func TestNobodyTakesTheValuesForMoreThanTheyAre(t *testing.T) {
-	text, err := report(place{ci: true, run: "7", commit: "abc", cores: 4}, []measurement{three()})
+	text, err := report(machine{ci: true, run: "7", commit: "abc", cores: 4}, []measurement{three()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestWhatAMachineSaysAboutItself(t *testing.T) {
 	if got := fact(file, "model name"); got != "A Processor: 2 GHz" {
 		t.Errorf("the processor is %q", got)
 	}
-	if got := fact(nil, "MemTotal"); got != unknown {
+	if got := fact(nil, "MemTotal"); got != unsaid {
 		t.Errorf("without a file the memory is %q", got)
 	}
 }

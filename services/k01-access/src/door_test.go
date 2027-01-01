@@ -81,10 +81,10 @@ func (e *entrance) anotherBrowser() {
 	e.browser = e.outside.Browser(e.unit.Log.Attribute(e.t, "outer door open", "address"))
 }
 
-// open lets the browser open an address, and returns the answer with its text.
+// open lets the browser open an address from a page of K01, and returns the answer with its text.
 func (e *entrance) open(method, path string) (*http.Response, string) {
 	e.t.Helper()
-	return e.send(method, path, "")
+	return e.send(method, path, "", "Sec-Fetch-Site", "same-origin")
 }
 
 // send lets the browser send a request with a JSON body, or none, and with pairs of a header and its

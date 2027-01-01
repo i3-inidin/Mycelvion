@@ -163,10 +163,16 @@ func (r *replay) proven(ctx context.Context, since time.Time) (found []knowledge
 		if err := json.Unmarshal(stored.Fields, &fields); err != nil {
 			return fmt.Errorf("entry %d about a deletion: %w", stored.Sequence, err)
 		}
-		found = append(found, knowledge.Deletion{
+		lost := knowledge.Deletion{
 			Sequence: fields.Sequence, Object: fields.Original, Reason: fields.Reason, Request: fields.Request,
 			Time: stored.Time.Time, Evidence: stored.Reference(),
-		})
+		}
+		if fields.Decision != "" {
+			if lost.Decision, err = wire.ParseEvidenceRef(fields.Decision); err != nil {
+				return fmt.Errorf("entry %d about a deletion: %w", stored.Sequence, err)
+			}
+		}
+		found = append(found, lost)
 		return nil
 	})
 	return found, err
@@ -259,6 +265,7 @@ func (r *replay) restore(ctx context.Context, lost knowledge.Deletion) error {
 // deleteAnew deletes an object of which there is only a proof. Its number belongs to another deletion, so
 // this one gets a number and a proof of its own.
 func (r *replay) deleteAnew(ctx context.Context, lost knowledge.Deletion) error {
-	_, err := r.service.Delete(ctx, []wire.ID{lost.Object}, lost.Reason, lost.Request)
+	cause := knowledge.Cause{Reason: lost.Reason, Request: lost.Request, Decision: lost.Decision}
+	_, err := r.service.Delete(ctx, []wire.ID{lost.Object}, cause)
 	return err
 }

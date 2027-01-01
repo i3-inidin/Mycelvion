@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k14.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.1.0
+version: 0.2.0
 description: >
   Errors of the kill switch (K14 LLD 4). Codes that every component has are in error-reasons.yaml.
 errors:
@@ -30,7 +30,7 @@ errors:
     status: 409
     title: A second person is needed
     reaction: abort
-    person_message: not_allowed
+    person_message: another_person
     admin_message: >
       A halt of the installation and its release need two different people. The first one cannot
       confirm themselves.

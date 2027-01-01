@@ -42,8 +42,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `catalogue.Catalogue.Covered`: whether a scope follows a pattern of K03, and the types of the resources it is about.
 - The stand-ins also take the tokens of the real K02 when that is the unit under test.
 - `keys.Service.KeySetSince`: a key set that is new enough to tell whether a signature by an unknown key counts.
+- `keys.Service.Published`: the one way to check the signature of another component. `Vault.Lock` and `Vault.Renew` make an emergency rotation in tests.
 - A refusal of the token endpoint names the evidence entry of K02, and a halt its origin. The stand-in for K02 answers in the same way.
+- `trusttest.OAuth`: the form of K02's errors, for tests that play K02 themselves. The stand-in has the connections `staff` and `partners`, and refuses a sign-in over any other one.
 - `evidence.Reader` gives the source of an entry and stops with `ErrWriter` at one of an exact type that somebody else has written; `Chain.Forge` for tests of it.
+- An entry that waits in a component can keep the version of its type (`evidence.Entry.Version`) and is sent with it after an update. `evidence.Stored` has the version, and a version that this release does not know ends the reading with `evidence.ErrVersion`. For tests: `trusttest.Chain.Accept` and `trusttest.Aged`.
+- `trusttest.Visitor.Halted`: a halt stops the sign-in at the stand-in for K02, and the browser comes back with `error_class=halted`.
+- `Vault.HaltWrapping` and `Vault.Release` halt one wrapping key in tests.
 
 ### Changed
 
@@ -57,14 +62,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- A component without a current list of revocations asks K02 every two seconds for one, and not only every ten. K13 starts before K02, so after a start of everything it took no entry for up to ten seconds, and nothing worked.
+- After an emergency rotation a component signs with the new key at once. Before, it named the locked one for up to a minute, and people read that the platform was paused or broken. While K18 has no new key, that is a halt (`halted.keys`), also when the halt of the old one has ended.
+- A signature by a key that the component does not have yet is checked with newer keys before it is refused: access tokens, and everything that is checked with `keys.Service.Published`. K18 or K02 is asked ten times in a second at most, whatever names strangers invent, and nobody with a known key waits for that.
+- A key set without a key to sign with is read again, and as long as there is none the component halts. Before, it called the answer of K18 unusable, for up to a minute.
 - While K18 drops every call, only one attempt in seven seconds waits five seconds for it. Before, every caller did, one after the other, because the pause between two attempts began with the attempt.
 - The stand-in for K02 gave a token for a step of a task plan five minutes, which every verifier refuses.
 - A component finds its own entries also during the call of a person.
 - Every unit of K02 and K14 can name the person of an entry, not only the one with the name of the component.
 - The stand-ins for K13 and K18 say whether they work, for components that watch them.
-
-### Fixed
-
-- The stand-in for K02 gave a token for a step of a task plan five minutes, which every verifier refuses.
+- The stand-in for K13 fails with the codes of K13, such as `halted.log`, and not only with those that every component has.
 - The stand-in for K18 has a key that exists only on request not before its component has asked for it.
 - When the stand-in for K02 halts, it answers no question about people either.

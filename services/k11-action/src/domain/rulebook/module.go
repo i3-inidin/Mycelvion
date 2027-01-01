@@ -115,6 +115,8 @@ type module struct {
 	compiler *ast.Compiler
 	// question is true when the rule speaks.
 	question ast.Body
+	// reads are the members the module can look at, among those that can be missing.
+	reads []Member
 }
 
 // compileModule reads a module. Its error is for the author.
@@ -148,7 +150,46 @@ func compileModule(kind Type, text string) (*module, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &module{compiler: compiler, question: question}, nil
+	made := &module{compiler: compiler, question: question}
+	for _, member := range members {
+		if kind != Prohibition && mayRead(parsed, member) { // a prohibition sees none of them
+			made.reads = append(made.reads, member)
+		}
+	}
+	return made, nil
+}
+
+// mayRead reports whether a module can read a member of the input. A module that takes the whole input, or a
+// member whose name is not fixed, can read every one.
+func mayRead(parsed *ast.Module, member Member) bool {
+	var found bool
+	var visitor *ast.GenericVisitor
+	visitor = ast.NewGenericVisitor(func(node any) bool {
+		switch read := node.(type) {
+		case *ast.Head:
+			// The visitor leaves out the name of a rule, and the name can have parts that are worked out.
+			visitor.Walk(read.Reference)
+		case ast.Var:
+			found = found || read.Equal(ast.InputRootDocument.Value)
+		case ast.Ref:
+			if !read[0].Equal(ast.InputRootDocument) {
+				return false
+			}
+			if len(read) == 1 {
+				found = true
+				return true
+			}
+			name, fixed := read[1].Value.(ast.String)
+			found = found || !fixed || string(name) == string(member)
+			for _, part := range read[1:] {
+				visitor.Walk(part)
+			}
+			return true
+		}
+		return false
+	})
+	visitor.Walk(parsed)
+	return found
 }
 
 // keepsTo returns an error when a module defines something else than its type does, or reads something

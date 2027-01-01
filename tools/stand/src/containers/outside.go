@@ -49,7 +49,10 @@ func (s *Stand) addOutside(content *file) error {
 	content.Services[outside.CustomerName] = customer
 	supplier := s.own(program, supplierName, outside.SupplierFiles)
 	supplier.Networks = map[string]attachment{
-		openNetwork: {Address: s.openHost(supplierName), Aliases: []string{outside.StampHost, outside.ToolHost}},
+		openNetwork: {
+			Address: s.openHost(supplierName),
+			Aliases: []string{outside.StampHost, outside.ToolHost, outside.ModelsHost},
+		},
 	}
 	content.Services[supplierName] = supplier
 	return nil
@@ -115,6 +118,11 @@ func (s *Stand) Administrator() (*outside.Administrator, error) {
 // People returns the passwords of the customer's people by their names.
 func (s *Stand) People() (map[string]string, error) {
 	return outside.People(s.path("outside"))
+}
+
+// ModelsCredential returns what the operator got from the provider of models.
+func (s *Stand) ModelsCredential() (string, error) {
+	return outside.ModelsCredential(s.path("outside"))
 }
 
 // awaitOutside waits until the identity provider answers.

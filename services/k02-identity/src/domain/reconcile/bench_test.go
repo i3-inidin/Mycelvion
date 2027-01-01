@@ -126,9 +126,10 @@ type bench struct {
 	*there
 	*ledger
 
-	t    *testing.T
-	own  *directory.Directory
-	runs *reconcile.Reconciler
+	t     *testing.T
+	own   *directory.Directory
+	vault *directorytest.Vault
+	runs  *reconcile.Reconciler
 }
 
 // newBench returns a reconciler for an IDM whose group g-staff may use the platform.
@@ -140,8 +141,9 @@ func newBench(t *testing.T, rule directory.Rule) *bench {
 	}
 	people := directorytest.NewPeople()
 	made := &bench{there: &there{groups: []string{"g-staff"}}, ledger: &ledger{people: people}, t: t}
+	made.vault = &directorytest.Vault{}
 	rule.Allowed, rule.Listed = []string{"g-staff"}, true
-	made.own = directory.New(people, directorytest.Vault{}, areas, directory.Rules{issuer: rule})
+	made.own = directory.New(people, made.vault, areas, directory.Rules{issuer: rule})
 	made.runs = reconcile.New(reconcile.Connection{ID: "staff", Issuer: issuer, Interval: interval},
 		made.there, made.own, made.ledger, slog.New(slog.NewTextHandler(t.Output(), nil)))
 	return made
@@ -158,7 +160,7 @@ func account(subject string, groups ...string) reconcile.Entry {
 func (b *bench) signIn(subjects ...string) {
 	b.t.Helper()
 	for _, subject := range subjects {
-		_, err := b.own.SignIn(b.t.Context(), directory.Observation{
+		_, _, err := b.own.SignIn(b.t.Context(), directory.Observation{
 			Subject: directory.Subject{Issuer: issuer, ID: subject},
 			Names:   directory.Names{User: strings.ToUpper(subject)}, Groups: []string{"g-staff"},
 		})

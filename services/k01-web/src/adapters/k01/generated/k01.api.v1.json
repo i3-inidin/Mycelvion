@@ -4938,6 +4938,9 @@
      },
      "note": {
       "type": "string"
+     },
+     "repetition": {
+      "$ref": "#/$defs/k17-privacy.Repetition"
      }
     }
    },
@@ -4945,6 +4948,33 @@
     "description": "A component without its unit, e.g. k16",
     "type": "string",
     "pattern": "^k[0-9]{2}$"
+   },
+   "k17-privacy.Repetition": {
+    "description": "The last time that the holder had to carry out an erasure again, because its database did not know it any more, usually after a restore from a backup. It says what holds now; the state of the part stays as it was\n",
+    "type": "object",
+    "required": [
+     "at",
+     "result"
+    ],
+    "properties": {
+     "at": {
+      "description": "When the holder learned of it",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "result": {
+      "description": "As in Confirmation; refused_legal_hold means that the data is there again as long as the hold lasts",
+      "type": "string",
+      "enum": [
+       "done",
+       "nothing_held",
+       "partial",
+       "refused_legal_hold"
+      ]
+     },
+     "note": {
+      "type": "string"
+     }
+    }
    },
    "k17-privacy.DestroyedKey": {
     "description": "An order to K18 to destroy a ring of the person. A ring is there twice when something could come under the pseudonym after its first destruction (K17 LLD 3.4).\n",
@@ -5015,6 +5045,7 @@
       "$ref": "#/$defs/k17-privacy.Component"
      },
      "justification": {
+      "description": "Empty when K17 knows the decision only from the evidence chain, which never has the words",
       "type": "string"
      },
      "at": {

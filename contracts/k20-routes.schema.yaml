@@ -1,5 +1,5 @@
 $schema: "https://json-schema.org/draft/2020-12/schema"
-$id: "urn:mycelvion:contracts:k20.routes:0.1"
+$id: "urn:mycelvion:contracts:k20.routes:0.2"
 title: "The requests that a guardian takes for its tool (contract k20.routes.v1)"
 description: >
   What a sender has to know to write a request that the guardian lets through (K20 LLD 2.3, K11 LLD
@@ -13,7 +13,7 @@ description: >
   The answer says nothing about where the tool is and has no credential. It names a target only where a
   route is for this one alone. What the tool calls the target of any other route K11 knows from its own
   operator, and the guardian compares.
-  Version 0.1.0. Licence AGPL-3.0-only.
+  Version 0.2.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k20.routes.v1
 x-mycelvion-consumers: [k11]
 type: object
@@ -39,7 +39,9 @@ properties:
   routes:
     description: >
       The only requests that can reach the tool, as they stand in the configuration. For one action
-      type and one target there is never more than one.
+      type and one target there is never more than one. Where a route has a place, a sender that
+      compares this parameter with the resource before K11 consumes the token loses nothing. The one in
+      place_inside names something inside the target and is not to be compared.
     type: array
     minItems: 1
     maxItems: 200

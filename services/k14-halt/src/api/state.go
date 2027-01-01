@@ -48,13 +48,14 @@ func New(node Node, people *orders.Service) *Service {
 // Provided returns the contract with its operations.
 func (s *Service) Provided() server.Provided {
 	return server.Provided{Contract: Halt, Handlers: server.Handlers{
-		"getState":    s.getState,
-		"streamState": s.streamState,
-		"listHalts":   s.listHalts,
-		"getHalt":     s.getHalt,
-		"orderHalt":   s.orderHalt,
-		"confirmHalt": s.confirmHalt,
-		"releaseHalt": s.releaseHalt,
+		"getState":       s.getState,
+		"streamState":    s.streamState,
+		"listHalts":      s.listHalts,
+		"listHaltScopes": s.listHaltScopes,
+		"getHalt":        s.getHalt,
+		"orderHalt":      s.orderHalt,
+		"confirmHalt":    s.confirmHalt,
+		"releaseHalt":    s.releaseHalt,
 	}}
 }
 

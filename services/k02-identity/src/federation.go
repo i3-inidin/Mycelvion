@@ -84,24 +84,30 @@ func (p *parts) issuers() map[string]string {
 	return named
 }
 
-// provider returns K02 as the OpenID provider of K01 (K02 LLD part 4, 3).
-func (p *parts) provider() *signin.Provider {
+// provider returns K02 as the OpenID provider of K01 (K02 LLD part 4, 3). The health report says for an hour when the
+// answers of an IDM cannot be used, because the person themself can do nothing about it.
+func (p *parts) provider(health *unit.Health) *signin.Provider {
 	connections := make([]signin.IDM, len(p.idms))
 	for index, connection := range p.idms {
 		connections[index] = connection
 	}
-	return signin.NewProvider(signin.Settings{
+	made := signin.NewProvider(signin.Settings{
 		Address: p.address, Clients: p.clients, Connections: connections,
 		Directory: p.directory, Tickets: p.tickets, Records: p.journal,
 	})
+	for _, connection := range connections {
+		health.AddNotice("answers of "+connection.ID(), func() error { return made.Trouble(connection.ID()) })
+	}
+	return made
 }
 
-// clientKeys returns the keys by which an IDM recognises K02.
+// clientKeys returns the keys by which an IDM recognises K02, as K18 publishes them now: an IDM asks when it does not
+// know the key of a statement.
 func (p *parts) clientKeys(ctx context.Context) (jose.KeySet, error) {
 	if len(p.idms) == 0 {
 		return jose.KeySet{}, nil
 	}
-	set, err := p.keys.KeySet(ctx, clientPurpose)
+	set, err := p.keys.KeySetSince(ctx, clientPurpose, time.Now())
 	if received, answered := client.Received(err); answered && received.HasReason("invalid.not_found") {
 		return jose.KeySet{}, api.Catalogue.New("halted.keys", problem.WithCause(errNoKeyYet))
 	}

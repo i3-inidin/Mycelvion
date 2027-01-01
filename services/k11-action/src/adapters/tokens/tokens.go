@@ -42,7 +42,7 @@ func Provider(address string) client.Provider {
 // Keys signs what K11 says, and gives out the keys with which others sign; keys.Service does.
 type Keys interface {
 	Signer(purpose string) jose.Signer
-	KeySet(ctx context.Context, purpose string) (jose.KeySet, error)
+	Published(purpose string) jose.Keys
 }
 
 // Tokens are those of K19. It implements declaration.Tokens and execution.Tokens.
@@ -108,6 +108,11 @@ func (t *Tokens) refusal(err error) error {
 		return err
 	}
 	_, reason, _ := strings.Cut(received.Code, ".")
+	// K19 has no reason of its own to deny an action: it names the entry of K03 then. With an origin somebody has
+	// refused a question of K19, and its entry is about that.
+	if reason == "forbidden.denied" && received.Origin == nil && received.Evidence != nil {
+		return &declaration.DeniedError{Access: *received.Evidence, Cause: err}
+	}
 	if meaning, known := meanings[reason]; known {
 		return fmt.Errorf("%w: %w", meaning, err)
 	}

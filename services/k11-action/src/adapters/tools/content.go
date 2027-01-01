@@ -13,6 +13,7 @@ import (
 // connection says how an adapter reaches a tool.
 type connection struct {
 	Tool              string `json:"tool"`
+	Version           string `json:"version"`
 	Endpoint          string `json:"endpoint"`
 	Guardian          string `json:"guardian,omitzero"`
 	IdempotencyHeader string `json:"idempotency_header,omitzero"`
@@ -22,15 +23,18 @@ type connection struct {
 // to returns the connection for a way.
 func to(way execution.Way) connection {
 	return connection{
-		Tool: way.Tool, Endpoint: way.Endpoint, Guardian: way.Guardian,
+		Tool: way.Tool, Version: way.Version, Endpoint: way.Endpoint, Guardian: way.Guardian,
 		IdempotencyHeader: way.IdempotencyHeader, CorrelationField: way.CorrelationField,
 	}
 }
 
-// question asks whether a tool is there for a type of action.
+// question asks whether an action could be sent now.
 type question struct {
-	Connection connection `json:"connection"`
-	Action     string     `json:"action"`
+	Connection connection     `json:"connection"`
+	Action     string         `json:"action"`
+	Target     string         `json:"target"`
+	Resource   string         `json:"resource,omitzero"`
+	Parameters jsontext.Value `json:"parameters"`
 }
 
 // action is one action.

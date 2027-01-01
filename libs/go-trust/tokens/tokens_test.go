@@ -5,12 +5,14 @@ package tokens_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -178,7 +180,7 @@ func TestARevokedTokenIsRefused(t *testing.T) {
 	list := revocations(t, kernel)
 	verifier := &callctx.Verifier{
 		Issuer: kernel.Issuer.Address, Audience: "k09", Cutoffs: list,
-		Keys: tokens.Keys(calls(t, kernel, "k09")).KeySet,
+		Keys: tokens.Keys(calls(t, kernel, "k09")).Check,
 	}
 	session := kernel.Issuer.Session(callctx.Token{Subject: person})
 	verify := func() error {
@@ -221,6 +223,43 @@ func TestAnOldListDecidesNothing(t *testing.T) {
 	now = now.Add(time.Second)
 	if _, err := list.RevokedBefore(t.Context(), "area", "sales"); err == nil || list.Current() == nil {
 		t.Error("a list of one minute still decides")
+	}
+}
+
+func TestAComponentWithoutAListAsksSoonAgain(t *testing.T) {
+	kernel := trusttest.New(t)
+	var asked atomic.Int32
+	address := kernel.Listen("k02", true, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if asked.Add(1) == 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(w, `{"until": %q, "entries": []}`, wire.Now())
+	}))
+	list := tokens.NewRevocations(
+		kernel.Client("k09", tokens.Provider(address), nil), slog.New(slog.DiscardHandler))
+	ctx, stop := context.WithCancel(t.Context())
+	ended := make(chan error, 1)
+	go func() { ended <- list.Run(ctx) }()
+	// With the pause of a component that has a list this would take ten seconds.
+	for end := time.Now().Add(8 * time.Second); list.Current() != nil; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("no list after %d questions", asked.Load())
+		}
+	}
+	stop()
+	now := time.Now()
+	if err := <-ended; err != nil {
+		t.Errorf("ordered end gives %v", err)
+	}
+	list.SetClock(func() time.Time { return now })
+	if pause := list.Pause(); pause != 10*time.Second {
+		t.Errorf("a component with a list waits %s", pause)
+	}
+	now = now.Add(time.Minute)
+	if pause := list.Pause(); pause != 2*time.Second {
+		t.Errorf("a component with an old list waits %s", pause)
 	}
 }
 

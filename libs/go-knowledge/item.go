@@ -149,10 +149,20 @@ type Deletion struct {
 	Sequence int64
 	Object   wire.ID
 	Reason   Reason
-	// Request is the request K17 decided about; only with Erasure.
+	// Request is the one at K17; only with Erasure.
 	Request wire.ID
-	Time    time.Time
+	// Decision is the entry of K17 if the controller has chosen the object. Only the evidence chain keeps it.
+	Decision wire.EvidenceRef
+	Time     time.Time
 	// Statements are those that name the object as a source. None of them is valid any more.
 	Statements []wire.ID
 	Evidence   wire.EvidenceRef
+}
+
+// Cause is why an object is deleted.
+type Cause struct {
+	Reason Reason
+	// Request and Decision are those of a Deletion.
+	Request  wire.ID
+	Decision wire.EvidenceRef
 }

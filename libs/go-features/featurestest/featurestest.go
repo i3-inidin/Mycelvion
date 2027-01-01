@@ -69,14 +69,10 @@ func New(t *testing.T, installation *servicetest.Installation) *Switches {
 		Provided: []server.Provided{{
 			Contract: features.Contract, Handlers: server.Handlers{"getFeatureState": made.state},
 		}},
-		Verifier: &callctx.Verifier{Keys: noKeys},
+		// No key is known, so the stand-in refuses every token: nobody administers features here.
+		Verifier: &callctx.Verifier{Keys: jose.KeySet{}.Check},
 	})
 	return made
-}
-
-// noKeys lets the stand-in refuse every token: nobody administers features here.
-func noKeys(context.Context) (jose.KeySet, error) {
-	return jose.KeySet{}, nil
 }
 
 // Settings returns the setting with which a unit finds the stand-in.

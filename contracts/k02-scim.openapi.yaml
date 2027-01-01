@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.2.0
+  version: 0.3.0
   description: >
     The SCIM 2.0 service of K02 (RFC 7643, RFC 7644; K02 LLD 6.1). The customer's IDM pushes its
     people and groups here, so that a change there has its effect in Mycelvion at once.
@@ -386,7 +386,10 @@ components:
         application/scim+json:
           schema: { $ref: "k02-scim.schemas.yaml#/$defs/Error" }
     Later:
-      description: K02 cannot work at the moment. The IDM sends the request again.
+      description: >
+        K02 cannot do everything at the moment. The IDM sends the request again until it gets another
+        answer; the same request twice does no harm. While the key of the names is halted, a suspension
+        (active false) counts already although the answer is 503; everything else in the request waits.
       content:
         application/scim+json:
           schema: { $ref: "k02-scim.schemas.yaml#/$defs/Error" }

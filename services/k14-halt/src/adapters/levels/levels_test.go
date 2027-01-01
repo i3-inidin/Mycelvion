@@ -69,9 +69,9 @@ func TestReport(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := newStation(t)
 		s.expect("halts.in-force", scopes, nil)
-		first := s.node.Order(t, halts.Tool, "mail/send")
+		first := s.node.Order(t, halts.Tool, "mail-gateway")
 		time.Sleep(time.Minute)
-		s.node.Order(t, halts.Tool, "crm/update")
+		s.node.Order(t, halts.Tool, "crm-gateway")
 		s.node.Order(t, halts.Agent, "a-01h2xcejqtf2nbrexx3vqjhp41")
 		time.Sleep(time.Second)
 		s.node.Release(t, first.ID, 15)

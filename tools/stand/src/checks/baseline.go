@@ -28,7 +28,7 @@ const notReference = "**Not reference hardware; does not meet E0-9 (ADR-0032).**
 // baseline is the form in which measured values are kept.
 type baseline struct {
 	Environment environment      `json:"environment"`
-	Taken       taken            `json:"taken"`
+	Taken       origin           `json:"taken"`
 	Values      map[string]value `json:"values"`
 }
 
@@ -42,8 +42,8 @@ type environment struct {
 	Resembles string `json:"resembles"`
 }
 
-// taken says where the values come from.
-type taken struct {
+// origin says where the values come from.
+type origin struct {
 	Runs   []string `json:"runs"`
 	Commit string   `json:"commit"`
 	On     string   `json:"on"`
@@ -64,8 +64,8 @@ type spread struct {
 	PerSecond [2]float64 `json:"per_second"`
 }
 
-// place is where the stand runs.
-type place struct {
+// machine is where the stand runs.
+type machine struct {
 	ci                bool
 	processor, memory string
 	image             string
@@ -73,25 +73,25 @@ type place struct {
 	cores, containers int
 }
 
-// placeOf looks at the machine. What it does not say is unknown, such as all of a file that it does not have.
-func placeOf(ctx context.Context, stand *containers.Stand) (place, error) {
+// machineOf looks at the machine. What it does not say is unknown, such as all of a file that it does not have.
+func machineOf(ctx context.Context, stand *containers.Stand) (machine, error) {
 	count, err := stand.Running(ctx)
 	if err != nil {
-		return place{}, err
+		return machine{}, err
 	}
 	processor, _ := os.ReadFile("/proc/cpuinfo")
 	memory, _ := os.ReadFile("/proc/meminfo")
-	return place{
+	return machine{
 		ci:        os.Getenv("GITHUB_ACTIONS") == "true",
 		processor: fact(processor, "model name"), memory: fact(memory, "MemTotal"),
-		image: cmp.Or(strings.TrimSpace(os.Getenv("ImageOS")+" "+os.Getenv("ImageVersion")), unknown),
-		run:   cmp.Or(os.Getenv("GITHUB_RUN_ID"), unknown), commit: cmp.Or(os.Getenv("GITHUB_SHA"), unknown),
+		image: cmp.Or(strings.TrimSpace(os.Getenv("ImageOS")+" "+os.Getenv("ImageVersion")), unsaid),
+		run:   cmp.Or(os.Getenv("GITHUB_RUN_ID"), unsaid), commit: cmp.Or(os.Getenv("GITHUB_SHA"), unsaid),
 		cores: runtime.NumCPU(), containers: count,
 	}, nil
 }
 
-// unknown stands for what the machine does not say about itself.
-const unknown = "unknown"
+// unsaid stands for what the machine does not say about itself.
+const unsaid = "unknown"
 
 // fact returns the first value with a name in a file of the kernel that has lines such as "MemTotal: 5 kB".
 func fact(file []byte, name string) string {
@@ -99,30 +99,30 @@ func fact(file []byte, name string) string {
 	for lines.Scan() {
 		key, value, _ := strings.Cut(lines.Text(), ":")
 		if strings.TrimSpace(key) == name {
-			return cmp.Or(strings.TrimSpace(value), unknown)
+			return cmp.Or(strings.TrimSpace(value), unsaid)
 		}
 	}
-	return unknown
+	return unsaid
 }
 
 // environment describes the machine for a baseline.
-func (p place) environment() environment {
+func (m machine) environment() environment {
 	name := "ci-runner"
-	if !p.ci {
-		name = unknown
+	if !m.ci {
+		name = unsaid
 	}
 	return environment{
 		Name: name, Resembles: "small",
 		Note: fmt.Sprintf("%s, %d cores, %s of memory; %d containers and the load on one machine",
-			p.processor, p.cores, p.memory, p.containers),
+			m.processor, m.cores, m.memory, m.containers),
 	}
 }
 
 // report returns the table with the circumstances, and the values in the form of a baseline.
-func report(where place, found []measurement) (string, error) {
+func report(where machine, found []measurement) (string, error) {
 	kept := baseline{
 		Environment: where.environment(), Values: map[string]value{},
-		Taken: taken{Runs: []string{where.run}, Commit: where.commit, On: time.Now().UTC().Format(time.DateOnly)},
+		Taken: origin{Runs: []string{where.run}, Commit: where.commit, On: time.Now().UTC().Format(time.DateOnly)},
 	}
 	var text strings.Builder
 	fmt.Fprintf(&text, "%s\n\nMeasured on: %s. Image of the runner: %s. Commit: %s.\n\n"+

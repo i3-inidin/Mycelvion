@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k01-errors.yaml by tools/contracts/generate.py",
  "contract": "k01.errors.v1",
- "version": "0.6.0",
+ "version": "0.8.0",
  "consumers": [
   "all"
  ],
@@ -43,12 +43,21 @@
    "alert": "none"
   },
   {
+   "code": "invalid.browser",
+   "status": 400,
+   "title": "This browser cannot sign in here",
+   "reaction": "abort",
+   "person_message": "not_supported",
+   "admin_message": "A browser asked for a sign-in without the header Sec-Fetch-Site, so K01 cannot see whether its own page or a link of somebody else has begun it. If it happens to everybody, the TLS proxy in front of K01 takes the headers Sec-Fetch-* away: let it pass them on unchanged. Otherwise the browser of this person is too old.",
+   "alert": "none"
+  },
+  {
    "code": "invalid.connection",
    "status": 400,
    "title": "No such way to sign in",
    "reaction": "person",
    "person_message": "check_input",
-   "admin_message": "The address of a sign-in names a connection to an IDM that K02 does not have, e.g. in an old link or a tile of a portal. Compare the name with the connections in the configuration of K02, and correct the link. The log of K02 has the reason in the same run. If it is the redirect address, sign-ins without a connection fail as well.",
+   "admin_message": "The address of a sign-in names a connection to an IDM that K02 does not have, e.g. in an old link or a tile of a portal. Compare the name with the connections in the configuration of K02, and correct the link. If many people are concerned, look for the page with this link.",
    "alert": "none"
   },
   {
@@ -77,6 +86,15 @@
    "person_message": "not_available_yet",
    "admin_message": "Somebody from outside the organisation asked for something that the operator has switched off, or whose state K18 does not tell, which counts as off: front.agents, or a way to verify a customer. The log line of the call names the feature. Nothing has to be done if it is off on purpose.",
    "alert": "none"
+  },
+  {
+   "code": "unavailable.configuration",
+   "status": 503,
+   "title": "Not available",
+   "reaction": "abort",
+   "person_message": "being_looked_at",
+   "admin_message": "Trying again does not help. Either K02 refuses the requests of K01, e.g. because its configuration does not know K01 or has another redirect address: compare the client s-k01 there with the address of the outer edge. Or K02 cannot use the answer of the IDM: see its entry k02.sign-in and the connection to this IDM (K02 LLD part 4, 1 and 3). The log line of the same run says which.",
+   "alert": "warning"
   },
   {
    "code": "unavailable.too_many",

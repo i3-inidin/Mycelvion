@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
@@ -24,7 +26,9 @@ const checksToken = "A"
 type Way struct {
 	// Adapter is the unit that reaches it, by the name in its certificate.
 	Adapter string
+	// Tool is the ID of the tool, and Version the declared one.
 	Tool    string
+	Version string
 	// Endpoint is that of the guardian, if there is one. Guardian is its name.
 	Endpoint string
 	Guardian string
@@ -60,9 +64,9 @@ type Outcome struct {
 }
 
 // wayTo returns the way to a tool, with what its manifest says and what the operator has configured.
-func wayTo(tool installation.Tool, manifest installation.Manifest) Way {
+func wayTo(tool installation.Tool, version string, manifest installation.Manifest) Way {
 	way := Way{
-		Adapter: tool.Adapter, Tool: tool.ID, Endpoint: manifest.Endpoint,
+		Adapter: tool.Adapter, Tool: tool.ID, Version: version, Endpoint: manifest.Endpoint,
 		IdempotencyHeader: manifest.Outcome.IdempotencyHeader, CorrelationField: manifest.Outcome.CorrelationField,
 	}
 	if tool.Guardian != nil {
@@ -71,14 +75,19 @@ func wayTo(tool installation.Tool, manifest installation.Manifest) Way {
 	return way
 }
 
+// planned returns what is known of the action before its token is used.
+func (j *job) planned() Shipment {
+	return Shipment{
+		Way: j.way, Action: j.declared.Action, Mode: j.kind.Mode, Target: j.declared.Target,
+		Resource: j.resource, Parameters: j.parameters.JSON(), Correlation: j.declared.Token.ID,
+		Key: fmt.Sprintf("%s/%d", j.declared.Attempt.Plan, j.declared.Attempt.Step),
+	}
+}
+
 // shipment returns what the adapter gets.
 func (j *job) shipment() Shipment {
-	sent := Shipment{
-		Way: j.way, Execution: j.execution.ID, Action: j.declared.Action, Mode: j.kind.Mode,
-		Target: j.declared.Target, Resource: j.resource, Parameters: j.parameters.JSON(),
-		Correlation: j.declared.Token.ID,
-		Key:         fmt.Sprintf("%s/%d", j.declared.Attempt.Plan, j.declared.Attempt.Step),
-	}
+	sent := j.planned()
+	sent.Execution = j.execution.ID
 	if j.way.Guardian != "" || j.manifest.Class == checksToken {
 		sent.Token, sent.Receipt = j.order.Token, &j.execution.Receipt.Signed
 	}
@@ -117,7 +126,7 @@ func (j *job) send(ctx context.Context) Execution {
 	said, err := j.Adapters.Perform(ctx, j.shipment())
 	if err != nil {
 		j.warn(ctx, "an action was not sent by its adapter", err)
-		return begun.unsent(whyUnsent(err))
+		return begun.unsent(j.whyUnsent(err))
 	}
 	if said.State == Blocked && begun.Guardian != "" {
 		j.awaitBlock(ctx)
@@ -125,12 +134,26 @@ func (j *job) send(ctx context.Context) Execution {
 	return begun.became(said)
 }
 
-// whyUnsent returns the reason for an error of an adapter. It follows the halts of K14 itself.
-func whyUnsent(err error) string {
-	if refused, found := problem.As(err); found && refused.Class == problem.Halted {
+// whyUnsent returns the reason for an error of an adapter. The adapter and the guardian follow the halts of K14
+// themselves. Other errors of their class, e.g. without the keys of K18, are no halt, and whoever reads the
+// evidence would look for one that never was.
+func (j *job) whyUnsent(err error) string {
+	refused, found := problem.As(err)
+	if !found {
+		return declaration.NotExecuted
+	}
+	byGuardian := func(hop problem.Hop) bool { return hop.Component == j.way.Guardian && namesHalt(hop.Code) }
+	if namesHalt(refused.Code) ||
+		refused.HasReason("halted.provider") && slices.ContainsFunc(refused.Hops, byGuardian) {
 		return declaration.Halted
 	}
 	return declaration.NotExecuted
+}
+
+// namesHalt reports whether a code stands for a halt, or for a state of the halts that nobody knows.
+func namesHalt(code string) bool {
+	_, reason, _ := strings.Cut(code, ".")
+	return reason == "halted.halt" || reason == "halted.halt_state"
 }
 
 // warn notes what the outcome alone does not say.

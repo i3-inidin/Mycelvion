@@ -117,7 +117,7 @@ impl OpenBao {
         let path = self.path("keys", id);
         match self.connection.send(Method::GET, &path, None).await {
             Ok(_) => Ok(true),
-            Err(fault) if fault.is(StatusCode::NOT_FOUND) => Ok(false),
+            Err(Fault::Missing) => Ok(false),
             Err(fault) => Err(fault),
         }
     }
@@ -250,6 +250,10 @@ impl KeyStore for OpenBao {
 
     fn check(&self) -> Pending<'_, Result<(), Refusal>> {
         Box::pin(async { self.connection.check().await.map_err(failed) })
+    }
+
+    fn has<'a>(&'a self, version: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>> {
+        Box::pin(async move { self.exists(&name(version)).await.map_err(failed) })
     }
 
     fn create<'a>(

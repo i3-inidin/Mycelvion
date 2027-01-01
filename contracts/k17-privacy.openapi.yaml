@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.8.0"
+  version: "0.11.0"
   description: >
     Data requests of people with the confirmations of all holders and proof packages, legal holds, AI fact
     sheet, records of processing and pilot mode (K17 LLD). People use the purpose audit, holders of
@@ -122,11 +122,14 @@ paths:
       summary: A holder confirms its part of a request
       description: >
         A holder confirms what it has handed over or erased. It acts on the event k17.request.opened, so
-        nobody is signed in: the certificate names it, the purpose is system.data-requests. done and
+        nobody is signed in: the certificate names it, the purpose is system.data-requests. Only the unit
+        named by the number of the component speaks for it, such as k09, and never k09-ingest. done and
         nothing_held are final until K17 asks again (k17.request.resumed); partial and refused_legal_hold
         can be followed by another result. The same confirmation again is no error. Another one after a
         final result or for an earlier round is k17.conflict.confirmed, one of a component that was not
-        asked k17.forbidden.holder.
+        asked k17.forbidden.holder. With repeated a holder says what has become of data that came back with a
+        backup after it had confirmed the erasure; that changes no result, and K17 takes it after the end of
+        the request too.
       security:
         - mtls: []
       parameters:
@@ -163,7 +166,8 @@ paths:
       description: >
         A decision of the controller. settle closes the part of a holder that confirmed partial; for an
         erasure it names the objects of K09 to be erased, which K17 then has erased. reject ends the request.
-        Whatever does not fit the state is k17.conflict.state.
+        Whatever does not fit the state is k17.conflict.state. If a legal hold keeps one of the objects,
+        nothing is decided or erased, and k17.conflict.legal_hold names these objects.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -229,7 +233,8 @@ paths:
       summary: The signed proof package of a complete request
       description: >
         The proof package: request, confirmations, destruction certificates and the entries of the evidence
-        chain with their proofs, signed with k17.proof (K17 LLD 3.4). For the person concerned and the data
+        chain with their proofs, signed with k17.proof (K17 LLD 3.4). For an erasure it also says what
+        becomes of it when a backup from before is put back. For the person concerned and the data
         protection officer. Before the request is complete there is none (k17.conflict.state).
       parameters:
         - $ref: "#/components/parameters/Purpose"
@@ -244,6 +249,75 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Invalid" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  "/v1/requests/{request}/check":
+    parameters:
+      - $ref: "#/components/parameters/Request"
+    get:
+      tags: [Requests]
+      operationId: checkRequest
+      x-mycelvion-consumers: [k01, k02, k05, k09, k12, k13, k16, k21]
+      summary: Whether a holder may still act on a request
+      description: >
+        A holder asks before every step in which it acts on a request. Its database can have come back from a
+        backup, and with it a request that the controller has refused since: the event about the refusal does
+        not come a second time. An older event of the request can also come again after the holder has dropped
+        it. The purpose is system.data-requests. A component that was not asked for the request gets
+        k17.forbidden.holder. Until K17 has compared its own database with the evidence chain after a start,
+        the answer is k17.halted.comparison: the refusal can be missing there (K17 LLD 3.6).
+      security:
+        - mtls: []
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: The answer for this moment; the holder keeps it for no other step
+          content:
+            application/json:
+              schema: { $ref: "k17-privacy.schemas.yaml#/$defs/RequestCheck" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/erasures:
+    get:
+      tags: [Requests]
+      operationId: listErasures
+      x-mycelvion-consumers: [k01, k02, k05, k09, k12, k13, k16, k21]
+      summary: The erasures that the calling holder has confirmed since a time
+      description: >
+        For a holder whose database may have come back from a backup: it carries out again what its database
+        does not know any more (K17 LLD 3.6). The certificate names the holder, which learns only of
+        erasures that it has confirmed itself, never what others have done. The purpose is
+        system.data-requests. What a legal hold has kept is not in the list, because K17 sends its event for
+        that again. What the controller has refused is not either: the person goes on, and nothing of theirs
+        may be erased any more. Until K17 has compared its own database with the evidence chain after a start,
+        the answer is k17.halted.comparison. An erasure that this database has lost is not in the list, because
+        K17 knows no person for it; the health report of K17 counts those.
+      security:
+        - mtls: []
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - name: since
+          in: query
+          required: true
+          schema: { $ref: "common.yaml#/$defs/Timestamp" }
+          description: Confirmations from this time on, by the clock of K17
+        - name: after
+          in: query
+          required: false
+          schema: { $ref: "common.yaml#/$defs/Id" }
+          description: The next of the page before
+      responses:
+        "200":
+          description: A page of at most 100 erasures
+          content:
+            application/json:
+              schema: { $ref: "k17-privacy.schemas.yaml#/$defs/ErasureList" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/legal-holds:
     $ref: "k17-privacy.holds.yaml#/legal-holds"

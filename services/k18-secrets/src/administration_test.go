@@ -7,6 +7,7 @@ import (
 	"encoding/json/jsontext"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -107,10 +108,22 @@ func TestAListHasWhatThePersonMayManage(t *testing.T) {
 		}
 		return names, code
 	}
-	if names, code := list(employee, ""); code != "" || len(names) != 0 {
-		t.Errorf("an empty installation: %q, %s", names, code)
+	// Nobody learns from a refusal whether there are secrets: it is the same before and after there are any.
+	refused := func(when string) {
+		t.Helper()
+		for _, owner := range []string{"", holder, mail.Owner} {
+			if names, code := list(employee, owner); code != "k18.forbidden.denied" {
+				t.Errorf("the secrets of %q for an employee, %s: %q, %s", owner, when, names, code)
+			}
+		}
 	}
-	stage.allow(holder, mail.Owner)
+	refused("without any")
+	stage.allow(holder, mail.Owner, "k18-secrets")
+	for _, owner := range []string{"", holder} {
+		if names, code := list(administrator, owner); code != "" || len(names) != 0 {
+			t.Errorf("no secrets of %q: %q, %s", owner, names, code)
+		}
+	}
 	stage.put(models, "first", nil)
 	stage.put(mail, "first", nil)
 	if names, code := list(administrator, ""); !slices.Equal(names, []string{mail.ID(), models.ID()}) {
@@ -123,8 +136,45 @@ func TestAListHasWhatThePersonMayManage(t *testing.T) {
 	if names, code := list(administrator, mail.Owner); code != "k18.forbidden.denied" {
 		t.Errorf("the secrets of another owner: %q, %s", names, code)
 	}
-	if names, code := list(employee, ""); code != "k18.forbidden.denied" {
-		t.Errorf("the secrets for an employee: %q, %s", names, code)
+	refused("with two")
+}
+
+func TestARefusedValueIsKeptNowhere(t *testing.T) {
+	value := strings.Repeat("0a", 16)
+	stage := start(t)
+	before := len(stage.Chain.Entries(""))
+	for what, each := range map[string]struct {
+		input client.Input
+		code  string
+	}{
+		"the value as the name": {
+			newValue(secrets.Secret{Owner: holder, Name: value}, value, nil), "k18.invalid.request",
+		},
+		"the value in the reason": {
+			newValue(models, value, map[string]any{"reason": "the new key is " + value}), "k18.invalid.request",
+		},
+		"an expiry that is not in UTC": {
+			newValue(models, value, map[string]any{"expires": "2099-01-01T00:00:00+01:00"}), "k18.invalid.request",
+		},
+		"a version that the person has not seen": {
+			newValue(models, value, map[string]any{"based_on": 1}), "k18.conflict.changed_meanwhile",
+		},
+	} {
+		if code := stage.manage(by(administrator), "putSecretVersion", each.input, nil); code != each.code {
+			t.Errorf("%s: %q", what, code)
+		}
+	}
+	for _, entry := range stage.Chain.Entries("")[before:] {
+		t.Errorf("the evidence chain has %s of %s", entry.Fields, entry.Type)
+	}
+	for _, asked := range stage.Rules.Asked() {
+		if strings.Contains(asked.Resource.ID, value) {
+			t.Errorf("K03 was asked about %s", asked.Resource.ID)
+		}
+	}
+	code := stage.manage(by(administrator), "getSecret", client.Input{Path: pathOf(models)}, nil)
+	if code != unknown {
+		t.Errorf("there is a secret: %q", code)
 	}
 }
 

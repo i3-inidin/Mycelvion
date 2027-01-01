@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.7 (a store whose ring is destroyed 2.3; K02 is asked before a personal store is destroyed, and an event is only a reason to ask 3.6, 8); draft 0.6 (statements that have ended without a deletion 3.5; statements in the nightly comparison 3.5; origins per sender 3.1; a recall names what it could not look up 3.2; layout of the personal store 2.3; deletion after late records 3.5; data requests of K17 and legal holds 3.6; keyed hashes 4; reports 4.1; thresholds by effect class, ADR-0039) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k12-experience.openapi.yaml`](../../../contracts/k12-experience.openapi.yaml) with [`k12-experience.schemas.yaml`](../../../contracts/k12-experience.schemas.yaml), [`k12-errors.yaml`](../../../contracts/k12-errors.yaml), [`k12-events.asyncapi.yaml`](../../../contracts/k12-events.asyncapi.yaml); evidence types `l.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -162,7 +162,7 @@ Not even the data protection officer gets the entries of a personal store: I-13 
 
 **People who have left:** when K02 reports `k02.person.deprovisioned`, nobody can open the personal store any more. 30 days later K12 proves the end with `l.deletion`, has K18 destroy the ring and deletes the store, unless K02 has reported the person as provisioned or active again by then. Their run records stay until the end of retention.
 
-- **A note is only a reason to ask.** An event can come again after a newer one. K12 notes everybody of whom it hears that they left, with the latest time at which that became true at K02 (`time` of the event), and only news from after that time takes the note away. So an old event can note somebody who is there again, but it can never make K12 forget somebody who has left.
+- **A note is only a reason to ask.** An event can come again after a newer one. K12 notes everybody of whom it hears that they left, with the latest time at which that became true at K02 (`time` of the event), and with the time at which it has last heard it, by its own clock. Only news from after the time at K02 takes the note away. So an old event can note somebody who is there again, but it can never make K12 forget somebody who has left.
 - **K02 has the last word.** A destroyed ring cannot be restored. So after K17 has said that no legal hold covers the person, and before anything is proven or destroyed, K12 asks K02 how it stands with them (`getFacts`, purpose `system.deletions`):
 
 | Answer of K02 | What K12 does |
@@ -170,14 +170,17 @@ Not even the data protection officer gets the entries of a personal store: I-13 
 | `deprovisioned` or `erased`, and `revoked_before` is more than 30 days ago | Ends the store |
 | The same, but `revoked_before` is later: they came back and have left again | Nothing; it asks again the next night |
 | `active` or `suspended` | Keeps the store and forgets that they had left, unless K02 has reported it anew meanwhile |
-| Anything that is not clear: K02 does not know the person, gives another state, or does not say since when | Destroys nothing and asks again every ten minutes. The stores of others are not held up |
+| It does not know the person | Destroys nothing and goes on. In the same night K12 compares everybody (below), and the health of the unit says how many people that are |
+| Anything else that is not clear: another state, not since when, or since a time that has not come yet | Destroys nothing and asks again every ten minutes. The stores of others are not held up |
 | An error, a refusal or no answer | Destroys nothing and asks again every ten minutes |
 
 Somebody can come back between the answer of K02 and the end of their store. Their ring is destroyed then, but the note is gone and the store stays, closed for good; it goes with their next request (2.3). For that deletion K12 writes no entry of its own: the entry `k18.key.destroyed` of K18 is the proof, because with the ring everything in the store was lost already.
 
-The 30 days count from the later of two times: when K12 has last heard that the person left, and `revoked_before`. Only when both are long enough ago does the store end, so a K02 that knows only of an earlier time after a restore shortens nothing.
+The 30 days count from the latest of three times: when K12 has last heard that the person left, by its own clock; when that became true, by the event; and `revoked_before`. Only when all are long enough ago does the store end. The last two come from the clock of K02. So a clock that is behind shortens nothing, and neither does a K02 that knows only of an earlier time after a restore.
 
-In the last two cases the log says why at once, and after two days the health of the unit says that the end of retention was not reached.
+In the last two cases of the table the log says why at once, and after two days the health of the unit says that the end of retention was not reached.
+
+- **Once a week K12 looks for whoever it has missed.** The event can be missing after a restore of K12, after an outage that is longer than the seven days for which the transport keeps events, or because the store was first written just after its person had left. With the first night after a start, and then every seven days, K12 therefore asks K02 about everybody with a personal store, and notes whoever K02 calls `deprovisioned` or `erased`. Nothing is destroyed for that alone. The 30 days begin with this note and not with `revoked_before`: after a restore K02 can be wrong about somebody who is there, and it has that time to know better. So such a store can stay longer than 30 days, but never for good. A note with a time that has not come yet, because a clock was ahead when the person left, would wait for that time without anybody knowing. The comparison therefore treats it like no note and sets it to now. People of whom K02 knows nothing, or nothing clear, are counted. The health of the unit has the number, and as long as there are any, the comparison takes place every night. A night that is tried again because of something else does not ask about everybody once more.
 
 ---
 
@@ -222,7 +225,7 @@ No row stands for fewer than five people, as in K16 (K16 LLD 4). Rows with too f
 
 ## 6. Tests
 
-Origin enforcement (content read never counts), reader frame (a shared entry is withheld from a principal who cannot read one of its sources), promotion thresholds with synthetic runs, demotion on tool version change, expiry, user-bound encryption (an administrator token cannot read the personal store), a store whose ring is destroyed or only locked, a recall while K18 does not answer, deletion propagation, erasure and access requests, legal holds, people who have left (an old event after their return; a process that comes late; K02 says that they are there, have just left again, or nothing clear; K02 does not answer), no per-person data in shared tables or reports.
+Origin enforcement (content read never counts), reader frame (a shared entry is withheld from a principal who cannot read one of its sources), promotion thresholds with synthetic runs, demotion on tool version change, expiry, user-bound encryption (an administrator token cannot read the personal store), a store whose ring is destroyed or only locked, a recall while K18 does not answer, deletion propagation, erasure and access requests, legal holds, people who have left (an old event after their return; a process that comes late; K02 says that they are there, have just left again, or nothing clear; K02 does not know them, or does not answer; an event that never came), no per-person data in shared tables or reports.
 
 ---
 
@@ -235,6 +238,15 @@ Origin enforcement (content read never counts), reader frame (a shared entry is 
 | L12-3 | Skill format in K04 | Defined in the K04 LLD |
 | L12-4 | K09 names only the standard of a source in its answers, so the use of sources is counted per standard | K09 adds the name of the source to the evidence it returns; K05 passes it on |
 | L12-5 | The person's own metrics per task type (2.3) | What they hold and who shows them is decided with the first use in K01 |
+| L12-7 | The personal store of somebody whom K02 will never know again stays for good. Nobody can open it, but it is still personal data, and K17 opens requests only about people whom K02 knows (K17 LLD 3, L17-17) | To be confirmed: the data protection officer ends it with a second person, never an administrator, and never K12 by itself. The proposal is below |
+
+**L12-7, proposal in detail:**
+
+- **A kind of request of its own in K17, not an erasure.** An erasure goes to every holder and to all areas, and destroys the rings `k02.order`, `k12.user` and `k13.person` (K17 LLD 3.3, 3.4). This request goes to K12 alone and destroys only `k12.user`. What other components have under the same pseudonym stays; whether they need the same is open.
+- **First it is ruled out that K02 is too old.** Whoever opens the request says that K02 was not put back from a backup, or that the state in which it knew the person cannot be restored any more. K17 takes a pseudonym only if K12 has just named it as unknown to K02. It asks K02 itself when the request is opened and again when it is confirmed, and K12 asks right before the end. As soon as K02 knows the person, the request ends and nothing is destroyed.
+- **Every area can see the list.** A personal store has no area, and K02 cannot name one. So whoever has `privacy.manage` in any area sees these pseudonyms in K01 and nothing else of the stores, just as every area can open requests for people who have left (K17 LLD, L17-9).
+- **A second person confirms, never the one who has opened it.** No erasure needs that so far, but here nobody can check who the person is. Many organisations have only one data protection officer, so somebody with `legal-hold.manage` can confirm as well.
+- **Legal holds.** One that is already in force counts as always. Nobody can place a new one on such a pseudonym, because K02 must know the people in a hold (K17 LLD 3.1). So whoever confirms also says that no legal claim needs the store; that is a further reason for somebody with `legal-hold.manage`.
 
 ---
 

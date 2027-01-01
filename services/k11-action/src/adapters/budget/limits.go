@@ -67,7 +67,8 @@ func (l *Limits) Reserve(ctx context.Context, needs declaration.Needs) (declarat
 		Reservation struct {
 			ID wire.ID `json:"id"`
 		} `json:"reservation"`
-		Limits []string `json:"limits"`
+		Limits   []string         `json:"limits"`
+		Evidence wire.EvidenceRef `json:"evidence"`
 	}
 	_, err := l.calls.Call(ctx, "checkLimits", client.Input{
 		Header: http.Header{"Idempotency-Key": {string(wire.NewID())}},
@@ -80,12 +81,12 @@ func (l *Limits) Reserve(ctx context.Context, needs declaration.Needs) (declarat
 	case err != nil:
 		return declaration.Room{}, err
 	case answer.Result != "allow":
-		return declaration.Room{Short: answer.Limits}, nil
+		return declaration.Room{Short: answer.Limits, Evidence: answer.Evidence}, nil
 	case answer.Reservation.ID == "":
 		return declaration.Room{}, l.catalogue.New("internal.bad_response",
 			problem.WithCause(errors.New("k16 allows an action without a reservation")))
 	}
-	return declaration.Room{Reservation: answer.Reservation.ID}, nil
+	return declaration.Room{Reservation: answer.Reservation.ID, Evidence: answer.Evidence}, nil
 }
 
 // domains returns the domains of addresses, each of them once.

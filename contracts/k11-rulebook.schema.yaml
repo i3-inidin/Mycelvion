@@ -5,7 +5,7 @@ title: "K11 rulebook (contract k11.rulebook.v1)"
 description: >
   Rule documents, their life, what K11 signs, and what a rule sees when it is evaluated
   (K11 LLD 3.2). K20 reads the prohibitions from K11, checks both signatures and evaluates them
-  with its own evaluator on its own facts (K20 LLD 2). Version 0.3.0.
+  with its own evaluator on its own facts (K20 LLD 2). Version 0.3.1.
 x-mycelvion-contract: k11.rulebook.v1
 x-mycelvion-consumers: [k01, k08, k20]
 $ref: "#/$defs/RuleDocument"
@@ -222,16 +222,29 @@ $defs:
       target: { type: string, maxLength: 256, description: "Target of the plan step, e.g. graph:mailbox/self" }
       parameters: { type: object, description: Normalised parameters (K11 LLD 2.2) }
       facts: { $ref: "#/$defs/Facts" }
+      # In a dry run no rule that looks at the time is asked, because the action is declared at another one.
       time: { $ref: "common.yaml#/$defs/Timestamp", description: Time of the evaluation }
       tool: { type: string, maxLength: 256 }
       area: { $ref: "common.yaml#/$defs/Area" }
       purpose: { type: string, maxLength: 64 }
-      data_class: { type: string, maxLength: 64 }
+      data_class:
+        description: >
+          Class of the data, that of the target if it is higher. In a dry run that does not know it, no rule
+          that looks at it is asked, and none with data_classes
+        type: string
+        maxLength: 64
       principal: { type: string, maxLength: 64, description: Pseudonym }
       agent: { type: string, maxLength: 64, description: Pseudonym }
-      autonomy: { type: string, maxLength: 32, description: "Effective autonomy of the run, e.g. supervised" }
+      autonomy:
+        description: >
+          Effective autonomy of the run, e.g. supervised; missing in a dry run that does not know it, and then
+          no rule that looks at it is asked either
+        type: string
+        maxLength: 32
       access:
-        description: What K03 decided about the same declaration
+        description: >
+          What K03 decided about the same declaration; missing in a dry run, which does not ask it, and then no
+          rule that looks at it is asked either
         type: object
         required: [policy_version, rules]
         additionalProperties: false

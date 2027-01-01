@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.10 (how a definition gets into K04 2.1, which ones somebody is offered 3, 9); draft 0.9 (what expressions read 2.1, 4); draft 0.8 (the connection with the engine 7; a proposal where the state of a run is kept 9); draft 0.7 (what a definition says and what is checked before it is registered 2, 2.1; who starts runs and completes tasks 3, 3.1; texts and structured values 4; errors 6); draft 0.6 (the engine as a program that is not ours, 7; deviations of the code, 9); draft 0.5 (hand-over hooks from K01 front, 3.2, ADR-0029; campaigns, surveys and attestation 5.1; workflow starts by agents) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k07-workflow.openapi.yaml`](../../../contracts/k07-workflow.openapi.yaml) with [`k07-workflow.schemas.yaml`](../../../contracts/k07-workflow.schemas.yaml), [`k07-definition.schema.yaml`](../../../contracts/k07-definition.schema.yaml), [`k07-errors.yaml`](../../../contracts/k07-errors.yaml), [`k07-events.asyncapi.yaml`](../../../contracts/k07-events.asyncapi.yaml); evidence types `k07.run`, `k07.hook`, `k07.campaign` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -80,7 +80,7 @@ steps:
     agent: a-7k2m9x4q8w1e6r5t3y0u2i7o9p
     scopes: ["write:target/payment"]
     action_type: payment.create
-    tool: erp-gateway
+    tool: erp-payments
     target: erp:company-01
     params: "{'invoice': inputs.invoice, 'creditor': steps.extract.output.creditor, 'amount_cents': steps.extract.output.amount_cents, 'currency': steps.extract.output.currency}"
 ```
@@ -109,14 +109,15 @@ Limits: at most 50 steps, no loops, run duration ≤ 90 days. An `agent` or `act
 | Schema | `k07.definition.v1`; a member that it does not know is refused |
 | Order | IDs of steps are unique, every `next`, `then` and `else` names a later step or `end`, and every step can be reached. A task with `else` has a `timeout` |
 | Names | Schemas, forms and templates exist, and the places in a template have a value each, in every language the same. An object requires only members that it has |
+| Values | In an input, a schema or a form, every value of a list has the type of its field. A format, a pattern and a greatest length are only for texts, a minimum and a maximum only for numbers, and the minimum is not above the maximum |
 | Expressions | They compile, give what the step needs (a truth value, a text, a map) and read only what is declared. What a run may have gone past is read only by an expression that asks `has(…)` first |
 | Texts | Only the input of an agent reads free text (4). A condition, a filter, a message or a parameter of an action that reads it is refused |
 | Tasks | `shows` names inputs or earlier steps that have an output. What a decision binds is shown: inputs or outputs through `shows`, the action through `preview`. The parameters of that later action read only what is there when the task is created. A decision with four eyes is not for the person of the run |
-| Time | Every duration is between a second and 90 days |
-| Purpose | K03 knows it in the installation, and it is for actions (path H) |
+| Time | Every duration is between a second and 90 days. Reminders of a campaign need a deadline, and each comes before it (5.1) |
+| Purpose | K03 knows it in the installation, and it is for actions (path H). Confirmations of a campaign are recorded elsewhere (`record_to`) only for `compliance-attestation` (5.1) |
 | Trigger | A definition for hand-overs has no inputs of its own and only waits and tasks for groups (3.2) |
 
-A definition that fails is refused with the places that are wrong (`k07.invalid.definition`): first those that JSON does not have, then the first ones that the schema refuses, then those of order, names and times, and at last those of expressions and tasks, because the order says what an expression can read.
+A definition that fails is refused with the places that are wrong (`k07.invalid.definition`): first those that JSON does not have, then the first ones that the schema refuses, then those of order, names, values, times and campaigns, and at last those of expressions and tasks, because the order says what an expression can read.
 
 **Into K04.** Entry, version and request for admission are three changes in K04, each with the rights of the caller and with their Idempotency-Key; K07 keeps nothing of them. The first version of a name makes the entry, of which the caller is owner and responsible person, in the risk class they give. A retired entry does not count, so its name can begin anew. An attempt that has stopped in between goes on when the same definition comes again, whatever its key: a version that K04 has with the same hash is taken for registered, and nobody asks twice for an admission. K04 takes workflows only when the operator has switched on the kind (`MYCELVION_K04_KINDS`).
 
@@ -160,7 +161,7 @@ A `task` step may contain a `decision` block ([`k07-definition.schema.yaml`](../
 
 ### 3.2 Hand-over hooks from K01 front (ADR-0027, ADR-0029)
 
-Front conversations (chat, mail, form, agent endpoint, calls) are handed to people by K01, not by the front agent (K01 LLD part 2, 4 step 6). K01 posts event `k01.handover` ([`k01-events.asyncapi.yaml`](../../../contracts/k01-events.asyncapi.yaml)) to the hook intake `/v1/hooks/k01-front` over mTLS with the `k01-front` or `k01-voice` certificate; no other sender is accepted for this event type. Each front agent has one admitted hand-over definition; it names the event and the handle of the front (`trigger: { event: k01.handover, front: support }`).
+Front conversations (chat, mail, form, agent endpoint, calls) are handed to people by K01, not by the front agent (K01 LLD part 2, 4 step 6). K01 posts event `k01.handover` ([`k01-events.asyncapi.yaml`](../../../contracts/k01-events.asyncapi.yaml)) to the hook intake `/v1/hooks/k01-front` over mTLS with the `k01-front` or `k01-voice` certificate; no other sender is accepted for this event type. Each front agent has one admitted hand-over definition; it names the event and the handle of the front (`trigger: { event: k01.handover, front: support }`); what ties the two together is open (8, L07-3).
 
 - The definition may contain only `task` steps for groups of the service account's user list, and `wait` steps. Such a run acts for nobody: it shows a case to people. It therefore needs no standing delegation and no standing order, and belongs to the service account's owner (accountable, ADR-0025). K07 refuses to bind the trigger `k01.handover` to a definition with an `agent` or `action` step.
 - Inputs: the definition names none, they are the event's data (conversation, channel, front, level, bound reference, reason, agent note with flag `untrusted_input`, contact for the answer, and for calls the hand-over kind and the transcript reference with consent only).
@@ -241,6 +242,7 @@ Tests: replay determinism of the interpreter, each step kind, decision binding (
 |---|---|---|
 | L07-1 | Graphical editor | Stage 3 in K01, writing the same YAML |
 | L07-2 | BPMN import | Not planned; templates cover the pilot cases |
+| L07-3 | Whose hand-overs a definition gets (3.2). The event names only the handle of the front agent, and a definition names the front it is for. Nothing yet says that both belong together, or that a front has only one definition; so one that is admitted in another area could get the conversations of its customers | To be confirmed: K07 lets a definition name a front only when K04 says that the agent belongs to the same area and its owner has agreed. `receiveHook` stays not built until this is settled |
 
 ---
 

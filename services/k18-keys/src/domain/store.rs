@@ -87,6 +87,9 @@ pub trait KeyStore: Send + Sync {
     /// Asks the store for a sign of life.
     fn check(&self) -> Pending<'_, Result<(), Refusal>>;
 
+    /// Reports whether the key of a version is there.
+    fn has<'a>(&'a self, version: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>>;
+
     /// Creates the key of a version. A store that has it already, because an earlier attempt was
     /// interrupted, returns that one.
     fn create<'a>(
@@ -119,7 +122,8 @@ pub trait KeyStore: Send + Sync {
         context: &'a [u8],
     ) -> Pending<'a, Result<Zeroizing<Vec<u8>>, Refusal>>;
 
-    /// Destroys the key of a version for good. One that is not there any more counts as destroyed.
+    /// Destroys the key of a version for good. One that is not there any more counts as destroyed,
+    /// so the caller finds out first whether this store has its keys at all.
     fn destroy<'a>(&'a self, key: &'a KeyVersion) -> Pending<'a, Result<(), Refusal>>;
 }
 

@@ -15,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 // ownForm is the form of a standard that knows nothing of problems.
@@ -68,6 +69,41 @@ func TestAnOperationHasItsOwnFormOfErrors(t *testing.T) {
 	}
 }
 
+func TestAMalformedValueThatTheSchemaAllowsIsAMistakeOfTheCaller(t *testing.T) {
+	cases := []struct {
+		name, body string
+		into       any
+		code       string
+	}{
+		{"a hash that is too short", `{"text":"sha256:a"}`, &struct {
+			Text wire.Hash `json:"text"`
+		}{}, "k09.invalid.request"},
+		{"a contract that the component does not know", `{"text":"a"}`, &struct {
+			Text int `json:"text"`
+		}{}, "k09.internal.unexpected"},
+	}
+	for _, each := range cases {
+		t.Run(each.name, func(t *testing.T) {
+			running := start(t, func(settings *server.Settings) {
+				settings.Provided[0].Handlers["writeNote"] = func(
+					_ context.Context, request *server.Request,
+				) (*server.Answer, error) {
+					return nil, request.Decode(each.into)
+				}
+			})
+			_, received := running.exchange("k05", http.MethodPost, "/v1/notes", each.body, nil)
+			if received == nil || received.Code != each.code {
+				t.Fatalf("answered with %v and not with %q", received, each.code)
+			}
+			// The detail is the text of the error, which the log has as well.
+			if place := strings.HasSuffix(received.Detail, ": /text"); place != (each.code == "k09.invalid.request") ||
+				strings.Contains(received.Detail, "sha256") {
+				t.Errorf("the detail is %q", received.Detail)
+			}
+		})
+	}
+}
+
 func TestARequestForSomethingUnknownCanHaveAFormOfItsOwn(t *testing.T) {
 	kept := &recorder{}
 	running := start(t, func(settings *server.Settings) {
@@ -117,6 +153,23 @@ func TestAFormKnowsTheRun(t *testing.T) {
 	_, _, body := running.write("k05", `{"more":1}`)
 	if record := <-running.records; record.Run == "" || body != `{"text":"`+lastOf(record.Run)+`"}` {
 		t.Errorf("the form says %s in the run %s", body, record.Run)
+	}
+}
+
+// The request is refused before its handler sees it, and the form knows it all the same.
+func TestAFormCanDependOnTheRequest(t *testing.T) {
+	running := start(t, func(settings *server.Settings) {
+		settings.Provided[0].FormFor = map[string]func(*http.Request) server.Form{
+			"writeNote": func(request *http.Request) server.Form {
+				return func(*problem.Problem) *server.Answer {
+					return server.JSON(http.StatusBadRequest, note{request.URL.Path})
+				}
+			},
+		}
+	})
+	status, _, body := running.write("k05", `{"more":1}`)
+	if status != http.StatusBadRequest || body != `{"text":"/v1/notes"}` {
+		t.Errorf("status %d, the form says %s", status, body)
 	}
 }
 

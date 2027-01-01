@@ -31,6 +31,8 @@ None.
 
 - No cryptography of its own: signatures come from `crypto/mldsa`, `crypto/ed25519` and `crypto/ecdsa`.
 - A verifier states type, algorithms and keys. The header of a message only selects among the accepted keys.
+- **A key that is missing in the set** is `ErrUnknownKey` when a newer set could have it, and otherwise only `ErrKey`. A version that is older than another one in the set was locked or destroyed, so it is refused without another look. Do not ask for the keys yourself: take a `Keys`, which `go-trust` provides, and give it the whole check.
+- **`ErrNoKeys` is never a refusal.** Nobody could say whether the signature is right, so the component halts.
 - `SignatureSet.Verify` needs one classical **and** one post-quantum signature; one alone is refused.
 - `LocalSigner` is for keys a component makes for itself, such as its DPoP key. Every other key stays in K18, reached through the `Signer` and `DualSigner` interfaces.
 - `ExternalMu` lets K18 sign without seeing the message.

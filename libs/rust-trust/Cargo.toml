@@ -24,6 +24,7 @@ base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 http = "1.6.0"
 mycelvion-callctx = { path = "../rust-callctx" }
 mycelvion-contract = { path = "../rust-contract" }
+mycelvion-identity = { path = "../rust-identity" }
 mycelvion-jose-pq = { path = "../rust-jose-pq" }
 mycelvion-service = { path = "../rust-service" }
 mycelvion-wire = { path = "../rust-wire" }

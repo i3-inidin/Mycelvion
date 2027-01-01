@@ -76,12 +76,12 @@ func (s *Stand) startFirst(ctx context.Context) error {
 
 // Pause ends units, as if their machines were gone, while everything else goes on.
 func (s *Stand) Pause(ctx context.Context, units []installation.Unit) error {
-	return s.compose(ctx, append([]string{"stop", "--timeout", "10"}, places(units)...)...)
+	return s.compose(ctx, append([]string{"stop", "--timeout", "10"}, containersOf(units)...)...)
 }
 
 // Resume starts units again after a Pause. It returns when they answer.
 func (s *Stand) Resume(ctx context.Context, units []installation.Unit) error {
-	if err := s.compose(ctx, append([]string{"start"}, places(units)...)...); err != nil {
+	if err := s.compose(ctx, append([]string{"start"}, containersOf(units)...)...); err != nil {
 		return err
 	}
 	return s.await(ctx, units)
@@ -92,6 +92,17 @@ func places(units []installation.Unit) []string {
 	var names []string
 	for _, unit := range units {
 		names = append(names, unit.Places()...)
+	}
+	return names
+}
+
+// containersOf returns the containers of units with those of the programs that some of them stand for.
+func containersOf(units []installation.Unit) []string {
+	names := places(units)
+	for _, unit := range units {
+		if unit.Program != nil {
+			names = append(names, unit.Workload+"-program")
+		}
 	}
 	return names
 }
@@ -216,7 +227,13 @@ func (s *Stand) createStreams(ctx context.Context) error {
 		}
 		limits := transport.Defaults()
 		limits.Bytes = streamSize
-		return transport.Prepare(ctx, streams, s.installation.Events(), limits)
+		items, err := transport.Prepare(ctx, streams, s.installation.Events(), limits)
+		for _, item := range items {
+			if item.State == transport.Different {
+				err = errors.Join(err, errors.New(item.String()))
+			}
+		}
+		return err
 	})
 }
 

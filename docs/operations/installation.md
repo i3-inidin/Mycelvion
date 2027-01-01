@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.5 (one order from the empty installation to the first decision, with who does what and how they see that it has worked, section 2; what is still open, 2.3; connections of the database server, R-03; roles, R-09; package and machines, R-17, R-18; results of the readiness check, event transport and R-16, section 3) |
+| **Status** | Draft |
 | **Scope** | Stage 1 installation at sites A (Azure), B (customer data centre) and C (operated by INIDIN OÜ) |
 | **Checked by** | Readiness check of K18 ([K18 LLD 5.5](../components/K18-keys-package-operations/lld-operations.md)) |
 
@@ -21,7 +21,7 @@ Each line is one item of the readiness check (`R-xx`). "Site" says where it appl
 | R-01 | Kubernetes cluster (AKS at A, own cluster at B) or one to three VMs for k3s (profile `small`) | all | C (I at C) | K18 LLD 5.1, 5.4 |
 | R-02 | Key store: Azure Key Vault Managed HSM, PKCS#11 HSM, OpenBao (profile `small` only) or Sigillarch | all | S | K18 LLD 4.4 |
 | R-03 | S3-compatible object storage; storage classes for PostgreSQL (CloudNativePG), whose `max_connections` is at least the sum of `MYCELVION_<KNN>_DATABASE_CONNECTIONS` over all instances of all units with a database (10 for each instance and 50 for the engine of K07, if nothing else is set), and 10 more for administrators | all | C | K18 LLD 5.1, 6.2; [go-store](../../libs/go-store/README.md) |
-| R-04 | DNS names and a TLS certificate for the edge (`k01.edge-tls`, public or company CA) | all | C | K18 LLD 3 |
+| R-04 | DNS names and a TLS certificate for the edge (`k01.edge-tls`, public or company CA). As long as browsers do not accept a certificate with ML-DSA, a TLS proxy of the operator shows it, in front of K01. **The proxy must pass all headers `Sec-Fetch-*` on unchanged;** without them nobody can sign in (page `invalid.browser`) | all | C | K18 LLD 3; [K01 LLD part 4](../components/K01-access/lld-edge.md), 2 and 6 |
 | R-05 | Egress allow-list: IdP, model providers, sources, time-stamping service, package registry (not for the offline package) | all | C, S | K18 LLD 6.3 |
 | R-06 | Contract with a qualified time-stamping service on the EU Trusted List | all | C | K13 LLD, ADR-0006 |
 | R-07 | Model access: provider contracts with keys in the key store, or GPU nodes for local models | all | C | K10 LLD |
@@ -127,5 +127,6 @@ A unit that stood still for more than 24 hours, or whose certificate was revoked
 
 - Delegations and standing orders are off until the area's autonomy policy allows them (K02 LLD 7.3).
 - Switchable features (people-related agents, manager absence view, outward-facing agents and their parts) are off until a member of `feature-admins` activates them per area (ADR-0028). A new area starts with all of them off.
-- Updates follow K18 LLD 6.1; backups K18 LLD 6.2.
+- Updates follow K18 LLD 6.1; backups K18 LLD 6.2. What to do with a backup is in [Restore from a backup](restore.md); its section 1 has to be set up before the first day of work.
 - Re-run the readiness check after every IdP or Microsoft 365 change.
+- **A halt of the key `k13.checkpoint` cannot be made good in this release** (K13 LLD 10, L13-8). K18 locks the key for good (K18 LLD 4.7), and from then on K13 signs no more checkpoints. The platform goes on working until `k13-acceptor` starts the next time. Then K13 takes no entries, and the whole installation halts. So after such a halt do not start `k13-acceptor` again, neither by hand nor with an update, and tell INIDIN OÜ at once ([README of k13-checkpoint](../../services/k13-checkpoint/README.md#operations)). Lock a key that has leaked all the same: whoever has it can sign checkpoints that look genuine.

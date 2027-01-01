@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
@@ -48,6 +49,8 @@ type callers struct {
 	units *installation.Installation
 	// single says that every call is made one time only, whatever the unit answers.
 	single bool
+	// patience is how long an answer may take, if that is not the usual time.
+	patience time.Duration
 }
 
 // client returns a client for a contract that shows the certificate of a workload. Without tokens it calls
@@ -70,7 +73,7 @@ func (c callers) clientOf(
 		way = once{way}
 	}
 	return client.New(client.Provider{
-		Workload: provider, Address: c.stand.Address(provider), Contract: provided,
+		Workload: provider, Address: c.stand.Address(provider), Contract: provided, Timeout: c.patience,
 	}, way, problem.Shared(component), tokens), nil
 }
 

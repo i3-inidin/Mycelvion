@@ -2,11 +2,12 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.28 (K12 asks for facts 3.5; the token endpoint says where a halt began 9; what a halt ends 7.4; how long somebody goes on 6.4, L02-17 and L02-18; a database that says nothing any more 8; who belongs to a group 3.6, requests of people 3.7; agents and reviews built, connections to the database 7.1, deviations 12; tables of agents 3.2, whoever exchanges for an agent 5.4, changes that people make 7.2, rules for agents 7.3, administrators 9; agents, delegations and runtimes moved to part 5; facts for decisions about agents 3.5; roles by groups 3.4; descriptions of the units 7.1; findings for K21 7.2; reconciler as built 6.3, who keeps a person 6.2, how long a cut-off takes 6.4; SCIM as built 6.1, choice of the unit 7.1; people behind the IDs of a source 3.1, user context of a person without an agent 5.6; sessions, part 4, 4; way of a sign-in, part 4, 3; allowed groups 6.2; connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
+| **Status** | Draft |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **Part 3** | [lld-service-accounts.md](lld-service-accounts.md): service accounts for organisational agents (ADR-0025) |
 | **Part 4** | [lld-sign-in.md](lld-sign-in.md): connection to the customer's IDM, what its administrator sets up, the way of a sign-in |
 | **Part 5** | [lld-agents.md](lld-agents.md): agents, delegations, runtimes, the checks at every exchange for an agent |
+| **Part 6** | [lld-provisioning.md](lld-provisioning.md): SCIM, just-in-time provisioning, reconciler, cut-off and revocation list |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-identity.groups.yaml`](../../../contracts/k02-identity.groups.yaml), [`k02-identity.data-requests.yaml`](../../../contracts/k02-identity.data-requests.yaml), [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml), [`k02-errors.yaml`](../../../contracts/k02-errors.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml), [`k02-scim.openapi.yaml`](../../../contracts/k02-scim.openapi.yaml); evidence types `k02.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -146,7 +147,7 @@ A role that the configuration gives comes from nowhere else: a group that is onl
 
 ### 3.5 Facts for decisions
 
-A token says who asks and what they name. `getFacts` says whether all of it still holds, so that K03 decides from facts and not from claims (K03 LLD 3.1). The answer has pseudonyms, groups and states, but no names, no reasons in words and no proof of a sign-in. K10, K12, K16 and K17 ask about people; what is about agents is for K03 alone. K12 asks with the purpose `system.deletions`, right before it destroys the personal store of somebody who has left (K12 LLD 3.6): `state` says whether they are still gone, and `revoked_before` since when.
+A token says who asks and what they name. `getFacts` says whether all of it still holds, so that K03 decides from facts and not from claims (K03 LLD 3.1). The answer has pseudonyms, groups and states, but no names, no reasons in words and no proof of a sign-in. K10, K12, K16 and K17 ask about people; what is about agents is for K03 alone. K12 asks with the purpose `system.deletions`, once a week about everybody with a personal store, and right before it destroys the store of somebody who has left (K12 LLD 3.6): `state` says whether they are still gone, and `revoked_before` since when.
 
 | K03 asks about | Naming | Gets besides state, areas and groups |
 |---|---|---|
@@ -188,7 +189,7 @@ K02 is a holder of personal data (`k17.holders.v1`). The unit `k02-token` hears 
 - **Proof.** An erasure counts only with its entry `k02.person` (change `erased`, source `k17`), after the entries of everything that has happened to the person before. Without K13 the person stays as they are, and K02 tries again. The others then hear `k02.person.deprovisioned` with `erased`, and the cut-off.
 - **The tombstone.** Agents and reviews go on naming the pseudonym, because they prove who has decided. An agent of somebody who was erased is blocked like that of anybody who has left (3.5).
 - **Still at the IDM.** K02 does not know any more whom it has erased. If the IDM still names this person with a push, a listing or a sign-in, they come in as somebody new with another pseudonym. Whoever is not to come back has to be removed at the IDM first.
-- **Backups.** The wrapped key of the names is in the same database as the names. A backup from before the erasure therefore still has both, until it expires; whoever restores it has to erase the people again whose entries `erased` the evidence chain has since then.
+- **Backups.** The wrapped key of the names is in the same database as the names. A backup from before the erasure therefore still has both, until it expires; after a restore K02 asks K17 for the erasures that it has confirmed and carries them out again ([K17 LLD](../K17-codetermination-privacy/lld.md), 3.6). Until that is done, K02 works and its health report says so.
 - K02 is ready without K17, which needs the tokens of K02 first (I-23). Requests wait.
 
 ---
@@ -244,7 +245,7 @@ JWT per RFC 9068 (`typ: at+jwt`), signed ML-DSA-65 (RFC 9964, `alg: ML-DSA-65`) 
 
 ### 4.3 Verification by components
 
-Components verify **offline**: caller's K22 certificate (mTLS), signature against the JWKS (`/v1/jwks`, cached ≤ 5 min, served from K18's `k18.verification-keys.v1`), `aud` equals the own component, `exp` with ≤ 30 s clock skew, DPoP proof (method, URL, `ath`, `jti`, `iat` ≤ 60 s), and `iat ≥ revoked_before` from the revocation list (see 6.4). Crossings also consume a step token's `jti` once and check that the request matches the step ([part 2](lld-task-plans.md), 4). Shared libraries do this in every component; for Go they are [`go-callctx`](../../../libs/go-callctx/README.md) and [`go-trust`](../../../libs/go-trust/README.md).
+Components verify **offline**: caller's K22 certificate (mTLS), signature against the JWKS (`/v1/jwks`, cached ≤ 5 min, and read again before a token by an unknown key is refused; served from K18's `k18.verification-keys.v1`, never from an older answer. This address and `/v1/client-keys` are open, so anybody can cause reads at K18, but at most ten per second, instance and purpose), `aud` equals the own component, `exp` with ≤ 30 s clock skew, DPoP proof (method, URL, `ath`, `jti`, `iat` ≤ 60 s), and `iat ≥ revoked_before` from the revocation list (see 6.4). Crossings also consume a step token's `jti` once and check that the request matches the step ([part 2](lld-task-plans.md), 4). Shared libraries do this in every component; for Go they are [`go-callctx`](../../../libs/go-callctx/README.md) and [`go-trust`](../../../libs/go-trust/README.md).
 
 ---
 
@@ -325,62 +326,7 @@ Other IDMs and targets (Google Workspace) use the equivalent: domain-wide delega
 
 ## 6. Provisioning and revocation
 
-### 6.1 SCIM server
-
-Contract [`k02.scim.v1`](../../../contracts/k02-scim.openapi.yaml): `/scim/v2/Users`, `/Groups`, `/ServiceProviderConfig`, `/Schemas`, `/ResourceTypes`; PATCH; filter `eq` on `userName` and `externalId` of people, `externalId` and `displayName` of groups; no bulk in stage 1.
-
-- **Authentication:** one bearer token per IDM connection, valid for at most 90 days. An administrator makes it from at least 256 random bits and gives it to the IDM; K02 has only its SHA-256, in the configuration (7.3), so nobody but the IDM holds it. Two may be valid at once while one takes the place of the other, and the health report says when the last one ends. The IDM reaches K02 through the outer door of K01 ([K01 LLD part 4](../K01-access/lld-edge.md), 5); an IP allowlist belongs in front of it.
-- **People:** `externalId` → `idm_subject`, mandatory and never changed, because a changed subject is another person (3.1). `userName`, `displayName` and the primary address → names. `active=false` → `suspended`; DELETE → `deprovisioned`, and their groups end. K02 ignores and does not keep any other attribute; its answer shows what it has kept. The SCIM `id` of a person is the pseudonym.
-- **Search:** names are in the database only in sealed form. A keyed index, under a data key of its own, finds a `userName`.
-- **Known already:** somebody who came in with a sign-in is taken over. Somebody who has left comes back under the same pseudonym, without the groups they had. For somebody whom SCIM keeps already a second POST is refused (409): two people with the same `externalId` must never become one.
-- **Groups:** by `externalId`, the IDM's immutable identifier, the same that a sign-in brings in its claims. The area comes from a group mapping (`group → area`) per installation. The configuration says whether the IDM pushes its groups; if it does not, every sign-in brings the groups of a person up to date, because nobody else would. A change with an unknown member has no effect at all. A deleted group ends all its memberships at once: here the IDM says so, while a listing (6.3) only does not mention it.
-- **Initial load:** SCIM bulk (`/Bulk`, RFC 7644 3.7) is offered from stage 2; in stage 1 the first load of large tenants runs through the reconciler, which is not rate-limited by SCIM push cycles.
-- Extension `urn:mycelvion:params:scim:schemas:extension:1.0:User` is read-only (pseudonym, areas).
-- Reporting line (ADR-0026): the enterprise extension's `manager.value` (SCIM, RFC 7643 4.3), the SCIM `id` of the manager, is their pseudonym; the reconciler also reads Microsoft Graph `manager` or Google `relations`. A manager outside the installation is ignored.
-
-### 6.2 Just-in-time provisioning
-
-**IDM types.** K02 speaks OIDC and SAML only. Active Directory and plain LDAP connect through the **bundled Keycloak as broker** (LDAP user federation), which speaks OIDC to K02 and passes `objectGUID` or `entryUUID` as the immutable subject; K02 has no LDAP client of its own.
-
-If an IDM does not support SCIM (or as a supplement), a person who signs in and is in an allowed group is created on the fly. The configuration names these groups per connection; without them a sign-in brings nobody new. Groups are taken from the token's `groups` claim or read via the IDM's API. As long as neither SCIM nor the reconciler keeps a person current, every sign-in does: it brings the groups up to date, and somebody who is in no allowed group any more cannot sign in. JIT never re-activates a `suspended` or `deprovisioned` person; that requires SCIM, the reconciler or an admin.
-
-**Who keeps a person** follows from who brought them and from the configuration. Whom SCIM has brought, SCIM keeps. With a listing (6.3), the first comparison takes over everybody else, and the reconciler keeps them. If `scim` or `listing` is taken out of the configuration, the sign-ins keep these people again. About somebody whom the reconciler keeps, a sign-in changes nothing: a new group has its effect with the next comparison.
-
-### 6.3 Reconciler
-
-**Capability classes per IDM connection.** Class **A** offers SCIM or a user listing (Entra ID, Google, Keycloak): K02 sees a leaver and the rules below apply. Class **B** offers sign-in only: standing delegations and standing orders are allowed only with a review that needs a fresh sign-in at most every 7 days, or are disabled per installation. The class is shown to the person when they delegate.
-
-**What it reads.** The reconciler reads the directory of the IDM over SCIM 2.0 (RFC 7644), where the IDM is the server. It uses the pinned channel of the connection and a token that the IDM gives K02 for its signed statement ([part 4](lld-sign-in.md), 1 and 2). It never writes there. Every 15 minutes (configurable 5–60) it lists all people with their groups and brings the directory in line:
-
-| At the IDM | In the directory |
-|---|---|
-| Active and in an allowed group (6.2) | Comes in, or comes back under the same pseudonym; names and groups as listed |
-| Disabled, or in no allowed group any more | `suspended` |
-| Not listed, and the IDM answers a question about this person with a clear no | `deprovisioned` |
-| Not listed, but still there or without a clear answer; or listed without saying whether the account is active | Stays as it is; the comparison counts as `partial` |
-
-- **With SCIM:** from somebody whom SCIM keeps, a listing only takes away, because an IDM can push that a person may not use the platform any more and still list them. Their groups come with the listing if the IDM does not push groups.
-- **Nested groups:** SCIM from Entra ID provisions direct members only. The listing must therefore name the groups above a group as well (Keycloak does); K02 stores the effective membership.
-- **Mapped groups** (allowed groups, group-to-area mapping, groups with a role, "standing orders enabled") are referenced by the IDM's immutable group object id, never by display name; a rename changes nothing. If a mapped group disappears at the IDM, its memberships are not removed silently: the comparison has the finding `mapped_group_missing`, K21 hears of it once (7.2), the health report names the group, and K02 keeps the last known state for 24 h, then removes it.
-- **Not believed:** a listing without anybody, and one whose identifiers are not those of the sign-ins. Nothing changes then, and an administrator has to look at the connection. Nor does K02 start with a `listing` that has neither `allowed_groups` nor `scim` beside it, because that would take the platform from everybody.
-- **Newer changes win:** whoever has changed since the IDM was asked stays as they are until the next comparison.
-- **Evidence:** each correction is an entry `k02.person` with the source `reconcile` and an event, like every change of the directory (7.2). Each comparison is one entry `k02.reconcile` with the number of corrections, in the same run; of a series of failures only the first one has an entry. Every 100 corrections it waits until they are proven, so a sign-in never waits long behind it.
-- **No answer:** nobody loses anything, because outages must not stop the platform. The next attempt follows after a minute. The health report says so from the first failure on, and K15 sees that there is a notice. An admin can switch the installation to "strict"; then no agent gets a token once the last comparison is more than 4 h ago.
-- **Several instances** can run. The database has for each IDM when it is due, and whoever moves this time on makes the comparison. An instance that ends gives its comparison back; if one is killed, the next comparison follows an interval later.
-
-### 6.4 Cut-off and revocation list
-
-- Deprovisioning, suspension, erasure, agent suspension, delegation revocation and runtime kill set `revoked_before = now` on the affected identity or revoke the delegation.
-- K02 publishes a **revocation list** (`GET /v1/revocations?since=`) and the event `k02.revocation`. Verifiers poll every 10 s or consume the event; entries live as long as the longest token (5 min) plus skew, then drop out.
-- **One clock:** cut-offs and the times in tokens come from the clock of K02's database, whichever instance writes them. A cut-off lies one second after the change, because tokens carry whole seconds.
-- **No gap:** an answer is complete up to its `until`, which lies 30 s behind that clock, longer than a change may take. What was recorded later comes with it and again with the next answer.
-- **How long it takes** until no component takes a token any more of somebody who was disabled at the IDM: with a push, the poll of the list (10 s). Without one, at most the interval (15 min), the pause of the reconciler (5 s), the comparison itself and the poll. The stand measures both in every acceptance run (`stand check revocations`). Measured on 31 Dec 2026 with an interval of 5 min: with a push, the first question afterwards was refused; without one, 4 min 4 s, and 4 min 52 s right after a comparison (at most 5 min 15 s). Somebody signed out gets no new token at once; the token they had went on for 4 min 56 s (part 4, 4).
-- The K14 kill switch for an agent, an area or the installation ends all its runtimes at once (7.4).
-- On K18 emergency rotation of `k02.access-token`, all tokens signed with the old key become invalid with the JWKS update.
-
-### 6.5 Owner or responsible person leaves
-
-Moved to [part 5](lld-agents.md), 1.
+Moved to [part 6](lld-provisioning.md), with the numbers 6.1 to 6.4: SCIM, just-in-time provisioning, the reconciler, cut-off and revocation list. What happens when an owner or a responsible person leaves (6.5) is in [part 5](lld-agents.md), 1.
 
 ---
 
@@ -432,6 +378,7 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 | SCIM push lost | Revocation late | Reconciler within 15 min; IDM-side alert on failed push |
 | IDM does not tell the reconciler who is there | Without a push, revocation late | Nobody loses anything; notice from the first failure on, next attempt after a minute (6.3) |
 | K18 unreachable | No signing | Exchanges fail `503 k02.halted.keys`; no local fallback key. New people cannot come in, because their names cannot be sealed |
+| Key `k02.data` halted in K14 (scope `key`) | K18 neither seals nor opens names (`k18.halted.halt`) | **Known people sign in** as always, with the names they had here (part 4, 3). **What takes the platform away does not wait.** A push with `active=false` suspends at once, with evidence, event and cut-off, and is answered with 503, so that the IDM pushes the rest again; that changes nothing twice. A listing cannot take this back, except for somebody whom SCIM did not keep yet and whom the IDM creates as inactive: K02 cannot take them over then, because the repeated POST would get 409. **Only a push brings the person back:** an IDM that takes its suspension for failed and is then changed back may send none; push the person again. A listing counts in everything but the names: state, groups and areas. The comparison is `partial`, and the health report says why. It fails, and suspends nobody, when none of the people who prove its identifiers (6.3, not believed) is listed: only their user names could show then whether it is true. A deletion needs no names. What else gives waits: new people, people who come back over SCIM, new names. So does what the IDM reads over SCIM, because every answer has names. An IDM that looks somebody up before each push therefore gets no suspension through; without a listing it can only delete |
 | K13 unreachable | No proof | Exchanges and sign-ins halt (I-03); SCIM queued ≤ 5 min |
 | K04 unreachable | Admission unknown | Cached decision ≤ 60 s, then refuse new runtimes |
 | Database lost | Nobody can be identified | K02 answers `503 k02.unavailable.provider` until the failover (< 30 s) has ended; its callers halt. A database that has vanished without a word costs a request at most 4 s, one that hangs at most 7 s when the request finds a free connection ([go-store](../../../libs/go-store/README.md), Operations) |
@@ -469,17 +416,15 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 | L02-1 | O-03 linkage of person identities across areas | One pseudonym per person, areas as attribute; revisit if a customer needs unlinkable personas |
 | L02-2 | Keycloak facts (standard token exchange since 26.2, DPoP since 26.4) | Check against current Keycloak docs before the bundled-IDM package is built. Its SCIM service is checked with 26.8 ([part 4](lld-sign-in.md), 2) and used by the reconciler |
 | L02-3 | ~~Four-eyes rule for standing delegations~~ | Decided 14 Dec 2026: no second person; only the delegating person confirms for themselves and their agent |
-| L02-4 | SCIM library or own layer | Decided: own layer. K02 keeps few attributes of a person and ignores the rest, so a library for whole resources would bring more than it saves. No compliance suite runs in CI yet |
+| L02-4, L02-17, L02-18 | SCIM library; taking the platform from a person at K02 itself; how long a comparison may take ([part 6](lld-provisioning.md), 11) | See there |
 | L02-5 | User context for targets other than Microsoft 365 | Stage 1: Microsoft 365 only (session-bound OBO, narrowed application permission); Google via domain-wide delegation narrowed per scope in K09, reviewed separately |
 | L02-7 | Passkeys cannot sign ML-DSA yet | Dual signature on standing orders (passkey and K18 order key, [part 2](lld-task-plans.md), 7); drop the K18 half when authenticators support ML-DSA |
 | L02-10 | Where the token of the person's IDM session is while the session lasts. 5.6 keeps it in memory only. But `k02-token` runs at least twice and without state (7.1), so the question of K09 or K11 can reach another instance than the sign-in did. The token also ends after 60 to 90 minutes, a session after 8 h | Sealed in the database, beside the session, with a data key of its own that K18 wraps and that goes with the session; after its end a silent sign-in at the IDM for a new one. ADR-0020 says "in memory", so this needs a decision |
 | L02-6 | Transaction Tokens (IETF draft) for internal propagation | Watch; adopt when it becomes an RFC, mapping `act` and `del` |
-| L02-11 to L02-13 | How a step ended, budget for a plan ([part 2](lld-task-plans.md), 11); rights of a service account ([part 3](lld-service-accounts.md), 7) | See there |
+| L02-11 to L02-13, L02-19 | How a step ended, budget for a plan ([part 2](lld-task-plans.md), 11); rights of a service account ([part 3](lld-service-accounts.md), 7); sessions and suspensions after a restore ([part 4](lld-sign-in.md), 6) | See there |
 | L02-14 | For whom an agent works in the tests of K08 (`environment: test`): there is no person who has delegated, and a test must not act for a real one | A service account of the fixture area whose only user is the component K08; it needs an addition to ADR-0025. Until then a deployment for tests answers `not_built` |
 | L02-16 | How long K02 keeps the names of people who have left. Nothing says so, and without a request of the person they stay for ever | Erase them 90 days after `deprovisioned`, like a request of the person but on K02's own account, unless K17 says that a legal hold keeps them. The period is a decision of the controller |
 | L02-15 | Nobody is told that a review of an agent becomes due; K02 only stops the agent when it is overdue | A finding two weeks before, which K21 turns into a task of the responsible person |
-| L02-17 | Nobody can take the platform from a person at K02 itself. It learns of it from a push or with the next comparison, and a halt covers an agent or an area, not a person (K14 LLD 2). An IDM that does not push leaves up to the interval in between | The IDM stays the only place where a person is disabled. Whoever looks after the connection can ask K02 for a comparison at once |
-| L02-18 | How long a comparison itself may take. 6.4 counts it but names no number, so only the interval bounds it | The stand allows one second with some fifty people. A number for large directories needs a measurement with one |
 
 ---
 
@@ -491,9 +436,7 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 | An access request brings no delegations, standing orders and order keys, and an erasure ends none (3.7) | There are none yet | They are built |
 | `token` refuses tokens of the IDM, `actor_token`, `plan_step` and `retry_of` with the reason `not_built` | They come with Teams, with intermediaries and with agents | They are built |
 | The contract already describes service accounts, delegations, deployments, runtimes, grants and plans as parts 2, 3 and 5 say; the operations answer `not_built` until the piece of each exists | The contract comes first (I-21), and K03, K05, K06, K07 and K11 build on it | They are built |
-| SCIM answers for people only; the operations for groups do not exist yet | One piece after the other | They are built |
-| The reconciler reads SCIM only: not Microsoft Graph, not the Admin SDK of Google, and no manager | K02 cannot prove itself there yet ([part 4](lld-sign-in.md), 5) | Decided, and built with K18 |
-| No "strict" mode, no comparison of "standing orders enabled" with the scope in Exchange | Both are about agents | Agents are built |
+| SCIM for groups, further directories for the reconciler, "strict" mode | [Part 6](lld-provisioning.md), 12 | See there |
 | Of the findings in 7.2, K21 hears only of a missing mapped group. A changed trust anchor is in the health report only | The others are about agents; for a changed trust anchor there is no evidence type, and no event leaves without its proof | Agents are built; the type exists |
 | Nobody gets a user assertion (5.6): `releaseUserAssertion` answers `not_built`, and K09 treats such a source as one that did not answer | It is open where the token of the IDM is (L02-10), and Entra ID cannot be connected yet ([part 4](lld-sign-in.md), 5) | Both are decided |
 | Classical algorithms towards the IDM, and what an IDM must offer until Go 1.28 | [Part 4](lld-sign-in.md), section "Deviations" | See there |

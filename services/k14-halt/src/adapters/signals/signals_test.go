@@ -88,7 +88,7 @@ func TestEvents(t *testing.T) {
 			Follows:  []transport.Follow{{Provider: signals.QualityEvents, Subject: signals.Findings}},
 		})}
 	node := haltstest.New()
-	node.Release(t, node.Order(t, halts.Tool, "mail/send").ID, 15)
+	node.Release(t, node.Order(t, halts.Tool, "mail-gateway").ID, 15)
 	never := func(context.Context) error { return errors.New("nobody asks here") }
 	watcher := watch.New(watch.Evidence(30*time.Second, never), node, 15, slog.New(slog.DiscardHandler))
 	s.run("k14", nil, func(bus *events.Bus) error {
@@ -119,8 +119,8 @@ func TestEvents(t *testing.T) {
 		"run": wire.NewID(), "test_set": "handbook", "area": "sales", "metric": "correct_answers",
 		"before": 90, "after": 80, "rights_violation": false,
 	})
-	k15("k15.anomaly", finding("crm/update"))
-	k15("k15.anomaly", finding("mail/send"))
+	k15("k15.anomaly", finding("crm-gateway"))
+	k15("k15.anomaly", finding("mail-gateway"))
 	s.eventually("the halt is back", func() bool { return node.Newest().State == halts.Active })
 }
 

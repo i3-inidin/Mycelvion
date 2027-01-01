@@ -19,3 +19,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The first entry of a new epoch counts only when `k13-acceptor` of this installation has written it.
 - `latestCheckpoint` can be limited to an epoch (`epoch`) and to trees of a size (`within`).
 - The entry `k13.timestamp` names the epoch of its checkpoint.
+
+### Fixed
+
+- An entry that waits for K13 during an update of the unit is sent with the version of its type with which it was made. Before, it got the number of the new version, whose fields it does not have.

@@ -245,6 +245,57 @@ async fn a_halt_stops_everything_but_what_ends_it() {
 }
 
 #[tokio::test]
+async fn a_component_learns_what_counts_of_a_locked_key() {
+    let database = TestDatabase::new().await;
+    let test = watch(&database, async |unit| {
+        unit.is_whole().await;
+        let k13 = unit.caller("k13").await;
+        let keys = keys(&k13, "k13.checkpoint").await;
+        let signed = k13.post("/v1/sign", &order("k13.checkpoint", &keys)).await;
+        let signed = signed.unwrap();
+        let parts = keys.iter().zip([&signed, &signed["additional"]]);
+        let claims = parts.map(|(key, part)| {
+            let input = match key.algorithm() {
+                Algorithm::EdDsa => Hash::sha256(MESSAGE),
+                _ => Hash::sha256(&representative(key.raw(), MESSAGE).unwrap()),
+            };
+            let signature = part["signature"].as_str().unwrap();
+            let signature = URL_SAFE_NO_PAD.decode(signature).unwrap();
+            json!({"key": key.key_id(), "input": input, "signature": Hash::sha256(&signature)})
+        });
+        let claims: Vec<Value> = claims.collect();
+
+        unit.kernel.halts.set(&[(Scope::Key, keys[1].key_id())]);
+        let path = "/v1/jwks/k13.checkpoint/locked";
+        let is_locked = async || {
+            let answer = k13.get(path).await.unwrap();
+            answer["locked"][0].get("locked_at").is_some()
+        };
+        until(is_locked).await;
+        let locked = k13.get(path).await.unwrap();
+        assert_eq!(locked.get("keys"), None);
+        let mut expected = json!(keys[1]);
+        let members = expected.as_object_mut().unwrap();
+        members.remove("x-mycelvion-state").unwrap();
+        assert_eq!(locked["locked"][0]["key"], expected);
+
+        let path = "/v1/signatures/confirm";
+        let ask = |claims: &[Value]| json!({"purpose": "k13.checkpoint", "signatures": claims});
+        let made = k13.post(path, &ask(&claims)).await.unwrap();
+        assert_eq!(made["result"], "made");
+        assert_eq!(made["journal"], signed["journal"]);
+        let mut other = claims;
+        other[0]["signature"] = other[1]["signature"].clone();
+        let unknown = k13.post(path, &ask(&other)).await.unwrap();
+        assert_eq!(unknown, json!({"result": "not_found"}));
+        // An answer is no use of a key. Only signing has entries.
+        let entries = journal(&database, &k13).await;
+        assert_eq!(entries, ["sign requested", "sign ok"]);
+    });
+    test.await;
+}
+
+#[tokio::test]
 async fn a_component_rotates_its_own_key() {
     let database = TestDatabase::new().await;
     let test = watch(&database, async |unit| {

@@ -5,6 +5,8 @@ import (
 	"context"
 	"maps"
 	"net/http"
+	"net/url"
+	"slices"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
@@ -198,19 +200,50 @@ func TestTwoPeople(t *testing.T) {
 // Halting works while K03 and K18 are away; a release waits for both.
 func TestWithoutTheOthers(t *testing.T) {
 	i := newInstallation(t, nil)
-	first := i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail/send"), "active").ID
+	first := i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail-gateway"), "active").ID
 	i.kernel.Rules.Fail("halted.provider")
-	second := i.expect(anna, "orderHalt", "", wish(halts.Tool, "crm/update"), "active").ID
+	second := i.expect(anna, "orderHalt", "", wish(halts.Tool, "crm-gateway"), "active").ID
 	i.expect(anna, "releaseHalt", first, consent, "k14.halted.provider")
-	i.expect(bert, "orderHalt", "", wish(halts.Tool, "files/delete"), "k14.halted.provider")
+	i.expect(bert, "orderHalt", "", wish(halts.Tool, "file-gateway"), "k14.halted.provider")
 	i.kernel.Rules.Fail("")
 	i.expect(bert, "releaseHalt", first, consent, "observation")
 	i.expect(bert, "releaseHalt", first, consent, "k14.conflict.halt_state")
 	i.expect(bert, "getHalt", wire.NewID(), nil, "k14.invalid.not_found")
 
 	i.kernel.Vault.Fail("halted.provider")
-	i.expect(bert, "orderHalt", "", wish(halts.Tool, "files/delete"), "active")
+	i.expect(bert, "orderHalt", "", wish(halts.Tool, "file-gateway"), "active")
 	i.expect(bert, "releaseHalt", second, consent, "k14.halted.keys")
 	i.kernel.Vault.Fail("")
 	i.expect(bert, "releaseHalt", second, consent, "observation")
+}
+
+// People learn what they may halt and release, and get their halts page by page.
+func TestLooking(t *testing.T) {
+	i := newInstallation(t, nil)
+	var scopes orders.Scopes
+	if code := i.ask(anna, "listHaltScopes", "", nil, &scopes); code != "" || !scopes.Decided ||
+		!slices.Equal(scopes.Order, halts.Orderable) || !slices.Equal(scopes.Release, halts.Orderable) {
+		t.Errorf("scopes %+v, %s", scopes, code)
+	}
+	if code := i.ask(cleo, "listHaltScopes", "", nil, nil); code != "k14.forbidden.denied" {
+		t.Errorf("the scopes for whoever may do nothing: %q", code)
+	}
+
+	first := i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail-gateway"), "active").ID
+	second := i.expect(anna, "orderHalt", "", wish(halts.Tool, "crm-gateway"), "active").ID
+	page := func(before wire.ID) (found []halts.Halt) {
+		t.Helper()
+		query := url.Values{"before": {string(before)}, "state": {"active"}, "limit": {"1"}}
+		_, err := i.people[anna].Call(i.signedIn(anna), "listHalts", client.Input{Query: query}, &found)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	if older := page(second); len(older) != 1 || older[0].ID != first {
+		t.Errorf("after the second halt: %+v", older)
+	}
+	if none := page(first); len(none) != 0 {
+		t.Errorf("after the first halt: %+v", none)
+	}
 }

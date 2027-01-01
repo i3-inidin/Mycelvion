@@ -14,7 +14,7 @@ use mycelvion_wire::{EvidenceRef, Hash, Id};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-pub use reader::{Reader, Stored};
+pub use reader::{Foreign, Reader, Stored};
 
 /// The interface of K13, and the types of entries with their writers and fields.
 pub(crate) const CONTRACT: &[u8] = include_bytes!("generated/k13.evidence.v1.json");
@@ -86,7 +86,7 @@ pub struct Writer {
     workload: String,
     calls: Arc<Client>,
     catalogue: Arc<Catalogue>,
-    types: Contract,
+    types: Arc<Contract>,
 }
 
 impl Writer {
@@ -101,14 +101,15 @@ impl Writer {
             workload: workload.to_owned(),
             calls: Arc::new(calls),
             catalogue,
-            types: Contract::load(TYPES)?,
+            types: Arc::new(Contract::load(TYPES)?),
         })
     }
 
     /// Returns what finds the entries of the component, over the same connection.
     #[must_use]
     pub fn reader(&self) -> Reader {
-        Reader::new(Arc::clone(&self.calls), Arc::clone(&self.catalogue))
+        let (calls, catalogue) = (Arc::clone(&self.calls), Arc::clone(&self.catalogue));
+        Reader::new(calls, catalogue, Arc::clone(&self.types))
     }
 
     /// Writes an entry and returns its place in the chain after it is durable.

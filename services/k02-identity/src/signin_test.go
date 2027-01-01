@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"net/url"
 	"slices"
@@ -53,6 +54,47 @@ func TestAPersonSignsIn(t *testing.T) {
 	}
 }
 
+func TestAHaltOfTheKeyOfTheNamesKeepsNobodyOut(t *testing.T) {
+	door := openDoor(t)
+	if answer := door.signIn(door.browser(home), nil); answer.Get("code") == "" {
+		t.Fatalf("K01 reads %v", answer)
+	}
+	before := door.found()
+	door.Vault.HaltWrapping("k02.data")
+	married := idmtest.Person{
+		Subject: "7f1c", User: "ada", Display: "Ada Married", Groups: []string{"g-staff", "g-trade"},
+	}
+	door.idm.SignIn(married, 0)
+	if answer := door.signIn(door.browser(home), nil); answer.Get("code") == "" {
+		t.Fatalf("during the halt K01 reads %v", answer)
+	}
+	during := door.found()
+	if !slices.Equal(during.Areas, []wire.Area{"trade"}) ||
+		!bytes.Equal(during.Names.Fingerprint, before.Names.Fingerprint) {
+		t.Errorf("during the halt %+v", during)
+	}
+	newcomer := married
+	newcomer.Subject, newcomer.User = "4b2a", "grace"
+	door.idm.SignIn(newcomer, 0)
+	if answer := door.signIn(door.browser(home), nil); answer.Get("error") != "temporarily_unavailable" ||
+		answer.Get("error_class") != "halted" {
+		t.Errorf("for somebody new K01 reads %v", answer)
+	}
+	door.Vault.Release()
+	door.idm.SignIn(married, 0)
+	if answer := door.signIn(door.browser(home), nil); answer.Get("code") == "" {
+		t.Errorf("after the halt K01 reads %v", answer)
+	}
+	if after := door.found(); bytes.Equal(after.Names.Fingerprint, before.Names.Fingerprint) {
+		t.Error("after the halt the names are still the old ones")
+	}
+	known := string(before.Pseudonym) + " staff success"
+	// Nothing was decided about the newcomer, so there is no entry.
+	if found := door.signIns(); !slices.Equal(found, []string{known, known + "  key_halted", known}) {
+		t.Errorf("recorded %q", found)
+	}
+}
+
 func TestOnlyWhoMayUseThePlatformComesIn(t *testing.T) {
 	door := openDoor(t)
 	refused := func(change url.Values, failure, recorded string) {
@@ -92,6 +134,34 @@ func TestOnlyWhoMayUseThePlatformComesIn(t *testing.T) {
 	})
 }
 
+func TestAnAdministratorLearnsOfAnAnswerThatCannotBeUsed(t *testing.T) {
+	door := openDoor(t)
+	notice := func() bool {
+		return strings.Contains(strings.Join(door.unit.Report().Notices, "\n"), "answers of staff")
+	}
+	if door.signIn(door.browser(home), nil).Get("code") == "" || notice() {
+		t.Errorf("before that the health report says %v", door.unit.Report().Notices)
+	}
+	door.idm.Say(idmtest.Fault{Token: func(string) string { return "" }})
+	if answer := door.signIn(door.browser(home), nil); answer.Get("error") != "server_error" || !notice() {
+		t.Errorf("K01 reads %v, and the health report says %v", answer, door.unit.Report().Notices)
+	}
+}
+
+func TestAnIDMThatDoesNotAcceptK02IsAMatterForAnAdministrator(t *testing.T) {
+	door := openDoor(t)
+	door.idm.Register(idmtest.Client{ID: "mycelvion", Redirects: []string{door.address + callbackPath + "staff"}})
+	if answer := door.signIn(door.browser(home), nil); answer.Get("error") != "server_error" {
+		t.Errorf("K01 reads %v", answer)
+	}
+	if said := strings.Join(door.unit.Report().Notices, "\n"); !strings.Contains(said, "does not accept K02") {
+		t.Errorf("the health report says %q", said)
+	}
+	if found := door.signIns(); len(found) != 0 {
+		t.Errorf("recorded %v, although nobody was refused", found)
+	}
+}
+
 func TestABrowserIsToldWhatToDo(t *testing.T) {
 	door := openDoor(t)
 	first, second := door.browser(door.address+callbackPath), door.browser(home)
@@ -115,7 +185,8 @@ func TestABrowserIsToldWhatToDo(t *testing.T) {
 		t.Errorf("recorded %v", found)
 	}
 	door.Vault.Fail("halted.provider")
-	if answer := door.signIn(second, nil); answer.Get("error") != "temporarily_unavailable" {
+	if answer := door.signIn(second, nil); answer.Get("error") != "temporarily_unavailable" ||
+		answer.Get("error_class") != "halted" {
 		t.Errorf("without K18 K01 reads %v", answer)
 	}
 }
@@ -123,7 +194,8 @@ func TestABrowserIsToldWhatToDo(t *testing.T) {
 func TestNoCodeLeavesWithoutItsEntry(t *testing.T) {
 	door := openDoor(t)
 	door.Chain.Fail("halted.provider")
-	if answer := door.signIn(door.browser(home), nil); answer.Get("error") != "temporarily_unavailable" {
+	if answer := door.signIn(door.browser(home), nil); answer.Get("error") != "temporarily_unavailable" ||
+		answer.Get("error_class") != "halted" {
 		t.Errorf("without K13 K01 reads %v", answer)
 	}
 	door.Chain.Fail("")
@@ -139,7 +211,8 @@ func TestK01LearnsThatTheIDMIsGone(t *testing.T) {
 	there := idmtest.New(t)
 	there.Stop()
 	door := newDoor(t, there, nil)
-	if answer := door.signIn(door.browser(home), nil); answer.Get("error") != "temporarily_unavailable" {
+	if answer := door.signIn(door.browser(home), nil); answer.Get("error") != "temporarily_unavailable" ||
+		answer.Has("error_class") {
 		t.Errorf("K01 reads %v", answer)
 	}
 	if found := door.signIns(); len(found) != 0 {

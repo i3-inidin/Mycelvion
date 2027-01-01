@@ -82,12 +82,27 @@ async fn nothing_goes_on_when_somebody_is_missing() {
 }
 
 #[tokio::test]
+async fn new_keys_of_k19_and_k11_count_at_once() {
+    let world = World::new(|world| world.outdated = world.sample.renew());
+    let outcome = pass(&world, &Call::start("system.tool-call")).await;
+    assert!(matches!(outcome, Outcome::Forwarded(_)), "{outcome:?}");
+
+    // Without K18 nobody knows whether the key counts. That is a halt and no block.
+    let silent = World::new(|world| {
+        world.outdated = world.sample.renew();
+        world.missing = "halted.keys";
+    });
+    assert_eq!(stopped(&silent).await, "k20.halted.keys");
+    assert_eq!(silent.records(), ["halted/keys of nobody knows []"]);
+    assert_eq!(silent.told(), NOTHING);
+}
+
+#[tokio::test]
 async fn a_halt_covers_everything_that_the_token_names() {
     for halted in [
         (Scope::Area, "default"),
         (Scope::Agent, "a-01h2xcejqtf2nbrexx3vqjhp41"),
         (Scope::Tool, "erp-payments"),
-        (Scope::Tool, "erp-payments@3.2.0"),
         (Scope::ActionType, "payment.create"),
         (Scope::Token, TOKEN),
         (Scope::Key, "k19.action-token/post-quantum@1"),

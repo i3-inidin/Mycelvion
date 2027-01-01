@@ -50,6 +50,9 @@ pub struct Block {
     pub detail: Option<String>,
     /// The prohibitions that have spoken, as `id@version`.
     pub rules: Vec<String>,
+    /// Whether the key of a signature can be newer than the keys that the guardian has. Then
+    /// nothing is decided yet: with newer keys the message may be in order.
+    pub needs_keys: bool,
 }
 
 impl Block {
@@ -61,6 +64,7 @@ impl Block {
             check,
             detail: None,
             rules: Vec::new(),
+            needs_keys: false,
         }
     }
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.3 (what a person wants to be remembered; interfaces to K03, K17 and K18) |
+| **Status** | Draft |
 | **Build stage** | 1 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K05, 3.1 (F3, F6), 4.1, 7.1, I-01, I-03, I-07, I-10, I-13; [ADR-0009](../../decisions/ADR-0009.md), [ADR-0012](../../decisions/ADR-0012.md); [K09 LLD](../K09-knowledge-layer/lld.md), [K10 LLD](../K10-model-gateway/lld.md) |
 | **LLD** | [lld.md](lld.md) |

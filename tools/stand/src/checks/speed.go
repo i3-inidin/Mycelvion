@@ -114,7 +114,7 @@ func Speed(ctx context.Context, stand *containers.Stand, units *installation.Ins
 	if err := errors.Join(append(faults, calls.undisturbed(ctx, made))...); err != nil {
 		return fmt.Errorf("the run has no values: %w", err)
 	}
-	where, err := placeOf(ctx, stand)
+	where, err := machineOf(ctx, stand)
 	if err != nil {
 		return err
 	}

@@ -177,7 +177,7 @@ impl Entry {
         key_of: impl Fn(&Header) -> Option<PublicKey>,
     ) -> Result<Algorithm, Refusal> {
         let header = Header::decode(&self.protected)?;
-        let key = key_of(&header).ok_or(Refusal::Unexpected("unknown key"))?;
+        let key = key_of(&header).ok_or_else(|| header.unknown_key())?;
         if key.algorithm() != header.algorithm {
             return Err(Refusal::Unexpected(
                 "key and header name different algorithms",

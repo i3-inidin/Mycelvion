@@ -17,4 +17,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Proof package: when nothing else is left to do, K17 proves its entries about the request with a checkpoint of K13, signs the package with the certificates of K18 and ends the request. The person concerned and the data protection officer can fetch it.
 - Data of an access request: for seven days the person concerned gets what every holder has about them, page by page and straight from the holder. A holder without an export in the registry can no longer name one in a partial result.
 - K09 hands over what it has about a person.
+- A holder whose database came back from a backup learns which erasures it has confirmed (`listErasures`) and says what has become of data that had come back; the request shows it as `repetition` (`k17.privacy.v1` 0.9). The proof package of an erasure says what a restore means for it.
+- A holder can ask whether it may still act on a request (`checkRequest`), because one that came back with a backup can have been refused since.
+- Only the unit whose name is the number of a component confirms, checks and lists for it, no connector and no other unit.
 - Legal holds: two people set and release them, holders and K18 ask for them before they delete, also what belongs to an external party, whom no hold can name, and reviews that are due are announced, as is what people have decided (`k17.events.v1` 0.4).
+- K17 compares its database with its own entries in the evidence chain, at each start and every minute (LLD 3.6). After a restore a refused request is refused again before anybody can erase, a confirmed legal hold is in force again, and the health report and the log say how many erasures, legal holds and other requests the database lacks. Until the first comparison holders get `k17.halted.comparison`, and nobody learns that no hold keeps the data of a person as long as a hold is lacking (`k17.privacy.v1` 0.11, `k17.errors.v1` 0.4). `LOSSES_HANDLED_UNTIL` says that people have dealt with what K17 had found by then; the evidence chain has it as `k17.loss`. The first start after the update reads everything that K17 has ever written, and can count old openings that had failed as lacking (README).
+
+### Fixed
+
+- A checkpoint by a key newer than those in memory was an unusable answer of K13 for up to a minute. Now K17 reads the keys again first. This is only about reading such a checkpoint; after an emergency rotation K13 makes no new checkpoints yet (K13 LLD, L13-8).
+- A legal hold keeps an object also when it belongs to somebody else than the person of the request. The decision is refused with `k17.conflict.legal_hold`, which names the objects and not the person.
+- The entry about a decision, with the number and the hash of the chosen objects, is written before K09 erases them. Before, the objects could be gone without any proof of who had decided it, if K13 failed in between.

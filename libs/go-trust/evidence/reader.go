@@ -31,6 +31,11 @@ var ErrEpoch = errors.New("the evidence chain has begun a new epoch")
 // time until people have looked at it (README, "An entry of somebody else").
 var ErrWriter = errors.New("this unit may not write the type")
 
+// ErrVersion means that an entry has a version of its type that this release does not know, for example because a
+// newer one has written it, during an update or before a rollback. What it says is not certain then, so none of the
+// answer is given back either.
+var ErrVersion = errors.New("this release does not know the version of the type")
+
 // Reader finds entries of the component (K13 LLD 5.1).
 type Reader struct{ calls *client.Client }
 
@@ -48,6 +53,9 @@ type Stored struct {
 	Run      wire.ID        `json:"run"`
 	Leaf     wire.Hash      `json:"leaf"`
 	Time     wire.Timestamp `json:"time"`
+	// Version is that of the type with which the entry was written. Entries stay when a type changes, so whoever acts
+	// upon them has to read every version up to the current one. The reader gives back no other.
+	Version int `json:"version"`
 	// Source is the name in the certificate of the unit that wrote the entry, in its URI form.
 	Source string `json:"source"`
 	// Area, Principal and Actor are those of the token with which the entry was written.
@@ -200,17 +208,25 @@ type answer struct {
 	Next    *uint64  `json:"next_after"`
 }
 
-// check returns an error when somebody has written an entry of an exact type who may not.
+// check returns an error when somebody has written an entry of an exact type who may not, or when an entry has an
+// unknown version.
 func (a answer) check(name string) error {
 	kind, known := Types.EvidenceType(name)
 	if !known {
 		return fmt.Errorf("type %.80q of entries is not in the catalogue", name)
 	}
 	for _, entry := range a.Entries {
-		if kind.Exact && !kind.AllowsWriter(entry.writer()) {
-			return fmt.Errorf("entry %d of epoch %d, type %s, by %.200q: %w",
-				entry.Sequence, a.Epoch, name, entry.Source, ErrWriter)
+		var reason error
+		switch {
+		case kind.Exact && !kind.AllowsWriter(entry.writer()):
+			reason = ErrWriter
+		case entry.Version < 1 || entry.Version > kind.Version:
+			reason = fmt.Errorf("version %d: %w", entry.Version, ErrVersion)
+		default:
+			continue
 		}
+		return fmt.Errorf("entry %d of epoch %d, type %s, by %.200q, hash %s: %w",
+			entry.Sequence, a.Epoch, name, entry.Source, entry.Leaf, reason)
 	}
 	return nil
 }

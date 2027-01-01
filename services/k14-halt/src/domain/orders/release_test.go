@@ -33,7 +33,7 @@ func (f *fixture) statement(consents int) statement {
 // A release needs a decision of K03 and the signature of K18; without one of them the halt stays.
 func TestNoRelease(t *testing.T) {
 	f := newFixture(t)
-	id := f.halted(anna, halts.Tool, "mail/send").ID
+	id := f.halted(anna, halts.Tool, "mail-gateway").ID
 	f.allow(func(person wire.Pseudonym, question Question) bool {
 		return person == anna && question.Action == ToRelease
 	})
@@ -53,7 +53,7 @@ func TestNoRelease(t *testing.T) {
 // What K18 signs says which halt ends, where, and who agreed to what. The entry refers to it.
 func TestRelease(t *testing.T) {
 	f := newFixture(t)
-	id := f.halted(anna, halts.Tool, "mail/send").ID
+	id := f.halted(anna, halts.Tool, "mail-gateway").ID
 	halt, err := f.release(anna, id, 0)
 	if err != nil || halt.State != halts.Observation || halt.Release.ObservationMinutes != 15 ||
 		halt.Release.Statement != nil {
@@ -62,7 +62,7 @@ func TestRelease(t *testing.T) {
 	agreed := halt.Release.Approvals[0].Approved
 	want := statement{
 		Type: statementType, Installation: "test", Halt: id,
-		Scope: halts.Tool, Target: "mail/send", Effect: halts.Stop,
+		Scope: halts.Tool, Target: "mail-gateway", Effect: halts.Stop,
 		Approvals:          []signed{{anna, wire.SHA256([]byte(words)), agreed}},
 		ObservationMinutes: 15, Issued: agreed,
 	}

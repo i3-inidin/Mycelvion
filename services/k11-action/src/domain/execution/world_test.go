@@ -60,10 +60,11 @@ type world struct {
 	// stopped is what a guardian has said. K11 hears it at its second look.
 	stopped *execution.Block
 
-	sent     execution.Shipment
-	begun    []execution.Execution
-	settled  []execution.Execution
-	recanted []declaration.Declaration
+	// planned is what the adapter was asked about, and sent what it got.
+	planned, sent execution.Shipment
+	begun         []execution.Execution
+	settled       []execution.Execution
+	recanted      []declaration.Declaration
 }
 
 // newWorld returns a world in which a mail to Ben is allowed and everybody says yes.
@@ -71,7 +72,7 @@ func newWorld(t *testing.T) *world {
 	t.Helper()
 	connected, err := installation.New([]string{"example.org"},
 		[]installation.Tool{{
-			ID: "mail-gateway", Adapter: "k11-adapter-smtp",
+			ID: "mail-gateway", Adapter: "k11-adapter-smtp", LearnsPerson: true,
 			Guardian: &installation.Guardian{Name: "k20-smtp", Endpoint: "smtp://k20-smtp:465"},
 		}},
 		[]installation.Target{{
@@ -242,7 +243,13 @@ func (w *world) Sign(_ context.Context, about execution.Execution) (execution.Re
 	return execution.Receipt{Signed: signed, Hash: wire.SHA256([]byte("receipt"))}, w.ask("receipt")
 }
 
-func (w *world) Check(context.Context, execution.Way, string) error { return w.ask("check") }
+func (w *world) Check(_ context.Context, planned execution.Shipment) error {
+	if planned.Token != "" || planned.Receipt != nil {
+		w.t.Errorf("the token of %s leaves before it is used", planned.Action)
+	}
+	w.planned = planned
+	return w.ask("check")
+}
 
 func (w *world) Perform(ctx context.Context, sent execution.Shipment) (execution.Outcome, error) {
 	w.leave()
