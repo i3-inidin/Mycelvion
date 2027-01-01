@@ -41,6 +41,9 @@ func (r *Request) orders(at time.Time, state KeyState, held ...string) string {
 		if state != KeyMissing && state != KeyHeld {
 			made.ID = wire.NewID()
 		}
+		if state == KeyExecuted {
+			made.Executed, made.Evidence = wire.At(at), wire.EvidenceRef{Sequence: 1, Hash: wire.SHA256(nil)}
+		}
 		each.Answer(state, made, at)
 	}
 	return strings.Join(found, ", ")
@@ -66,6 +69,29 @@ func TestKeysGoWhenEveryHolderHasErased(t *testing.T) {
 	}
 	if len(request.Missing()) != 0 || request.orders(noon, KeyExecuted) != "" {
 		t.Error("K17 still waits for K18")
+	}
+}
+
+// A restore of K18 can bring a ring back as long as the evidence chain does not have its destruction.
+func TestAKeyIsGoneWhenTheEvidenceChainHasIt(t *testing.T) {
+	request := withKeys(t, Erasure, Done)
+	request.says(t, "k12", Done, noon)
+	request.says(t, "k13", Done, noon)
+	if request.orders(noon, KeyExecuted); !request.Destroyed() || request.Unrecorded(noon.Add(day)) {
+		t.Fatal("with an entry for every key K17 still waits")
+	}
+	for _, state := range []KeyState{KeyExecuted, KeyComplete} {
+		key := &request.Keys[1]
+		key.Answer(state, Certificate{ID: wire.NewID(), Executed: wire.At(noon)}, noon)
+		if request.Destroyed() || request.Finished() || !slices.Equal(request.Missing(), []string{KeyService}) {
+			t.Errorf("%s without an entry: destroyed %t, waits for %q", state, request.Destroyed(), request.Missing())
+		}
+		if request.Unrecorded(noon.Add(soon-time.Second)) || !request.Unrecorded(noon.Add(soon)) {
+			t.Errorf("%s without an entry: people are not told after an hour", state)
+		}
+	}
+	if found := request.orders(noon, KeyExecuted); found != "k12.user" || !request.Destroyed() {
+		t.Errorf("K17 asks again for %q, destroyed: %t", found, request.Destroyed())
 	}
 }
 

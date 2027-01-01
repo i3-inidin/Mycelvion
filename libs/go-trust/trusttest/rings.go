@@ -50,6 +50,14 @@ func (v *Vault) Delay(slow bool) {
 	v.late = slow
 }
 
+// Unrecord says whether K13 is away from the stand-in. As long as it is, a ring is destroyed and its certificate has
+// no place in the evidence chain.
+func (v *Vault) Unrecord(away bool) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.unrecorded = away
+}
+
 // ofPerson refuses the ring of a person to everybody else, whatever else they may do.
 func (v *Vault) ofPerson(request *server.Request, purpose, holder string) error {
 	if !slices.Contains(userBound, purpose) {
@@ -156,6 +164,10 @@ func (v *Vault) destroy(_ context.Context, request *server.Request) (*server.Ans
 	}
 	if made["state"] == keys.Requested && !v.late {
 		execute(made)
+	}
+	if made["state"] == keys.Executed && made["evidence"] == nil && !v.unrecorded {
+		place, hash := uint64(len(v.ended)), wire.SHA256(fmt.Append(nil, made["id"]))
+		made["evidence"] = wire.EvidenceRef{Sequence: place, Hash: hash}
 	}
 	location := fmt.Sprintf("/v1/destructions/%s", made["id"])
 	return server.JSON(http.StatusAccepted, maps.Clone(made)).WithHeader("Location", location), nil

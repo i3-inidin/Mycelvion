@@ -60,13 +60,17 @@ type Key struct {
 	Certificate Certificate
 }
 
-// Certificate is the proof of K18 that a ring is destroyed.
+// Certificate is the proof of K18 that a ring is destroyed. It counts as one when it has its place in the evidence
+// chain: a restore of K18 to a time before the destruction brings the ring back, and only from there does K18 learn
+// that it has to go again.
 type Certificate struct {
 	ID wire.ID `json:"id"`
 	// Executed is when the key store had destroyed the ring, and BackupFreeFrom from when on no backup has
 	// it either.
 	Executed       wire.Timestamp `json:"executed,omitzero"`
 	BackupFreeFrom wire.Timestamp `json:"backup_free_from,omitzero"`
+	// Evidence is the entry of K18 about it. It can come later than Executed.
+	Evidence wire.EvidenceRef `json:"evidence,omitzero"`
 	// Text is the certificate as K18 has sent it.
 	Text string `json:"text"`
 }
@@ -100,9 +104,13 @@ func (k *Key) StateAt(now time.Time) KeyState {
 	return k.State
 }
 
-// gone says whether the ring is destroyed or was never there.
+// destroyed says whether the key store has destroyed the ring, with or without an entry about it.
+func (k *Key) destroyed() bool { return k.State == KeyExecuted || k.State == KeyComplete }
+
+// gone says whether the ring is destroyed for good or was never there. Without the entry of K18 a restore can bring it
+// back, so K17 goes on asking.
 func (k *Key) gone() bool {
-	return k.State == KeyExecuted || k.State == KeyComplete || k.State == KeyMissing
+	return k.State == KeyMissing || k.destroyed() && k.Certificate.Evidence != (wire.EvidenceRef{})
 }
 
 // open says whether the order can still destroy a ring that somebody makes now.
@@ -191,8 +199,16 @@ func (r *Request) left() bool {
 	return slices.ContainsFunc(r.Keys, func(each Key) bool { return !each.gone() && each.State != KeyHeld })
 }
 
+// Unrecorded says whether the key store has destroyed a ring and the evidence chain has not had that for too long a
+// time.
+func (r *Request) Unrecorded(now time.Time) bool {
+	return slices.ContainsFunc(r.Keys, func(each Key) bool {
+		return each.destroyed() && !each.gone() && !now.Before(each.Certificate.Executed.Add(soon))
+	})
+}
+
 // Destroyed says whether an erasure has left nothing: every holder has erased, and no ring of the person
-// is there any more.
+// is there any more or can come back with K18.
 func (r *Request) Destroyed() bool { return r.Kind == Erasure && r.State() == Closing && !r.left() }
 
 // Certified returns the certificates of the rings that K18 has destroyed, each once. Two orders can have the

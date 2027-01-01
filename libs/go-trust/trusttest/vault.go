@@ -57,11 +57,13 @@ type Vault struct {
 	destroyed map[destruction]map[string]any
 	// ended has the last certificate of every key that is destroyed, alone or with its ring.
 	ended map[string]map[string]any
-	// held are the rings that a legal hold keeps, and late says that the key store does not answer.
-	held    map[string]bool
-	late    bool
-	journal []string
-	failure string
+	// held are the rings that a legal hold keeps. late says that the key store does not answer, and unrecorded that
+	// K13 does not.
+	held       map[string]bool
+	late       bool
+	unrecorded bool
+	journal    []string
+	failure    string
 	// halted are the purposes whose wrapping key is halted.
 	halted []string
 }

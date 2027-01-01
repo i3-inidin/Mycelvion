@@ -5345,7 +5345,7 @@
       ]
      },
      "state": {
-      "description": "waiting: K18 has not answered yet. requested, executed, complete and failed are the states of the certificate: an executed key is in backups until backup_free_from, a complete one in none any more. nothing_held: there was no such key. refused_legal_hold: a legal hold keeps it.\n",
+      "description": "waiting: K18 has not answered yet. requested, executed, complete and failed are the states of the certificate: an executed key is in backups until backup_free_from, a complete one in none any more. The request waits for K18 until the certificate has its `evidence` as well. nothing_held: there was no such key. refused_legal_hold: a legal hold keeps it.\n",
       "type": "string",
       "enum": [
        "waiting",
@@ -5366,6 +5366,10 @@
      },
      "backup_free_from": {
       "$ref": "#/$defs/common.Timestamp"
+     },
+     "evidence": {
+      "description": "The entry k18.key.destroyed. Until it is there, a restore of K18 could bring the key back without anybody noticing.\n",
+      "$ref": "#/$defs/common.EvidenceRef"
      }
     }
    },

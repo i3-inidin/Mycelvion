@@ -34,8 +34,9 @@ WHERE person = $1 AND ` + inForce
 // late counts the requests that wait for too long a time.
 type late struct {
 	requests int
-	// unproven has the number of those that wait only for their proof package.
-	unproven int
+	// unrecorded has the number of those with a destroyed key that the evidence chain does not have, and unproven of
+	// those that wait only for their proof package.
+	unrecorded, unproven int
 	// parts has their number by the component that they wait for, and by kind.
 	parts map[string]map[requests.Kind]int
 }
@@ -61,6 +62,10 @@ func (l *late) notice() string {
 	if l.requests > 0 {
 		said = append(said, fmt.Sprintf("delayed: %d, waiting for %s", l.requests,
 			strings.Join(slices.Sorted(maps.Keys(l.parts)), ", ")))
+	}
+	if l.unrecorded > 0 {
+		said = append(said, fmt.Sprintf("with keys that k18 has destroyed without an entry in k13 for an hour: %d",
+			l.unrecorded))
 	}
 	if l.unproven > 0 {
 		said = append(said, fmt.Sprintf("without a proof package for an hour: %d", l.unproven))
@@ -91,6 +96,9 @@ func (r *Requests) Proceed(ctx context.Context) (notice string, err error) {
 		err = errors.Join(err, failure)
 		if request != nil {
 			found.add(request)
+		}
+		if request != nil && request.Unrecorded(r.Now()) {
+			found.unrecorded++
 		}
 		if request != nil && request.Finished() {
 			finished = append(finished, request)

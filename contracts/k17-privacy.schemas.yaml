@@ -243,7 +243,7 @@ $defs:
         description: >
           waiting: K18 has not answered yet. requested, executed, complete and failed are the states of the
           certificate: an executed key is in backups until backup_free_from, a complete one in none any
-          more. nothing_held: there was no such key. refused_legal_hold: a legal hold keeps it.
+          more. The request waits for K18 until the certificate has its `evidence` as well. nothing_held: there was no such key. refused_legal_hold: a legal hold keeps it.
         type: string
         enum: [waiting, requested, executed, complete, failed, nothing_held, refused_legal_hold]
       certificate:
@@ -251,6 +251,11 @@ $defs:
         $ref: "common.yaml#/$defs/Id"
       executed: { $ref: "common.yaml#/$defs/Timestamp" }
       backup_free_from: { $ref: "common.yaml#/$defs/Timestamp" }
+      evidence:
+        description: >
+          The entry k18.key.destroyed. Until it is there, a restore of K18 could bring the key back without
+          anybody noticing.
+        $ref: "common.yaml#/$defs/EvidenceRef"
   RequestDecision:
     description: What the controller decides about a request; the person concerned can read it
     type: object

@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- A destruction certificate of K18 says where the evidence chain has it (`keys.Certificate.Evidence`), and `Vault.Unrecord` keeps it away in the stand-in.
 - Package `lost`: ends what the chain has a beginning of but no end, for all components that announce what they do.
 - Writer for the evidence chain that checks every entry against the catalogue first.
 - Follower of the halt state with stream, polling and a limit of 30 seconds.

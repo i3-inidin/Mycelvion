@@ -30,6 +30,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- K17 asks K18 until the destruction of a key is in the evidence chain, and only then counts the key as destroyed and writes `k17.erasure`. Before, it stopped as soon as the key store had destroyed the key. If K18 was put back to an older backup in between, the key worked again and nobody asked. A request shows the entry (`evidence`, `k17.privacy.v1` 0.13), and the health report says when one has been missing for an hour.
 - When its database lacks an erasure or a legal hold of the area that the evidence chain has, K17 lets people open or set it again although K02 has erased the person (`k17.privacy.v1` 0.12). That is so after a restore, and after an opening that failed when its entry was written already. Before, the other holders kept what they had, because nobody could open the erasure. Until the first comparison after a start nobody can open an erasure for somebody else or propose a hold (`k17.halted.comparison`). The log names a refused erasure that the database lacks.
 - A checkpoint by a key newer than those in memory was an unusable answer of K13 for up to a minute. Now K17 reads the keys again first. This is only about reading such a checkpoint; after an emergency rotation K13 makes no new checkpoints yet (K13 LLD, L13-8).
 - A legal hold keeps an object also when it belongs to somebody else than the person of the request. The decision is refused with `k17.conflict.legal_hold`, which names the objects and not the person.

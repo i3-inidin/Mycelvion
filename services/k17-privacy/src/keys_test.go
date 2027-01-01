@@ -159,6 +159,35 @@ func TestAnErasureWaitsForK18(t *testing.T) {
 	}
 }
 
+// K18 can have destroyed every key while its entries do not reach K13. Nothing counts as erased then, however long it
+// takes, and people read for what the request waits.
+func TestAnErasureWaitsForTheEntriesOfK18(t *testing.T) {
+	const unrecorded = "with keys that k18 has destroyed without an entry in k13 for an hour: 1"
+	s := start(t)
+	s.keyed()
+	s.Vault.Unrecord(true)
+	made := s.allErase()
+	wanted := []string{"k02.order executed", "k12.user executed", "k13.person long nothing_held",
+		"k13.person short nothing_held", "k13.person standard executed"}
+	found := s.shows(made.ID, wanted...)
+	if found.State != "closing" || found.Keys[0].Evidence.Hash != "" {
+		t.Errorf("without the entries: %s, %+v", found.State, found.Keys[0])
+	}
+	s.pass(time.Hour)
+	s.notice("requests of people: "+unrecorded, true)
+	s.pass(14 * day)
+	s.notice("requests of people: delayed: 1, waiting for k18; "+unrecorded, true)
+	if entries := s.Chain.Entries("k17.erasure"); len(entries) != 0 {
+		t.Errorf("proven although the keys can come back: %+v", entries)
+	}
+	s.Vault.Unrecord(false)
+	s.notice("requests of people", false)
+	found = s.shows(made.ID, wanted...)
+	if certificates := s.certified(made.ID); len(certificates) != 3 || found.Keys[0].Evidence.Hash == "" {
+		t.Errorf("certificates %q, %+v", certificates, found.Keys[0])
+	}
+}
+
 // What a legal hold of K17 keeps goes when the hold ends. If only K18 sees a hold, K17 asks it again after
 // an hour.
 func TestALegalHoldKeepsKeys(t *testing.T) {
