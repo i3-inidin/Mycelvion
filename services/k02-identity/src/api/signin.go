@@ -134,7 +134,11 @@ func (w *signInWay) next(ctx context.Context, step *signin.Step) *server.Answer 
 	}
 	var refusal *signin.Refusal
 	if errors.As(step.Failure, &refusal) {
-		w.log.InfoContext(ctx, "sign-in refused", "provider", step.Connection, "run", step.Run,
+		level := slog.LevelInfo
+		if refusal.NeedsAdministrator() {
+			level = slog.LevelWarn // an administrator has to do something
+		}
+		w.log.Log(ctx, level, "sign-in refused", "provider", step.Connection, "run", step.Run,
 			"reason", refusal.Reason, "error", refusal)
 	} else if step.Failure != nil {
 		w.log.WarnContext(ctx, "sign-in not possible", "provider", step.Connection, "run", step.Run,

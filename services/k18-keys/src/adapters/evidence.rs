@@ -3,6 +3,7 @@
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_trust::evidence::{Entry, Foreign, Reader, Stored, Writer};
 use mycelvion_wire::{EvidenceRef, Hash, Timestamp};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{from_value, to_value};
 use time::OffsetDateTime;
@@ -12,13 +13,19 @@ use crate::domain::destruction::{Content, Destruction};
 use crate::domain::destruction_list::{Found, Proven, hash};
 use crate::domain::evidence::Evidence;
 use crate::domain::lock_list::Lock;
-use crate::domain::sections::{KIND, Section};
+use crate::domain::sections::{Content as Entries, KIND, Loss, Proven as Taken, Section};
 
 /// The type of the entry about destroyed keys.
 const DESTROYED: &str = "k18.key.destroyed";
 
 /// The type of the entry about a key that is locked for good.
 const LOCKED: &str = "k18.key.locked";
+
+/// The type of the entry about the lost end of a journal.
+const LOST: &str = "k18.journal.loss";
+
+/// The purpose of the calls about the journal.
+const JOURNAL: &str = "system.key-journal";
 
 /// The purpose of the calls about destroyed and locked keys.
 const PURPOSE: &str = "system.key-catalogue";
@@ -100,9 +107,40 @@ impl Evidence for EvidenceChain {
     fn take_over<'a>(&'a self, section: &'a Section) -> Pending<'a, Result<EvidenceRef, Refusal>> {
         let call = Call {
             run: section.id.clone(),
-            ..Call::start("system.key-journal")
+            ..Call::start(JOURNAL)
         };
-        Box::pin(self.write(call, section.id.as_str(), KIND, &section.content))
+        let content = &section.content;
+        let name = format!("{}/{}", content.instance, content.from);
+        Box::pin(async move { self.write(call, &name, KIND, content).await })
+    }
+
+    fn sections(&self, since: Option<Timestamp>) -> Pending<'_, Result<Vec<Taken>, Refusal>> {
+        Box::pin(async move {
+            let found = self.find(KIND, since).await?.into_iter();
+            let sections = found.map(|entry| {
+                let (content, place) = fields::<Entries>(entry)?;
+                Ok(Taken { content, place })
+            });
+            sections.collect()
+        })
+    }
+
+    fn lost<'a>(&'a self, loss: &'a Loss) -> Pending<'a, Result<EvidenceRef, Refusal>> {
+        Box::pin(async move {
+            let fields = to_value(loss).map_err(|error| Refusal::Defect(error.into()))?;
+            let entry = Entry::new(LOST, fields);
+            Ok(self.writer.write(&Call::start(JOURNAL), entry).await?)
+        })
+    }
+
+    fn losses(
+        &self,
+        since: Option<Timestamp>,
+    ) -> Pending<'_, Result<Vec<(Loss, EvidenceRef)>, Refusal>> {
+        Box::pin(async move {
+            let found = self.find(LOST, since).await?;
+            found.into_iter().map(fields).collect()
+        })
     }
 
     fn destroyed<'a>(
@@ -152,13 +190,23 @@ impl Evidence for EvidenceChain {
         Box::pin(async move {
             let found = self.find(LOCKED, since).await?.into_iter();
             let keys = found.map(|entry| {
-                let place = entry.sequence;
-                let read = from_value(entry.fields).map(|LockedKey { key }| key);
-                read.map_err(|error| unreadable(place, &error))
+                let (LockedKey { key }, _) = fields(entry)?;
+                Ok(key)
             });
             keys.collect()
         })
     }
+}
+
+/// Reads the fields of an entry and names its place.
+fn fields<T: DeserializeOwned>(entry: Stored) -> Result<(T, EvidenceRef), Refusal> {
+    let place = EvidenceRef {
+        sequence: entry.sequence,
+        hash: entry.leaf,
+    };
+    let read = from_value(entry.fields);
+    let read = read.map_err(|error| unreadable(place.sequence, &error))?;
+    Ok((read, place))
 }
 
 /// Names the entry about a destruction. A database that was put back can have one that was only

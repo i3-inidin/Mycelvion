@@ -16,7 +16,7 @@ use k18_keys::domain::journal::{Chain, Journal, JournalRef, Record, Written};
 use k18_keys::domain::keys::{KeyTable, KeyVersion, Kind, Published};
 use k18_keys::domain::lock_list::{Lock, LockList};
 use k18_keys::domain::rules::Rules;
-use k18_keys::domain::sections::{Section, Sections};
+use k18_keys::domain::sections::{Loss, Missed, Proven as Taken, Section, Sections};
 use k18_keys::domain::signatures::{Entry, Signatures};
 use k18_keys::domain::store::{Created, Input, KeyStore};
 use mycelvion_callctx::{Call, Pending};
@@ -170,6 +170,18 @@ impl Sections for Away {
         no_database()
     }
 
+    fn missed<'a>(&'a self, _: &'a [Taken]) -> Pending<'a, Result<Vec<Missed>, Refusal>> {
+        no_database()
+    }
+
+    fn adopt<'a>(&'a self, _: &'a Taken) -> Pending<'a, Result<(), Refusal>> {
+        no_database()
+    }
+
+    fn give_up<'a>(&'a self, _: &'a Loss, _: &'a EvidenceRef) -> Pending<'a, Result<(), Refusal>> {
+        no_database()
+    }
+
     fn remove(&self, _: Timestamp) -> Pending<'_, Result<u64, Refusal>> {
         no_database()
     }
@@ -284,6 +296,21 @@ impl LegalHolds for Away {
 
 impl Evidence for Away {
     fn take_over<'a>(&'a self, _: &'a Section) -> Pending<'a, Result<EvidenceRef, Refusal>> {
+        no_evidence()
+    }
+
+    fn sections(&self, _: Option<Timestamp>) -> Pending<'_, Result<Vec<Taken>, Refusal>> {
+        no_evidence()
+    }
+
+    fn lost<'a>(&'a self, _: &'a Loss) -> Pending<'a, Result<EvidenceRef, Refusal>> {
+        no_evidence()
+    }
+
+    fn losses(
+        &self,
+        _: Option<Timestamp>,
+    ) -> Pending<'_, Result<Vec<(Loss, EvidenceRef)>, Refusal>> {
         no_evidence()
     }
 

@@ -48,8 +48,8 @@ func TestAnAnswerThatDoesNotFitIsRefused(t *testing.T) {
 		"expired":              {signin.BadToken, claim("exp", time.Now().Add(-time.Minute).Unix())},
 		"from the future":      {signin.BadToken, claim("iat", hour)},
 		"not valid yet":        {signin.BadToken, claim("nbf", hour)},
-		"no time of sign-in":   {signin.SignInTime, claim("auth_time", 0)},
-		"sign-in to come":      {signin.SignInTime, claim("auth_time", hour)},
+		"no time of sign-in":   {signin.BadTime, claim("auth_time", 0)},
+		"sign-in to come":      {signin.BadTime, claim("auth_time", hour)},
 		"nobody":               {signin.NoSubject, claim("sub", "")},
 		"a number as subject":  {signin.NoSubject, claim("sub", 7)},
 		"groups are no list":   {signin.BadGroups, claim("groups", "g-staff")},
@@ -94,7 +94,7 @@ func TestTheAnswerOfAnotherIDMIsRefused(t *testing.T) {
 		refused(t, err, signin.OtherIDM)
 	}
 	_, err := connection.Complete(t.Context(), attempt(), signin.Answer{Code: "c", Issuer: there.Address})
-	if !errors.Is(err, signin.ErrNoIDM) || !strings.Contains(err.Error(), "invalid_client") {
+	if !errors.Is(err, signin.ErrNotAccepted) || !strings.Contains(err.Error(), "invalid_client") {
 		t.Errorf("an IDM that does not know K02 gives %v", err)
 	}
 }
