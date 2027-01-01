@@ -2,10 +2,11 @@
 
 use std::time::Duration;
 
+use k18_keys::adapters::database::STEPS;
 use k18_keys::domain::keys::{KeyTable, KeyVersion, Kind, Published, reference};
 use mycelvion_jose_pq::Algorithm;
 use mycelvion_store::Database;
-use mycelvion_wire::Timestamp;
+use mycelvion_wire::{KeyRef, Timestamp};
 use tokio::time::sleep;
 
 use crate::postgres::TestDatabase;
@@ -46,8 +47,8 @@ async fn a_version_is_read_as_it_was_added() {
     let wrapping = version("k02.data/main", 1, Kind::Wrapping, now);
     for added in [&signing, &wrapping] {
         assert_eq!(table.version(&added.reference).await.unwrap(), None);
-        assert!(table.add(added).await.unwrap());
-        assert!(!table.add(added).await.unwrap(), "there is only one");
+        assert!(table.add(added, 0).await.unwrap());
+        assert!(!table.add(added, 0).await.unwrap(), "there is only one");
         let read = table.version(&added.reference).await.unwrap();
         assert_eq!(read.as_ref(), Some(added));
     }
@@ -56,7 +57,7 @@ async fn a_version_is_read_as_it_was_added() {
         ..wrapping
     };
     assert!(
-        !table.add(&same_place).await.unwrap(),
+        !table.add(&same_place, 1).await.unwrap(),
         "one key of the store has one name"
     );
 }
@@ -70,7 +71,7 @@ async fn the_next_version_takes_over_at_its_time() {
     assert_eq!(table.current(key, now).await.unwrap(), None);
     for (number, active_from) in [(1, now), (2, later)] {
         let next = version(key, number, kind, active_from);
-        assert!(table.add(&next).await.unwrap());
+        assert!(table.add(&next, number - 1).await.unwrap());
     }
     let mut current = Vec::new();
     for time in [now, later.before(Duration::from_secs(1)), later] {
@@ -80,6 +81,44 @@ async fn the_next_version_takes_over_at_its_time() {
     assert_eq!(current, [Some(1), Some(1), Some(2)]);
     let first = table.version(&reference(key, 1).unwrap()).await.unwrap();
     assert_eq!(first.unwrap().replaced_at, Some(later));
+}
+
+#[tokio::test]
+async fn only_one_version_follows_another() {
+    let table = table().await;
+    let (key, now) = ("k02.data/main", Timestamp::now());
+    let mut added = Vec::new();
+    // Two instances have seen the same last version and have clocks that differ by a minute.
+    for (number, follows) in [(70, 0), (71, 0), (90, 70), (91, 70), (89, 70), (92, 90)] {
+        let version = version(key, number, Kind::Wrapping, now);
+        if table.add(&version, follows).await.unwrap() {
+            added.push(version.reference);
+        }
+    }
+    assert_eq!(table.all(key).await.unwrap(), added);
+    let numbers: Vec<_> = added.iter().filter_map(KeyRef::version).collect();
+    assert_eq!(numbers, [70, 90, 92]);
+}
+
+#[tokio::test]
+async fn versions_from_before_know_what_they_follow() {
+    let database = TestDatabase::new().await;
+    let access = database.access(database.sign_in()).await;
+    Database::open(access, &STEPS[..8]).await.unwrap();
+    // A restore had left out a number.
+    let versions = "INSERT INTO keys (key, version, purpose, algorithm, store, store_id, created,
+            active_from)
+        SELECT 'k02.data/main', number, 'k02.data', 'A256GCM', 'test', number::text, now(), now()
+        FROM unnest(ARRAY[1, 3, 4]) AS known (number)";
+    let session = database.open().await;
+    session.batch_execute(versions).await.unwrap();
+
+    let table = database.tables().await;
+    let next = version("k02.data/main", 90, Kind::Wrapping, Timestamp::now());
+    for follows in [0, 1, 3] {
+        assert!(!table.add(&next, follows).await.unwrap(), "{follows}");
+    }
+    assert!(table.add(&next, 4).await.unwrap());
 }
 
 #[tokio::test]
@@ -95,7 +134,8 @@ async fn only_what_verifies_is_published() {
         ("k02.data/main", 1, Kind::Wrapping),
         (ring, 1, signing),
     ] {
-        assert!(table.add(&version(key, number, kind, now)).await.unwrap());
+        let added = version(key, number, kind, now);
+        assert!(table.add(&added, number - 1).await.unwrap());
     }
     let shown = async |wanted| {
         let versions = table.published(wanted).await.unwrap();
@@ -131,7 +171,7 @@ async fn the_newest_versions_are_due_by_age_or_by_a_lock() {
         ("k14.release/post-quantum", 1, older),
     ] {
         let added = version(key, number, Kind::Signing(Algorithm::MlDsa65), active_from);
-        assert!(table.add(&added).await.unwrap());
+        assert!(table.add(&added, number - 1).await.unwrap());
     }
     let locked = reference("k13.checkpoint/post-quantum", 1).unwrap();
     table.lock(&locked, now).await.unwrap();

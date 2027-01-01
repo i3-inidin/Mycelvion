@@ -118,6 +118,16 @@ pub fn reference(key: &str, version: u32) -> Result<KeyRef, Malformed> {
     KeyRef::parse(format!("{key}@{version}"))
 }
 
+/// Returns the lowest number that a new version may have: the minutes since 1970, which no restore
+/// can repeat (K18 LLD 4.7). Whatever the clock says, a version gets one more than the last at
+/// least.
+#[must_use]
+pub fn number_at(now: Timestamp) -> u32 {
+    let minutes = now.time().unix_timestamp() / 60;
+    // A clock from before 1970 has nothing to say about it.
+    u32::try_from(minutes).unwrap_or(1).max(1)
+}
+
 impl KeyVersion {
     /// Returns where the version is in its life.
     #[must_use]
@@ -185,7 +195,7 @@ mod tests {
     use mycelvion_jose_pq::Algorithm;
     use mycelvion_wire::Timestamp;
 
-    use super::{KeyVersion, Kind, State, reference};
+    use super::{KeyVersion, Kind, State, number_at, reference};
 
     const HOUR: Duration = Duration::from_hours(1);
     const MINUTE: Duration = Duration::from_mins(1);
@@ -254,6 +264,16 @@ mod tests {
             ..key
         };
         assert!(wrapping.verification_key(now).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_number_is_the_minute() {
+        let number = |time| number_at(Timestamp::parse(time).unwrap());
+        assert_eq!(number("2026-12-31T23:59:59.999Z"), 29_979_359);
+        assert_eq!(number("2027-01-01T00:00:00.000Z"), 29_979_360);
+        // A clock that was never set.
+        assert_eq!(number("1970-01-01T00:00:30.000Z"), 1);
+        assert_eq!(number("1969-12-31T00:00:00.000Z"), 1);
     }
 
     #[test]

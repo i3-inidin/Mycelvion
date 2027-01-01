@@ -19,13 +19,13 @@ Handles requests of data subjects, keeps legal holds, and gives works councils a
 
 | Contract | Version | Role |
 |---|---|---|
-| `k17.privacy.v1` | 0.11 | provided |
+| `k17.privacy.v1` | 0.12 | provided |
 | `k17.events.v1` | 0.4 | published |
 | `k17.holders.v1` | 0.7 | who keeps data of people, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k02.identity.v1` | – | called: whether a person can be named in an area |
 | `k09.retrieval.v1` | 0.20 | called: says whose data goes with the objects that the controller has chosen, erases them, and hands over what K09 has about a person |
 | `k01.internal.v1`, `k02.identity.v1`, `k05.assistant.v1`, `k12.experience.v1`, `k16.budget.v1`, `k21.incidents.v1` | – | called: what these holders have about the person of an access request, by the operations that `k17.holders.v1` names |
-| `k10.model.v1` | 0.5 | called: providers and models for the fact sheet |
+| `k10.model.v1` | 0.6 | called: providers and models for the fact sheet |
 | `k13.checkpoints.v1` | 0.2 | called: the checkpoint to which the proofs in a proof package lead |
 | `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md); the catalogues of K03 also for the fact sheet |
 | `k15.telemetry.v1` | 0.20 | reported: the measurements `data-requests.delayed` and `data-requests.remaining`, besides what every unit reports |
@@ -108,8 +108,8 @@ Without K13, K18 or the directory of K02 nobody can set a hold, and without K03 
 **After a restore of a holder** nothing has to be done here: the holder asks for its erasures and carries them out again. The request shows in `repetition` when, and with which result; `refused_legal_hold` there means that a hold keeps what came back. **After a restore of the database of K17 itself** K17 compares it with its own entries in the evidence chain, before anything is erased (LLD 3.6). A request that was refused since is refused again, without the words of the decision, and a legal hold that was confirmed since is in force again. What was opened since is gone. The health report says how many erasures, legal holds and other requests that are, and the log has the identifier, the kind and the area of each:
 
 1. **Legal holds first,** because nothing is erased until then. The people with `legal-hold.manage` in the area know the case; they propose and confirm the hold again.
-2. **Erasures and other requests.** K17 does not know whose they were. The data protection officer of the area asks who had opened one and lets it be opened again. A proof package that somebody has kept shows which erasure it was; a complete one has to be carried out again as well, because the holders may have the data again.
-3. When everything is there, set `MYCELVION_K17_LOSSES_HANDLED_UNTIL` to the time in the notice and start K17 again. Everything that was found by then counts as dealt with. **Do not set it before the legal holds are in force:** from then on holders learn that nothing keeps the data of a person whom only a lost hold named.
+2. **Erasures and other requests.** K17 does not know whose they were. The data protection officer of the area asks who had opened one and lets it be opened again. If K02 has erased the person already, the officer opens the erasure with their pseudonym; so do the people of step 1 with a hold. K17 allows that only after such a loss in the area. It answers `k17.invalid.person` if it has an ended erasure of this person in which K02 had erased them, or a refused one that it knows only from the evidence chain, because then the backup can lack what K02 had confirmed. **Name nobody whose erasure the controller had refused:** if K17 has lost that one too, nothing keeps the erasure from being carried out. The log has the identifier and the area of each such refusal (`the evidence chain has a refused erasure that the database lacks`), without the person, so ask the data protection officer of the area. A proof package that somebody has kept shows which erasure it was; a complete one has to be carried out again as well, because the holders may have the data again.
+3. When everything is there, set `MYCELVION_K17_LOSSES_HANDLED_UNTIL` to the time in the notice and start K17 again. Everything that was found by then counts as dealt with. **Do not set it before the legal holds are in force:** a hold that is only proposed stops nothing, one that is confirmed later counts from then on, and from the start with the setting on holders learn that nothing keeps the data of a person whom only a lost hold named.
 
 **The first start of a version that compares** reads everything that K17 has ever written. So it can count requests as lacking although nobody has put a backup back: their entry was written and then the opening failed, and the person got an error. Deal with them in the same way.
 

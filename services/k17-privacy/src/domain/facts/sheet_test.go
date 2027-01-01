@@ -98,7 +98,7 @@ func TestTheTextNamesWhatIsNotStated(t *testing.T) {
 		"## What the system is for\n\n- The platform answers",
 		"- **answer-question**: Answer a question. For people and agents. Data: public, internal. " +
 			"Legal basis: gdpr-6-1-f. The data is kept for 30 days.",
-		"For only people. Data: restricted. Legal basis: gdpr-6-1-c. The data is kept for a time that is not stated.",
+		"Not for agents. Data: restricted. Legal basis: gdpr-6-1-c. The data is kept for a time that is not stated.",
 		"- **far** (gemini), in the European Union. The contract does not exclude training with the data. " +
 			"The provider keeps the data for 30 days.\n  - far/a: embed. Data: internal.\n  - far/b: text, vision.",
 		"- **own** (openai-compatible), part of this installation. Whether the provider trains with the data " +

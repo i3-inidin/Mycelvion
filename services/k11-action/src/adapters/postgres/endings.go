@@ -130,8 +130,12 @@ func (r *Records) expireAttempts(ctx context.Context, tx pgx.Tx) (int64, error) 
 	if err != nil {
 		return 0, err
 	}
-	ended := declaration.End{Result: declaration.Failed, Reason: declaration.TokenExpired}
 	for _, at := range over {
+		acted, err := firstMayHaveActed(ctx, tx, at)
+		if err != nil {
+			return 0, err
+		}
+		ended := declaration.End{Result: declaration.Failed, Reason: declaration.TokenExpired}.After(acted)
 		last, err := one(ctx, tx, newestOfAttempt, string(at.Plan), at.Step, at.Number)
 		if err != nil {
 			return 0, err

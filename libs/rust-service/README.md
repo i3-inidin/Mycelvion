@@ -30,7 +30,7 @@ A request passes these checks in this order; the first that fails gives the code
 | The access token and its proof are valid | `forbidden.identity`; `halted.provider` if they cannot be checked |
 | No halt covers the call | the code of the `Gate`, e.g. `halted.halt` |
 | A place is free | `unavailable.overloaded` |
-| Parameters and body match the contract | `invalid.request` |
+| Parameters and body match the contract, and no whole number that `Request::read` reads is written like `2.0` | `invalid.request` |
 | The operation is built | `unavailable.not_built` |
 | The component's own answer matches the contract | `internal.unexpected` |
 

@@ -219,10 +219,9 @@ impl Kept {
     /// Reports whether the catalogue has the type, its writer and its fields.
     fn fits(&self, entry: &Written) -> bool {
         let fields = entry.fields.to_string();
-        self.types.evidence_type(&entry.kind).is_some_and(|kind| {
-            kind.version() == entry.version
-                && kind.allows_writer(&entry.source)
-                && kind.check_fields(fields.as_bytes()).is_ok()
+        let kind = self.types.evidence_version(&entry.kind, entry.version);
+        kind.is_some_and(|kind| {
+            kind.allows_writer(&entry.source) && kind.check_fields(fields.as_bytes()).is_ok()
         })
     }
 }

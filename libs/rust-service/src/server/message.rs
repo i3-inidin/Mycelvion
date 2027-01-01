@@ -10,16 +10,46 @@ use http::{HeaderMap, HeaderName, HeaderValue, Response, StatusCode};
 use http_body::Body;
 use http_body_util::{BodyExt, Full, LengthLimitError, Limited};
 use mycelvion_callctx::Call;
-use mycelvion_contract::{Cause, Operation, query};
+use mycelvion_contract::{Catalogue, Cause, Operation, Problem, query};
 use mycelvion_wire::{Malformed, read as parse};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 use tokio::time::timeout;
 
 /// The limits of a request; every server has limits (guideline 6, interface catalogue 3).
 const MAX_BODY: usize = 1 << 20;
 const MAX_HEADER: usize = 16 << 10;
 const READ: Duration = Duration::from_secs(30);
+
+/// The number of places that an answer names at most.
+const MAX_PLACES: usize = 5;
+
+/// Why a body could not be read although it matches its contract.
+#[derive(Debug, thiserror::Error)]
+pub enum Unread {
+    /// Whole numbers are written like `2.0` or `2e0`, here with their places as JSON pointers. JSON
+    /// Schema takes them for integers, the types of Rust do not. That is a mistake of the caller.
+    #[error("a value in the body is malformed: {0}")]
+    Number(String),
+    /// The type asks for more than the contract promises. That is a defect of the component.
+    #[error(transparent)]
+    Type(#[from] Malformed),
+}
+
+impl Unread {
+    /// Returns the problem for the caller.
+    #[must_use]
+    pub fn problem(self, catalogue: &Catalogue) -> Problem {
+        match self {
+            Self::Number(_) => {
+                let problem = catalogue.problem("invalid.request");
+                problem.with_detail(self.to_string())
+            }
+            Self::Type(error) => catalogue.unexpected(error),
+        }
+    }
+}
 
 /// A request that passed every check. Its parameters and its body match the contract.
 #[derive(Debug, Clone)]
@@ -41,9 +71,21 @@ impl Request {
     ///
     /// # Errors
     ///
-    /// Returns [`Malformed`] when the type asks for more than the contract promises.
-    pub fn read<T: DeserializeOwned>(&self) -> Result<T, Malformed> {
-        parse(&self.body)
+    /// Returns [`Unread`], which [`Unread::problem`] turns into the problem for the caller.
+    pub fn read<T: DeserializeOwned>(&self) -> Result<T, Unread> {
+        let body: Value = parse(&self.body)?;
+        // The text of the error could quote the value, so it is left out.
+        T::deserialize(&body).map_err(|_| {
+            // The error does not say which value it is about. So a defect of ours is taken for a
+            // mistake of the caller if the same body also has a number such as 2.0.
+            let mut places = Vec::new();
+            fractions(&body, "", &mut places);
+            if places.is_empty() {
+                Unread::Type(Malformed::new("JSON value"))
+            } else {
+                Unread::Number(places.join(", "))
+            }
+        })
     }
 
     /// Returns a value from the path. The contract says which there are.
@@ -57,6 +99,33 @@ impl Request {
     pub fn query(&self, name: &str) -> Option<&str> {
         let found = self.query.iter().find(|(other, _)| other == name);
         found.map(|(_, value)| value.as_str())
+    }
+}
+
+/// Collects the places of whole numbers that are written with a fraction or an exponent.
+fn fractions(value: &Value, place: &str, found: &mut Vec<String>) {
+    if found.len() == MAX_PLACES {
+        return;
+    }
+    match value {
+        Value::Number(number) => {
+            let size = number.as_f64().filter(|_| number.is_f64());
+            if size.is_some_and(|size| size.fract() == 0.0) {
+                found.push(place.to_owned());
+            }
+        }
+        Value::Array(items) => {
+            for (index, item) in items.iter().enumerate() {
+                fractions(item, &format!("{place}/{index}"), found);
+            }
+        }
+        Value::Object(members) => {
+            for (name, member) in members {
+                let name = name.replace('~', "~0").replace('/', "~1");
+                fractions(member, &format!("{place}/{name}"), found);
+            }
+        }
+        _ => {}
     }
 }
 

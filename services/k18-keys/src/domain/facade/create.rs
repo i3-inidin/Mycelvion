@@ -75,19 +75,19 @@ impl Facade {
     ) -> Result<KeyVersion, Refusal> {
         let now = Timestamp::now();
         let last = self.table.current(key, now).await?;
-        let number = match last.map(|last| (last.state(now), last.reference.version())) {
-            None => 1,
-            Some((State::Destroyed, Some(number))) => number + 1,
+        let last = match last.map(|last| (last.state(now), last.reference.version())) {
+            None => 0,
+            Some((State::Destroyed, Some(number))) => number,
             Some((State::Locked, _)) => {
                 return Err(Refusal::State(format!("{key} is locked")));
             }
             Some(_) => return Err(Refusal::Exists(key.to_owned())),
         };
-        let version = self.unused(key, number).await?;
+        let version = self.after(key, last).await?;
         record.keys.push(version.clone());
         self.check_unclaimed(&version).await?;
         self.write(record, Outcome::Requested).await?;
-        let created = self.add(version, kind, at_once()).await?;
+        let created = self.add(version, last, kind, at_once()).await?;
         self.write(record, Outcome::Ok).await?;
         Ok(created)
     }
@@ -99,6 +99,7 @@ impl Facade {
     pub(super) async fn add(
         &self,
         version: KeyRef,
+        follows: u32,
         kind: Kind,
         active_from: Timestamp,
     ) -> Result<KeyVersion, Refusal> {
@@ -119,7 +120,7 @@ impl Facade {
             locked_at: None,
             destroyed_at: None,
         };
-        if self.table.add(&version).await? {
+        if self.table.add(&version, follows).await? {
             Ok(version)
         } else {
             Err(Refusal::Exists(version.reference.to_string()))

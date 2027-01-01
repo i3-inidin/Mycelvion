@@ -53,18 +53,22 @@ var telling = map[string][]string{
 	"k02.person":         {"change", "source"},
 	"k02.token.exchange": {"grant", "audience", "result"},
 	"f.access":           {"action", "decision"},
+	"k03.decision.batch": {"action", "allowed"},
 	"k10.catalogue":      {"object", "change"},
 
 	"f.question":           {"channel"},
 	"f.model":              {"result"},
 	"f.retrieval.evidence": {"decision"},
 	"f.answer":             {"outcome"},
+
+	"h.guardian": {"result", "reason", "check"},
 }
 
 // entry is an entry of the evidence chain.
 type entry struct {
 	Sequence  int64          `json:"sequence"`
 	Type      string         `json:"type"`
+	Purpose   string         `json:"purpose"`
 	Principal wire.Pseudonym `json:"principal"`
 	Fields    map[string]any `json:"fields"`
 }
@@ -80,8 +84,9 @@ func (e entry) String() string {
 
 // Path checks the way of two people through the trust kernel. K10 is what they want something from: only
 // who is in the right group may add a provider of models. As soon as every unit says that it is ready,
-// everything of this has to succeed at the first attempt, and so has the way of a workflow. Then the area gets
-// models, knowledge goes its way, which takes longer, and questions get answers from it.
+// everything of this has to succeed at the first attempt, and so has the way of a workflow. Then the way to a
+// tool is tried without a decision, the area gets models, knowledge goes its way, which takes longer, and questions
+// get answers from it. Last, a model judges a test of an agent.
 func Path(ctx context.Context, stand *containers.Stand, units *installation.Installation) error {
 	if err := stand.Ready(ctx); err != nil {
 		return fmt.Errorf("not every unit can do its work:\n%w", err)
@@ -98,7 +103,7 @@ func Path(ctx context.Context, stand *containers.Stand, units *installation.Inst
 	last, foundErr := calls.found(ctx, run, done)
 	_, otherErr := calls.found(ctx, other, refused)
 	return errors.Join(foundErr, otherErr, calls.audited(ctx, run), calls.confirmed(ctx, last),
-		calls.workflows(ctx), calls.asking(ctx))
+		calls.workflows(ctx), calls.guarded(ctx), calls.asking(ctx))
 }
 
 // asking checks all that a question needs, one after the other. The models come first: what K09 takes in
@@ -110,7 +115,7 @@ func (c callers) asking(ctx context.Context) error {
 	if err := c.knowledge(ctx); err != nil {
 		return err
 	}
-	return c.answers(ctx)
+	return errors.Join(c.answers(ctx), c.judged(ctx))
 }
 
 // asked lets somebody sign in and ask for a new provider of models, all in one run, which it returns.

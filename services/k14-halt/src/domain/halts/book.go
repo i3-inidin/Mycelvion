@@ -33,8 +33,11 @@ type Book struct {
 	Last wire.Timestamp `json:"last,omitzero"`
 	// Version names the set of halts in force. It is the time of the last change in milliseconds, so
 	// that it also grows when a new cluster replaces a lost one.
-	Version int64     `json:"version"`
-	Records []*Record `json:"records,omitzero"`
+	Version int64 `json:"version"`
+	// Numbered says that every halt has a revision. A book from before gets them with the first command
+	// that has a form, so that all nodes give the same ones, whatever snapshot they began with.
+	Numbered bool      `json:"numbered,omitzero"`
+	Records  []*Record `json:"records,omitzero"`
 	// Used are the orders whose repeat is recognised, by their key.
 	Used map[string]Use `json:"used,omitzero"`
 	// Roles are what K03 has allowed people, by person, area and scope.
@@ -53,10 +56,8 @@ type Record struct {
 	Origin Origin `json:"origin"`
 	// Changes counts the changes; journal entries and events are named by the number of theirs.
 	Changes int `json:"changes"`
-	// Revoke says that K19 has open action tokens to revoke whenever the halt comes into force, and
-	// Since when that happened last.
-	Revoke bool           `json:"revoke,omitzero"`
-	Since  wire.Timestamp `json:"since,omitzero"`
+	// Revoke says that K19 has open action tokens to revoke whenever the halt comes into force.
+	Revoke bool `json:"revoke,omitzero"`
 }
 
 // Use is an order that was taken once.
@@ -90,12 +91,36 @@ func (b *Book) Apply(command Command) Outcome {
 	if b.Roles == nil {
 		b.Roles = map[string]Role{}
 	}
+	if command.Form > 0 && !b.Numbered {
+		b.number()
+	}
 	b.due(at)
 	outcome := b.apply(at, command)
 	if b.changed {
 		b.Version, b.changed = max(b.Version+1, at.UnixMilli()), false
 	}
 	return outcome
+}
+
+// number gives every halt its first revision.
+func (b *Book) number() {
+	b.Numbered = true
+	for _, record := range b.Records {
+		b.revise(record)
+	}
+}
+
+// revise gives a halt that has changed its state another revision: the number of this change, so the next
+// one is higher.
+func (b *Book) revise(record *Record) {
+	if b.Numbered {
+		record.Revision = record.Changes
+	}
+}
+
+// outdated reports whether somebody has seen another state of a halt than the one it has.
+func (b *Book) outdated(record *Record, seen int) bool {
+	return b.Numbered && record.Revision != seen
 }
 
 // apply hands the command to its rule.
@@ -134,7 +159,7 @@ func (b *Book) found(at wire.Timestamp, found Found) {
 		cause := itself(found.Origin)
 		record := b.add(at, halt, cause)
 		record.Revoke = found.Revoke
-		b.activate(at, record, cause, activated)
+		b.activate(at, record, cause, nil)
 	}
 }
 
@@ -190,8 +215,12 @@ func (r *Record) until() (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// Due reports whether time alone has something to change, so that a command without a part is needed.
+// Due reports whether time alone has something to change, or the halts have no revisions yet, so that a
+// command without a part is needed.
 func (b *Book) Due(now time.Time) bool {
+	if !b.Numbered {
+		return true
+	}
 	for _, record := range b.Records {
 		if until, ends := record.until(); ends && !now.Before(until) {
 			return true

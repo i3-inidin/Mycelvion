@@ -5,7 +5,7 @@
 | **Status** | Draft |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
-| **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
+| **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml) with [`k01-api.halts.yaml`](../../../contracts/k01-api.halts.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
 
 People reach only K01. Whoever calls from outside has no certificate of the installation, and what goes back is read by somebody the platform may not know. This part says who may call, how a session begins and ends, what leaves the installation, and what the door to the outside is made of.
 
@@ -36,11 +36,11 @@ The operation says what somebody wants, so it has the purpose:
 | `act-on-behalf` | What agents do: tasks of the personal assistant, requests to agents and their directory, referrals, unresolved actions |
 | `personal-memory` | What belongs to the person: messages, delegations, budgets, memory, assistant, standing orders, inbox, activity |
 | `audit` | Requests about the person's own data |
-| `operations` | Reports about agents, tools and components, incidents, obligations |
+| `operations` | Halts, reports about agents, tools and components, incidents, obligations |
 | `system.sessions` | The session itself: `getSession`, `glanceAtSession`, `continueSession`, `chooseArea`, `signOut` |
 | `system.provisioning` | What the customer's IDM pushes (`k02.scim.v1`) |
 
-**Limits.** A person can make 600 calls in a minute with each of their clients, and ask the assistant 60 questions among them (part 1, 5). The web application is one of the clients. K01 counts in its database, so that all instances count together, and refuses everything beyond with 429 `unavailable.too_many` and `Retry-After` until the next minute. When it cannot count, it refuses. A count is removed as soon as its minute is over, so nobody can see in it when somebody was at work.
+**Limits.** A person can make 600 calls in a minute with each of their clients, and ask the assistant 60 questions among them (part 1, 5). The web application is one of the clients. K01 counts in its database, so that all instances count together, and refuses everything beyond with 429 `unavailable.too_many` and `Retry-After` until the next minute. When it cannot count, it refuses. What a person does with halts (3.3) counts for itself, 120 a minute, so that nobody who has asked for much is kept from stopping something. A count is removed as soon as its minute is over, so nobody can see in it when somebody was at work.
 
 Before a sign-in, nobody knows whose request it is. There K01 only bounds how many requests it works on at the same time. A limit for each address of a device belongs in front of K01, because K01 itself keeps no such addresses (section 5).
 
@@ -58,6 +58,7 @@ K01 keeps neither conversations nor knowledge, nor what the platform knows about
 | `myBudgets` | K16, in `listBudgets` |
 | `myPrivacyRequests`, `privacyRequest`, `getPrivacyRequest`, `getPrivacyExport`, `getPrivacyProof` | K17, in `listRequests`, `openRequest`, `getRequest`, `getExport`, `getProofPackage` |
 | `reportBehaviour`, `listIncidents`, `getIncident`, `updateIncident`, `revalidateIncident`, `listObligations` | K21, in the operations of the same names |
+| `listHalts`, `listHaltScopes`, `getHalt`, `orderHalt`, `confirmHalt`, `releaseHalt` | K14, in the operations of the same names; what K01 adds is in 3.3 |
 
 K01 itself answers `myMessages` and `seenMessages`, from its queue (part 1, 5.1).
 
@@ -73,7 +74,7 @@ K01 itself answers `myMessages` and `seenMessages`, from its queue (part 1, 5.1)
 | Class `conflict` | 409 `conflict.state`; the `detail` is the title of its error, a fixed text such as "The conversation is full" |
 | `unavailable.overloaded` | The same with `Retry-After`, if the component has named a time |
 | Class `forbidden` | `forbidden.denied`, nothing else |
-| Class `halted` | `halted.provider` |
+| Class `halted` | `halted.provider`; of K14 more (3.3) |
 | Nothing, or something its contract does not allow | `unavailable.provider`, `internal.bad_response` |
 
 **Questions** can take long. K05 may let one wait for its place, and then works on it for up to several minutes.
@@ -183,7 +184,7 @@ There is no name, no address and no description of the browser, and no access to
 
 **Nobody waits long.** All requests of a session share one question to K02 in each instance. Whoever has a token that works for another minute does not wait for the question of somebody else, and whoever asks with such a token waits for one second. The question goes on without them, for at most 20 seconds, and its token is for the next request. The minute is the time that K05 has for an answer (K05 LLD 6), the longest work that K01 begins with a token. With less than that somebody waits for the answer like a person without a token, and goes on with the old one only if there is none. Where the operator gives K05 more than a minute, a long answer can still outlive its token. The log has every failure of a question, also when nobody needs its answer any more. After a failure of the second or third kind K01 asks again after ten seconds at the earliest; until then the second kind leaves the token in use, and the third gives the same error. The pause of the second kind holds back nobody who has no token that works, and neither kind holds back somebody who wants to go on with the session.
 
-**During a halt**, of the installation or of the area in which somebody works, nothing works that needs a token, and nobody can go on with their session (`continueSession`), but the application can still say what is going on: `getSession`, `glanceAtSession` and `signOut` need nobody but K01. The halt of one area keeps nobody in it: somebody with several can choose another one. A halt by itself ends no session, because K02 revokes no tokens of people for it (K14 LLD 3.6). But a session can run out meanwhile ("Rest" below), as nobody can use it.
+**During a halt**, of the installation or of the area in which somebody works, everything stops except what 3.3 names: the session itself, the halts, and a new sign-in. A halt by itself ends no session, because K02 revokes no tokens of people for it (K14 LLD 3.6). A session can still run out meanwhile ("Rest" below), but whoever is there can go on with it.
 
 **Rest.** K02 ends a session for which nobody has asked for a token for a time that the operator chooses, 5 to 30 minutes (K02 LLD part 4, 4). K02 says it with every token (`session_idle`, in seconds), and K01 has no value of its own: an answer without it is an error.
 
@@ -193,7 +194,7 @@ There is no name, no address and no description of the browser, and no access to
 - **Going on** (`continueSession`) is for a person who says that they want to. It needs the proof that the application sends it, and always gets a new token, one for each call; if a question is open already, its token is that one. The limit of calls for each person (part 1, 5) counts it before K01 asks K02. If K02 answers after the time is over, that is still in time, because K01 had asked before; but not if somebody has ended the session meanwhile. K01 cannot know whether a person has pressed the button; that the application calls it only then is a rule for the application (LLD 2.1), and its tests check it.
 - **During an update** a version of K01 that does not know these times yet works beside the new one on the same database (K18 LLD 6.1). It counts 30 minutes from the last request. The sessions that it begins get these 30 minutes as well, and so do those that were there before, until K01 gets their next token. If K02 has ended one of them earlier, it refuses that token.
 
-**Several areas.** Somebody with several areas works in one of them at a time (I-15); `chooseArea` changes it. K01 gets a token for the chosen area first and needs none for the one before, so this works also when that one is halted. When the chosen area is halted, or the installation, or when K02 does not answer, the person stays where they are. K01 looks for the halt again when it has the token. When K02 refuses the token, for example because the person has lost this area since the sign-in, the session is over as with every other refusal, and a new sign-in brings the areas of today. A failure in one area holds back no question for another one. An area that is not one of theirs is refused as `forbidden.denied`, with an entry in the evidence chain that names the person; for that K01 uses their token of the area in which they are. Without a choice it is the first one in alphabetical order, as in K02.
+**Several areas.** Somebody with several areas works in one of them at a time (I-15); `chooseArea` changes it. K01 gets a token for the chosen area first and needs none for the one before. This works during every halt, also into an area that is halted: by the default rules only somebody who works in an area may release its halt (3.3). The answer says that it is halted, and everything but the halts stays shut there. When K02 does not answer, the person stays where they are. When K02 refuses the token, for example because the person has lost this area since the sign-in, the session is over as with every other refusal, and a new sign-in brings the areas of today. A failure in one area holds back no question for another one. An area that is not one of theirs is refused as `forbidden.denied`, with an entry in the evidence chain that names the person; for that K01 uses their token of the area in which they are. Without a choice it is the first one in alphabetical order, as in K02.
 
 **Requests from other pages.** The browser sends the cookie along with requests of every page of the same site, so also with those of a page on a sibling host. Even a request that only reads can get a token and so keep a session alive. K01 therefore refuses every request over a session of which the browser says that it comes from another host (`Sec-Fetch-Site: same-site` or `cross-site`). A request that changes something needs in addition the header `Mycelvion-CSRF` with the value `csrf` from `getSession`. K01 derives it from the value of the cookie (HKDF-SHA-256), so it needs no place in the store, and nobody can work out one from the other. K01 also compares `Origin` for it. An address that somebody opens themselves (`none`) is let through, and so is a request without this header: a browser that is too old to send it has only the `Strict` cookie and the proof. All of this is `forbidden.foreign_page`.
 
@@ -207,10 +208,53 @@ There is no name, no address and no description of the browser, and no access to
 | Nobody has used it for the time that the operator has chosen in K02, 30 min at most | Both count from the last token ("Rest" above) |
 | 8 h after its begin | However much it is used |
 | K02 gives no token any more | The person was suspended, has left or was cut off (K02 LLD part 4, 4) |
+| The key `k01.data` itself is halted | When K01 needs the next token, within 5 minutes for somebody who works: somebody else may have the key. During every other halt K18 opens the session (3.3) |
 
 K01 writes `k01.session` with `ended` for the first two, with `expired` for the others. A session whose time was over before the person, or the page for them, signed out is `expired` as well: it had ended by time. It looks every minute for sessions whose time is over; nobody can use one in the meantime.
 
 **What follows from an end** is part of the same change in the database: the entry and the message to K02 wait in the outbox until they are taken. K02 gets the message for every end, not only when somebody signs out: a question of K01 can still be under way when the time is over here, and K02 would keep the session for as long as it waits for the next token. If it has ended there already, the message changes nothing. So nobody needs K13 or K02 to sign out, not even during a halt, and nothing is lost. The entry is in the run of the sign-in, but without the token of the person, who may have none any more; `started` in the same run names the person. Tokens that instances of K01 still have in memory are of no use without the session, and run out within 5 minutes.
+
+### 3.3 Halts
+
+People reach K14 only through K01 (K14 LLD 3.2, L14-1). A halt that nobody can end would be the end of the installation, and one that nobody can order would come too late. So the operations with which people see, order, confirm and release halts work **during every halt**, also of the installation, also one of K14 itself, and also when K01 does not know what is halted.
+
+**What works during a halt.** A test calls every operation of both contracts during a halt, so that nothing gets into this list by accident.
+
+| Operations | Why |
+|---|---|
+| `listHalts`, `listHaltScopes`, `getHalt`, `orderHalt`, `confirmHalt`, `releaseHalt` | They are the way out. They need a token of the person for K14, which is an exception to "everything stops": K02 issues it during a halt (K02 LLD part 1, 7.4), and K03, K13 and K18 do their part (K14 LLD 3.9) |
+| `continueSession` | A second person has ten minutes, and the operator can let sessions end after five without use |
+| `chooseArea` | Whoever releases the halt of an area has to work in it, and perhaps nobody is there |
+| `getSession`, `glanceAtSession`, `signOut` | They need nobody but K01 |
+| `signIn`, `signedIn`, and `authorize`, `callback` and `clientKeys` of K02 | The person who can end the halt is perhaps not signed in. K02 knows no halt (K02 LLD part 1, 7.4), but without K13 or K18 it lets nobody sign in; then they get the page `halted.provider` (section 2) |
+| `openApplication`, `openConversation`, `openMessages`, `getAsset` | The application has to say what is going on |
+
+What the customer's IDM pushes goes on as well (section 5). A token that a person gets during a halt opens nothing more than this: every other operation of K01 is stopped before it is used, and so is every other component. K18 opens the sessions during a halt, because the key rule of `k01.data` says so (K18 LLD 4.3). So nothing may be sealed with this key that leads further during a halt than the session does. As soon as K01 keeps something of that kind, such as the address for a web push or access to a connected account, it gets a key purpose of its own, as L01-E4 in [part 2](lld-external.md) says for `k01-front`.
+
+**What everybody may know** is in the session (`halted`): whether the installation, or one of their areas, stands still, everything or only actions, and since when. It comes from the state that K01 follows, so it needs neither a role nor a token. It says neither who has ordered the halt nor why, not even the code of the reason: K14 shows people and texts only to whoever may order or release the halt (K14 LLD 3.2). Halts of single agents, tools and other parts are not there either; whoever uses one learns it then. When K01 has no current state, the scope is `unknown`, and everything counts as halted.
+
+**Who may do what** K14 and K03 decide, not K01. K01 hands the requests on (1.1). This is different from other operations:
+
+- **The time by its clock** (`now`) in every answer, because the application counts down the ten minutes for the second person and the clock of the browser can be wrong.
+- **A confirmation and a release are for the halt as the person has seen it.** A halt in observation can come back to `active` under the same ID (K14 LLD 2), and an old page does not know why. So both name the `revision` of the halt on the page. K14 compares it; if it is another one, nothing happens and the person gets `conflict.halt_changed`. The application then reads the halt again and shows since when it is in force and why it came back (`since`, `returned`). It never fetches a revision just for the click: that would say that somebody has seen what they have not.
+- **Whether the target of an order is there** (`target_check`). K14 does not know that, and an order with a wrong ID stops nothing. K14 refuses only what cannot be a target of its scope (K14 LLD 2), above all the ID of a registry entry in place of the ID of the tool. K01 asks K02 for an agent by its pseudonym and K04 for a tool by its `subject`, in the name of the person, while K14 already has the order. It waits for them for one second at most, counted from the beginning, and never holds the order back. For everything else, and when they do not answer, it says `not_checked`. `not_found` can also mean that this person may not see the agent or the tool.
+
+**When it does not work,** the person has to know what holds now. So K01 says more here than about other components:
+
+| Code | When | What holds |
+|---|---|---|
+| `forbidden.denied` | They may not do this, or have no role for halts | Nothing has changed. Never an empty list: that would say that nothing is halted |
+| `halted.undecided` | K03 does not decide, or K13 does not take the entry about a refusal | Nothing has changed; a halt stays in force. Ordering can still work, with a role that K14 remembers |
+| `halted.keys` at a release | K18 does not sign it | The halt stays in force |
+| `halted.keys` at every operation | K18 does not open the session: it does not answer, or K13 has not taken its journal for 15 minutes | Nothing has changed |
+| `forbidden.signed_out` soon after a sign-in | The key `k01.data` itself is halted, and that ends every session that it has sealed (3.2) | Nothing has changed. They sign in again. If that one ends at once as well, they do it once more after five minutes, because K01 seals with the data key that it has for up to that long (K18 LLD 4.1) |
+| `halted.halt_state` | K14 has no majority or gives no answer | Nobody can say what is halted, or whether K14 has taken the request. An order can be repeated with the same `Idempotency-Key`; before a second confirmation or release the application reads the halt and shows it |
+| `halted.provider`, `unavailable.provider`, `unavailable.configuration` | K02 gives no token (3.2) | Nothing has changed |
+| `conflict.same_person`, `conflict.halt_state`, `conflict.halt_changed`, `conflict.halt_limit`, `conflict.idempotency` | As in K14 | Nothing has changed; the application reads the halt again |
+
+**When the evidence chain is away for long,** nobody can order or release a halt through K01 (I-03). K02 issues no token without an entry in it, so only the tokens that K01 still has count, for five minutes at most. When K13 has not taken the journal of K18 for 15 minutes, K18 opens no session any more either (K18 LLD 4.6). Nothing goes on in this time that somebody would have to stop: K14 has halted everything by itself after 30 seconds. What the operator does then is in the [installation guide](../../operations/installation.md), section 4.
+
+**Not there yet:** nobody is told that a halt waits for a second person until they look (K14 L14-6). Whoever ordered or released a halt is a pseudonym, which the application can only compare with that of the person.
 
 ## 4. What leaves the installation
 

@@ -1,7 +1,7 @@
 //! What is around the facade in a test. Every part does its work until the test lets it fail.
 
 use std::future::ready;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use k18_keys::adapters::database::Entries;
 use k18_keys::adapters::test_store::TestStore;
@@ -20,6 +20,7 @@ use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::{Catalogue, Problem};
 use mycelvion_service::local_installation::catalogue;
 use mycelvion_wire::{EvidenceRef, Hash, Id, KeyRef, Timestamp};
+use tokio::sync::Barrier;
 use zeroize::Zeroizing;
 
 use crate::stores::file;
@@ -62,6 +63,8 @@ pub struct Counted {
     pub uses: Mutex<u32>,
     /// Set while it destroys nothing.
     pub is_stuck: Mutex<bool>,
+    /// Where it waits for another one before it creates a key.
+    pub gate: Mutex<Option<Arc<Barrier>>>,
 }
 
 impl Counted {
@@ -74,6 +77,7 @@ impl Counted {
             lacks,
             uses: Mutex::default(),
             is_stuck: Mutex::default(),
+            gate: Mutex::default(),
         }
     }
 
@@ -112,7 +116,14 @@ impl KeyStore for Counted {
         if self.lacks == Some(kind) {
             return Box::pin(ready(Err(Refusal::Store("it has no such keys".into()))));
         }
-        self.reached().create(version, kind)
+        let gate = self.gate.lock().unwrap().clone();
+        let created = self.reached().create(version, kind);
+        Box::pin(async move {
+            if let Some(gate) = gate {
+                gate.wait().await;
+            }
+            created.await
+        })
     }
 
     fn sign<'a>(
@@ -162,6 +173,8 @@ pub struct Taken {
     pub lost: Mutex<Vec<Loss>>,
     /// The destructions that it has.
     pub destroyed: Mutex<Vec<Destruction>>,
+    /// What it says about them.
+    pub proven: Mutex<Vec<Proven>>,
     /// The locks that it has.
     pub locked: Mutex<Vec<Lock>>,
     /// Since when it was asked for destructions the last time.
@@ -260,9 +273,15 @@ impl Evidence for Taken {
     fn destroyed<'a>(
         &'a self,
         destruction: &'a Destruction,
+        versions: &'a [KeyRef],
     ) -> Pending<'a, Result<EvidenceRef, Refusal>> {
         let hash = Hash::sha256(&destruction.content.statement().unwrap());
-        Box::pin(ready(self.add(&self.destroyed, destruction, hash)))
+        let added = self.add(&self.destroyed, destruction, hash);
+        if added.is_ok() {
+            let proven = Proven::new(&destruction.content, versions);
+            self.proven.lock().unwrap().push(proven);
+        }
+        Box::pin(ready(added))
     }
 
     fn destructions(&self, since: Option<Timestamp>) -> Pending<'_, Result<Found, Refusal>> {
@@ -271,11 +290,8 @@ impl Evidence for Taken {
             return Box::pin(ready(Err(away)));
         }
         *self.since.lock().unwrap() = since;
-        let destroyed = self.destroyed.lock().unwrap();
-        let proven = destroyed.iter().map(|one| Proven::new(&one.content));
-        let proven: Result<Vec<_>, _> = proven.collect();
         let found = Found {
-            proven: proven.unwrap(),
+            proven: self.proven.lock().unwrap().clone(),
             nameless: self.nameless.lock().unwrap().clone(),
         };
         Box::pin(ready(Ok(found)))

@@ -3,6 +3,7 @@
 package runs
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -27,6 +28,17 @@ type Report struct {
 	Models    []string      `json:"models"`
 	// Judge is the model that has looked at the rubrics.
 	Judge string `json:"judge,omitzero"`
+	// Untested is what counts in operation and what the tests do not show, and UntestedModels are the models of the
+	// definition that no test has used.
+	Untested       []Untested `json:"untested"`
+	UntestedModels []string   `json:"untested_models"`
+}
+
+// Untested is something that the tests do not show, with the cases in which it came to that (UntestedIn in the
+// contract).
+type Untested struct {
+	What  string   `json:"what"`
+	Cases []string `json:"cases"`
 }
 
 // CaseResult is what the tests of a case say together (CaseResult in the contract).
@@ -134,6 +146,7 @@ func (r Run) judged(tests []Test) Run {
 	made := Report{
 		ManifestHash: r.ManifestHash, SuiteHash: r.SuiteHash, FailedBefore: r.Plan.FailedBefore, Cases: []CaseReport{},
 		Threshold: r.Plan.Suite.Threshold, Coverage: r.Plan.Shares, Warnings: r.Plan.Warnings, Models: []string{},
+		Untested: untestedIn(tests),
 	}
 	for _, about := range r.Plan.Cases() {
 		own := slices.DeleteFunc(slices.Clone(tests), func(test Test) bool { return test.Case != about.ID })
@@ -149,8 +162,38 @@ func (r Run) judged(tests []Test) Run {
 	made.Score = made.points(false)
 	slices.Sort(made.Models)
 	made.Models = slices.Compact(made.Models)
+	made.UntestedModels = without(r.Plan.Models, made.Models)
 	r.Report, r.State = &made, made.verdict()
 	return r
+}
+
+// untestedIn returns what the transcripts of tests name as not tested, each once and in a fixed order.
+func untestedIn(tests []Test) []Untested {
+	cases := map[string][]string{}
+	for _, test := range tests {
+		for _, what := range test.Finding.Untested {
+			if !slices.Contains(cases[what], test.Case) {
+				cases[what] = append(cases[what], test.Case)
+			}
+		}
+	}
+	made := make([]Untested, 0, len(cases))
+	for _, what := range slices.Sorted(maps.Keys(cases)) {
+		slices.Sort(cases[what])
+		made = append(made, Untested{What: what, Cases: cases[what]})
+	}
+	return made
+}
+
+// without returns the names that are not among others.
+func without(names, others []string) []string {
+	left := make([]string, 0, len(names))
+	for _, name := range names {
+		if !slices.Contains(others, name) {
+			left = append(left, name)
+		}
+	}
+	return left
 }
 
 // about returns the report on a case, or nil.

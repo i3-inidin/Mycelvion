@@ -15,16 +15,21 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/catalogue"
 )
 
+// house returns the entry of a model server in the installation.
+func house() catalogue.Provider {
+	server := provider("house")
+	server.Location, server.Program = "local", "k10-vllm"
+	return server
+}
+
 // stock fills the catalogue: two models of a company, and two of a server in the installation. K04
 // has admitted all of them, and K03 allows everybody to use them.
 func (s *stage) stock() {
 	s.t.Helper()
-	house := provider("house")
-	house.Location, house.Program = "local", "k10-vllm"
 	home, vectors := model("home", "house"), model("vectors", "house")
 	home.DataClasses = append(home.DataClasses, "restricted")
 	vectors.Capabilities, vectors.DataClasses = []string{"embedding"}, home.DataClasses
-	s.as("k01", administrator).add([]catalogue.Provider{provider("example"), house},
+	s.as("k01", administrator).add([]catalogue.Provider{provider("example"), house()},
 		[]catalogue.Model{model("large", "example"), model("small", "example"), home, vectors})
 	for _, model := range []string{"large", "small"} {
 		s.registry.admit(model, "internal", "confidential")

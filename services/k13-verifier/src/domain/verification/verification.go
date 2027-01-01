@@ -60,6 +60,8 @@ type epoch struct {
 	leaf wire.Hash
 	// gap is when time stamps began to be missing, as long as no entry names the end.
 	gap wire.Timestamp
+	// unread says that the epoch begins with a restore in a version that this program does not know.
+	unread bool
 	// withheld and unknown count entries whose content or type could not be checked, and example is one of
 	// those types.
 	withheld, unknown int
@@ -165,7 +167,7 @@ func (c *check) leave() {
 	if c.report.Package.Selection.Everything() && at.next < at.Size {
 		c.missing(at, at.Size)
 	}
-	if c.before != nil && at.Restore == nil {
+	if c.before != nil && at.Restore == nil && !at.unread {
 		c.report.Faults.add("epoch %d: the system.restore with which it has to begin is missing", at.Number)
 	}
 	if !at.gap.IsZero() {

@@ -34,7 +34,7 @@ A request passes these checks in this order; the first that fails gives the code
 | The access token and its proof are valid | `forbidden.identity`; `halted.provider` if they cannot be checked |
 | No halt covers the call | `halted.halt`, `halted.halt_state` |
 | A place is free | `unavailable.overloaded` |
-| Parameters and body match the contract, and what `Request.Decode` reads is well-formed | `invalid.request` |
+| Parameters and body match the contract, and what `Request.Decode` reads is well-formed, such as a whole number without a fraction | `invalid.request` |
 | The operation is built | `unavailable.not_built` |
 | The component's own answer matches the contract | `internal.unexpected` |
 

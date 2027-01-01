@@ -20,8 +20,8 @@ import (
 
 const (
 	operation = "generate"
-	// purpose is that of everything K08 does for a test without a person.
-	purpose = "system.agent-test"
+	// purpose is one under which K03 decides: K10 asks it whether K08 may use the model (K03 LLD 6).
+	purpose = "agent-test"
 	// timeout is a little more than K10 gives a whole call (K10 LLD 3.4), so that its own answer comes first.
 	timeout = 130 * time.Second
 	// task is the kind of work for K10, class that of the data: tests have invented data only.

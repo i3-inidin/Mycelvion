@@ -148,6 +148,23 @@ test("whoever cannot sign out reads that they are still signed in", async (t) =>
   await heading(page, "You have signed out").waitFor();
 });
 
+test("whoever signs out without an answer does not read that they are still in", async (t) => {
+  const { k01, page } = await visitSignedIn(t);
+  // Chrome sends a request once more by itself if a connection that it has used before ends without
+  // an answer. So every answer has to be lost: the second one would say that the session is over.
+  k01.losing.add("signOut");
+  k01.failing.set("glanceAtSession", "unavailable.provider");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByText("It is not known yet whether you are signed out.").waitFor();
+  assert.match(await alert(page), /The platform does not answer/);
+  assert.equal(await page.getByText("You are still signed in.").count(), 0);
+  await assertAccessible(page);
+  k01.losing.clear();
+  k01.failing.clear();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await heading(page, "Your session has ended").waitFor();
+});
+
 test("an error has a text for the person and a reference for support", async (t) => {
   const { k01, page } = await visit(t, {
     before: ({ k01 }) => {

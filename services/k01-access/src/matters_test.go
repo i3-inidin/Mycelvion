@@ -48,34 +48,49 @@ const repeatable = "Idempotency-Key"
 func TestAPersonSeesAndChangesWhatIsTheirs(t *testing.T) {
 	entrance, proof := signedIn(t, nil)
 	for id, expected := range ownMatters {
-		operation, _ := api.API.Operation(id)
-		request, err := sample.NewRequest(operation)
-		if err != nil {
-			t.Fatal(err)
-		}
-		target, err := operation.URL(request.Path, request.Query)
-		if err != nil {
-			t.Fatal(err)
-		}
-		at := entrance.behind[expected.component]
-		there, _ := at.contract.Operation(expected.operation)
-		header := append([]string{repeatable, request.Header.Get(repeatable)}, proof...)
-		answer := at.answers(there.ID, success(there))
-		response, text := entrance.send(operation.Method, target, string(request.Body), header...)
-		if response.StatusCode != success(there) || text != answer {
-			t.Errorf("%s: status %d, %s", id, response.StatusCode, text)
-			continue
-		}
-		asked := at.last()
-		if asked.Operation.ID != there.ID || !maps.Equal(asked.Path, request.Path) ||
-			string(asked.Body) != string(request.Body) ||
-			asked.Header.Get(repeatable) != request.Header.Get(repeatable) {
-			t.Errorf("%s arrives as %s of %v with %s", id, asked.Operation.ID, asked.Path, asked.Body)
-		}
-		if asked.Call.Purpose != expected.purpose || asked.Call.Token.Subject != person {
-			t.Errorf("%s runs as %+v", id, asked.Call)
-		}
+		entrance.passes(proof, id, expected)
 	}
+}
+
+// passes checks that a component gets what a person sends to an operation, and they its answer as it is.
+func (e *entrance) passes(proof []string, id string, expected answering) {
+	e.t.Helper()
+	if answer, text := e.through(proof, id, expected); text != answer {
+		e.t.Errorf("%s: %s", id, text)
+	}
+}
+
+// through checks that a component gets what a person sends to an operation. It returns the answer of the
+// component and what the person gets.
+func (e *entrance) through(proof []string, id string, expected answering) (answer, text string) {
+	e.t.Helper()
+	operation, _ := api.API.Operation(id)
+	request, err := sample.NewRequest(operation)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	target, err := operation.URL(request.Path, request.Query)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	at := e.behind[expected.component]
+	there, _ := at.contract.Operation(expected.operation)
+	header := append([]string{repeatable, request.Header.Get(repeatable)}, proof...)
+	answer = at.answers(there.ID, success(there))
+	response, text := e.send(operation.Method, target, string(request.Body), header...)
+	if response.StatusCode != success(there) {
+		e.t.Fatalf("%s: status %d, %s", id, response.StatusCode, text)
+	}
+	asked := at.last()
+	if asked.Operation.ID != there.ID || !maps.Equal(asked.Path, request.Path) ||
+		string(asked.Body) != string(request.Body) ||
+		asked.Header.Get(repeatable) != request.Header.Get(repeatable) {
+		e.t.Errorf("%s arrives as %s of %v with %s", id, asked.Operation.ID, asked.Path, asked.Body)
+	}
+	if asked.Call.Purpose != expected.purpose || asked.Call.Token.Subject != person {
+		e.t.Errorf("%s runs as %+v", id, asked.Call)
+	}
+	return answer, text
 }
 
 // K17 lets the data protection officer ask for the data of other people. That has no place among the own

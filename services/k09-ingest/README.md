@@ -14,7 +14,7 @@ Not built yet: text in pictures, and a new generation of the indexes.
 | `k09.events.v1` | 0.3 | published: `k09.original.ingested`, `k09.original.deleted`, `k09.derivative.invalidated`, `k09.statement.changed` for statements that end with a deleted item, `k09.source.state` |
 | `k02.identity.v1` | 0.22 | called for the pseudonyms of the people in the rights of an item (`resolvePeople`) |
 | `k03.decision.v1` | 0.6 | called for the catalogue of data classes and labels |
-| `k10.model.v1` | 0.5 | called for the vectors of passages (`embed`), on the unit's own account and under the purpose `ingest` |
+| `k10.model.v1` | 0.6 | called for the vectors of passages (`embed`), on the unit's own account and under the purpose `ingest` |
 | `k18.key-service.v1` | 0.6 | called for data keys under `k09.data` |
 | `k10.events.v1` | 0.4 | followed: changes of models, providers and routing rules, after which a model may be allowed that was not |
 | `k04.events.v1` | 0.3 | followed: admissions of models, for the same reason |

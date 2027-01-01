@@ -33,7 +33,7 @@ flowchart LR
 | Router | Filter and score candidates (section 3) | Go, in process |
 | Masking | Detect and pseudonymise personal data, restore in answers | In the gateway, with the Microsoft Presidio analyzer (MIT) as a program behind a companion; own recognisers per area |
 | Provider adapters | Map the internal API to provider APIs | Go; one family per form of interface (1.2) |
-| Quality runner | Runs test sets per task type against each admitted model | Go job, weekly and on new model versions |
+| Quality runner | Runs test sets per task type against each admitted model | Go job, weekly and for every new model |
 | Catalogue | Providers, models, capabilities, prices, locations, scores, routing rules | PostgreSQL |
 
 **Language (ADR-0001):** Go, consistent with the other crossings. Provider SDKs are not used in the hot path; adapters speak HTTP directly to keep streaming and timeouts under control.
@@ -51,7 +51,7 @@ flowchart LR
 
 The gateway calls the adapter over `k10.provider.v1`: one decided call to one model, with its certificate and without a token, because the decision about the person is made before. The adapter keeps nothing, repeats nothing and never chooses another model. It has two barriers of its own: it calls only hosts on a list that the operator gives it as a setting (empty by default; `forbidden.provider_host`), and it follows the halts of K14 itself.
 
-**Model servers in the installation** (I-20) are programs that are not ours either. The provider entry then names the certificate of the companion in front of the server (`program`, e.g. `k10-vllm`). The adapter calls it over our TLS, needs neither credential nor list, and nobody else in the installation can reach the models.
+**Model servers in the installation** (I-20) are programs that are not ours either. The provider entry then names the certificate of the companion in front of the server (`program`, e.g. `k10-vllm`) and has the location `local`. K10 refuses one without the other: no address outside can be called part of the installation. The adapter calls it over our TLS, needs neither credential nor list, and nobody else in the installation can reach the models.
 
 ### 1.2 Calls to providers
 
@@ -129,7 +129,7 @@ Callers per operation (`x-mycelvion-consumers`): generations for K05, K06, K08 (
 
 ### 3.1 Phase 1: filter (hard limits)
 
-For each model in the catalogue that is not withdrawn, and whose provider is not:
+For each model in the catalogue that is not withdrawn, and whose provider is not. A provider with the location `local` and without `program`, which only an entry from before can be (5.1), gets no call either; the health report names it (`providers`) and says what to do:
 
 1. Admitted in K04 for this area (cached ≤ 60 s; an event of K04 ends an answer earlier). The data classes of the admission narrow those of the catalogue entry. A model that the data class of the call is not left for is out at once.
 2. K03 `model.use` with the call's data class, principal, agent and purpose → allow (batched over all candidates in one `DecideBatch`). K03 is told only the data classes that remain after 1, and has the last word about every model that is still possible.
@@ -289,14 +289,16 @@ Masking replaces each detected value with a stable placeholder per call (`<PERSO
 | `routing_rule` | area, group or user, task type, mode, allow and deny lists, quality floor |
 | `quality_score` | model, task type, test set version, score, measured at |
 
-Test sets per task type are versioned in the repository (demo data set, ADR-0009). A new model version starts with no score and is used only for `fixed:` calls until it has been measured. The state of a model is `measuring` until its version has a result, then `available`; only `withdrawn` is a decision of a person.
+Test sets per task type are versioned in the repository (demo data set, ADR-0009). A new version of a model is a model of its own (5.1). It starts with no score and is used only for `fixed:` calls until it has been measured. The state of a model is `measuring` until it has a result, then `available`; only `withdrawn` is a decision of a person.
 
 ### 5.1 Administration
 
 - **Right:** K03 action `model.manage` on `ModelCatalogue::"installation"` (providers, models) or `ModelCatalogue::"area/<area>"` (routing rules of the area of the token), by default for the IDM group `model-admins` (`default.model.admins-manage`), never for agents. The view is part of K01. Admitting a model stays with K04, and what it may receive with K03: an entry in the catalogue alone lets nothing through.
 - **Changes** name the revision they are based on (`If-Match`). If somebody else was faster, nothing changes (`k10.conflict.revision`). Rules of an area are replaced as a whole.
 - **K10 refuses an entry that does not fit:** a model of an unknown provider, a text model without a price for its output, a rule about a model or provider that is not in the catalogue, an endpoint with a user name or a query. A misspelt name in a deny-list would otherwise deny nothing.
-- **Nothing is deleted.** A provider or model is withdrawn, because evidence refers to it.
+- **What was admitted stays what it is.** K04 admits a model by its ID in this catalogue, and counts provider, version and location as rights that need a new admission ([K04 LLD 2.2](../K04-registry-marketplace/lld.md)). So K10 changes neither endpoint, program, family or location of a provider, nor provider, name at the provider or version of a model (`k10.conflict.needs_new_entry`), also not while the entry is withdrawn. Otherwise the admission, the data classes and the quality results of the old one would hold for another host, and one person could send restricted texts there. What can change is the rest: the credential, the contract flags (`no_training`, `retention_days`), the list of hosts for the network, abilities, sizes and prices, data classes within the admission, and the state. Whoever has admitted a model because of a contract flag is not asked again when it changes.
+- **Another address, another version:** a new provider or model under a new ID, its admission in K04, the routing rules, and then the old one is withdrawn. Until the admission nothing goes to the new one, and the old one works as long as nobody withdraws it. For vectors this needs a new index (K09 LLD 3.1), because nobody has shown that both give the same ones.
+- **Nothing is deleted.** A provider or model is withdrawn, because evidence refers to it. To withdraw a provider works also when its entry would no longer be taken today.
 - **Evidence first** (I-03): K10 writes `k10.catalogue` while the transaction of the change is still open and commits only with the reference of the entry. So nothing decides about a call that is not evidenced. If the commit itself fails, the entry stands for a change without effect, and the repeated request writes the next one. The event `k10.model.changed`, `k10.provider.changed` or, for the rules of an area, `k10.rules.changed` is stored in the same transaction and names the entry.
 - **Who was refused can ask again.** Whether a model is left for a call (3.1) depends on the catalogue, on the rules of the area, on the admission in K04 and on K03. Whoever keeps a refusal, like K09 for its vectors, follows the events of K10 and K04 about them. Such an event says only that another answer is possible. A change of the policies of K03 is not among them.
 - Every call reads catalogue and rules from the database, so a change takes effect with the next call and no instance works with an old copy.
@@ -309,7 +311,7 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 - **Rules decide what is right, never another model:** what an answer has to say, what it must not say, and how long it may be. The same answer always gets the same score. An answer that is cut off or withheld by a filter is wrong.
 - **When:** at the start and then every five minutes the runner reads the catalogue. It measures a model that has no result for its version and the version of the set, or one that is a week old (K10-D5).
 - **How:** with `generate` and `fixed:<model>`, the data class `public`, the purpose `operations` and a token that K02 gives the component itself (client credentials). So admission, access decision, rules, masking, budget and evidence are those of every call; the area of the token pays. The questions of a set and the result are one run.
-- **No result without all answers.** If a question cannot be asked, the set ends without a result. The unit says why in its health report and leaves the model alone for an hour. The last result stays; a new version has none and can only be used where it is named.
+- **No result without all answers.** If a question cannot be asked, the set ends without a result. The unit says why in its health report and leaves the model alone for an hour. The last result stays; a new model has none and can only be used where it is named.
 - **Not measured** are `image`, `embed`, `rerank` and speech. An area names its model for them with a `fixed:` rule.
 
 ---
@@ -352,7 +354,8 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 
 - No prompts or answers in logs; evidence holds hashes only.
 - Provider credentials never leave `k10-adapter`; callers cannot pass their own keys. Agents hold approvals only, never a provider key (I-22).
-- An administrator who changes the endpoint of a provider cannot send data or a credential to a host of their own: the host must be on the operator's list too, which only the installation's configuration sets.
+- An administrator who adds a provider cannot send data or a credential to a host of their own: the host must be on the operator's list too, which only the installation's configuration sets.
+- The list does not say for which data a host was cleared; the admission does. That is why an address is never changed but added as a new provider, whose models a second person admits (5.1).
 - Tool calls proposed by models are returned to the caller as proposals; K10 never executes tools (that is K11).
 - Response size and token limits per call protect budgets and downstream components.
 - The token of a step counts once for all instances together. K10 keeps its ID until an hour after its end, because an expired token is refused anyway.
@@ -386,6 +389,8 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 | L10-6 | The published image of the Presidio analyzer has a language model for English only, and a program in an installation cannot fetch one. With one model for each language, the English one takes many German words for names (measured, `services/k10-masking`) | One model for several languages, `xx_ent_wiki_sm` of spaCy (11 MB, MIT), together with the published image in an image of our own, which is built, pinned and published like every other image of the platform. It found every name in both test sets, took four other words for names, reads each text once and holds half the memory of the English model. It was not made for Estonian, for which spaCy has no model; that needs a test set of its own |
 | L10-7 | The aim of 95 % for names (4) is reached with the invented sentences of the tests. For persons in their own texts, the makers of the language models give 93 % for `en_core_web_lg` and 90 % for `xx_ent_wiki_sm` | A public set of labelled texts as a second measure, and its result in the documents for the operator. Texts that must not leave have a data class that keeps them inside in any case |
 | L10-8 | Until where every call has its end is a time (3.6). After a clock was set back, two cases are left in which a lost call stays without its end | Keep the epoch and the number of the first entry that is not settled instead: numbers only grow within an epoch, whatever a clock does. It needs a search by number in the current epoch, and a beginning for databases that have only the time. One change for K05 and K10, because both use `libs/go-trust/lost` |
+| L10-9 | A new provider can name the credential of another one. The key of one host then goes to another, though only to one on the operator's list | One credential for one provider: K10 refuses a reference that another entry has, also a withdrawn one |
+| L10-10 | K04 can admit a model before K10 has it, and nobody compares provider, version and location with the manifest. The address is not in the manifest, so whoever admits does not see where texts go | K04 asks K10 at the admission for what the catalogue has, refuses a model that is missing or differs, and shows the address. Until then the people compare (installation guide, step 11) |
 
 ---
 
