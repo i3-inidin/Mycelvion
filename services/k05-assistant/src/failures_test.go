@@ -219,6 +219,8 @@ func TestAHaltEndsAnswersInWork(t *testing.T) {
 	}
 }
 
+// Whoever has left gets nothing. Somebody whose time is over learns shortly before that what was missing, if
+// that still comes in time; an answer never looks like a whole one.
 func TestNobodyWaitsAnyMore(t *testing.T) {
 	stage := start(t)
 	stage.knowledge.Release(standin.Original("Take the train."))
@@ -230,8 +232,10 @@ func TestNobodyWaitsAnyMore(t *testing.T) {
 			return standin.Reply{Wait: make(chan struct{})}
 		})
 		operation, input := asked("", question)
-		if _, err := calls.Call(ctx, operation, input, nil); err == nil {
-			t.Error("there is an answer")
+		var answer answers.Answer
+		_, err := calls.Call(ctx, operation, input, &answer)
+		if err == nil && (answer.Outcome != answers.Unavailable || answer.Unavailable != answers.Model) {
+			t.Errorf("the answer is %+v", answer)
 		}
 		ends++
 		stage.wait("the end", func() bool { return len(stage.Chain.Entries("f.answer")) == ends })

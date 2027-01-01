@@ -16,15 +16,18 @@ import (
 
 func TestEveryCauseHasACode(t *testing.T) {
 	own := servicetest.Catalogue(t, "k05")
-	from := func(reason string) error {
+	from := func(meaning, reason string) error {
 		received := servicetest.Catalogue(t, "k10").New(reason)
-		return failures.Of(answers.Model, own.New("unavailable.provider", problem.Via("k10", "generate", received)))
+		return failures.Of(answers.Model, own.New(meaning, problem.Via("k10", "generate", received)))
 	}
 	for want, causes := range map[string][]error{
-		"k10.unavailable.overloaded": {from("unavailable.overloaded")},
+		"k10.unavailable.overloaded": {from("unavailable.provider", "unavailable.overloaded")},
+		// It was too slow for the time it always gets, and the answer had time left.
+		"k10.unavailable.deadline": {from("unavailable.provider", "unavailable.deadline")},
 		// Whoever notices it first, it is the time of the answer that is over.
 		"k05.unavailable.deadline": {
-			from("unavailable.deadline"), context.DeadlineExceeded, fmt.Errorf("the caller left: %w", context.Canceled),
+			from("unavailable.deadline", "unavailable.deadline"), context.DeadlineExceeded,
+			fmt.Errorf("the caller left: %w", context.Canceled),
 		},
 		"k05.internal.bad_response": {&answers.Failure{Part: answers.Model, Cause: errors.New("no JSON")}},
 		"k05.internal.unexpected":   {errors.New("a defect")},
