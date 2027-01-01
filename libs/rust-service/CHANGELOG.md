@@ -15,7 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Every unit tells the readiness check and K15 whether it can do its work, since when, and for which components it waits (`k18.unit-health.v1`).
 - A unit lets other components in as soon as it has its certificate, no longer after its whole start. Until its component is there, it answers with `unavailable.starting`.
 - The errors of `Client` name the component that has failed (`Problem::provider`), and `Client::missing` is the error of a component that lacks something of a provider.
-- A second listener for requests that belong to no contract, and the same accounts for them.
+- A second listener for requests that belong to no contract, and the same accounts for them. `in_time` gives its calls the earlier end that those of a contract have.
 - Reports to K15: measurements (counters, levels and times), steps of runs and log lines, with the names of `k15.telemetry.v1`. Requests carry what K15 does with their code, refusals of agents are counted (`Telemetry::refused` counts one that only the unit knows), and a measurement that differs from the contract is lost.
 - `local_installation::run_while`, which runs a unit while a test looks at it. When the unit ends early, the test shows the reason of the unit.
 - `local_installation::Reserved`, an address that nobody else gets before the unit under test listens there.

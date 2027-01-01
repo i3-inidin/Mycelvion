@@ -43,3 +43,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Fixed
 
 - After an emergency rotation of the key of K19 or K11, the guardian blocked requests by the new key and used up their tokens, for up to a minute. Now it reads the keys again first, and halts when K18 does not answer.
+- A sender learns what became of a request also when the time of its call ends. The guardian and its sender stopped at the same moment before, and the sender saw only silence. The work now ends a tenth of its time earlier, and 200 ms at most: before the request was sent, with `k20.unavailable.deadline` and nothing is sent any more; after that, with `k20.unavailable.no_answer` as before.
+- Reading the body and the checks end with the time of the sender. They went on before, each up to its own limit, for a request that could not be sent any more.

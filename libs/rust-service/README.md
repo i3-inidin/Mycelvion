@@ -93,7 +93,7 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K18`. Du
 ## Security notes
 
 - The caller's name comes from its certificate, never from a header.
-- Behind a second listener the certificate is all that is checked. Its `Host` decides who may send what, reads the call context, checks halts, has limits of its own, and accounts for each request.
+- Behind a second listener the certificate is all that is checked. Its `Host` decides who may send what, reads the call context, checks halts, has limits of its own, ends its work while the caller still waits (`in_time`), and accounts for each request.
 - Limits: 1 MB per request, 256 requests at a time (`Server::with_places`), 1,024 connections, 64 KB of headers and 16 KB per header. A full unit refuses at once.
 - An error answer names the field that does not fit, never its value. The cause stays in the log.
 - Pseudonyms of people and e-mail addresses in a log line become `[person]`. Values of measurements and steps are names or references without spaces, at most 128 characters; everything else is counted as lost.

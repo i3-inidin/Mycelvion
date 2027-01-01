@@ -86,7 +86,7 @@ The answer of a target goes through the guardian, and a target could write one t
 |---|---|---|---|
 | `forwarded` | That of the target | The answer of the target, at most 1 MB, without redirection followed | What the target says |
 | `stopped` | 403 | Block. A problem with the reason and the `jti` of the token | `blocked`, but only with the event that says that nothing was sent (2.8); else `unresolved` |
-| `stopped` | 503, 501 | Halt, target not reachable, the body did not arrive as a whole, or not built yet. A problem as well | Nothing took place |
+| `stopped` | 503, 501 | Halt, target not reachable, the body did not arrive as a whole, no time left, or not built yet. A problem as well | Nothing took place |
 | `unanswered` | 502 | The request was forwarded, but no complete answer came back in time | `unresolved` |
 | `routes` | 200 | The answer to the question which requests the guardian takes (below) | None; nothing was asked of the tool |
 
@@ -100,6 +100,13 @@ From the answer of a target the guardian also removes what concerns only their c
 - Instances can have different configurations for a moment. A request with a route that the other one does not know is blocked (`route`).
 
 The guardian never sends a request twice, also not after an error of the connection. The SMTP translator says the same with reply codes.
+
+**When the time of the sender ends.** The guardian ends its work a little before the deadline of the call, as every component does (interface catalogue 5), so that the sender still waits when the answer comes. What it says depends only on whether the request has gone out:
+
+- Until then it can give up at any point: while it reads the body, asks others or waits for its database. The answer is `stopped` with `k20.unavailable.deadline`, and the request is not sent afterwards either. The token can be used up already (2.5). A request that the guardian was about to block, but could not read the token of in time, ends like this as well, without an entry and without an event.
+- From the moment it begins to send, the end of the time is never `stopped`. The answer is `unanswered`, because the target can have acted.
+
+If K13 is slow to confirm the entry about an `unanswered` request, or that about a block, the answer can still come too late. The sender then hears nothing, which K11 takes for `unresolved`, and that is always safe.
 
 ### 2.4 Reasons
 
@@ -122,7 +129,7 @@ The `jti` stands in entry, event and answer only when the signature of the token
 
 A request can be blocked before its token is looked at: because of its body, its route or a header. The guardian then reads the token all the same, so that K11 learns which execution has ended and that nothing was sent (2.8). Otherwise a changed route would be enough to leave an execution behind whose end nobody knows. Reason and check stay those of the request, whatever is wrong with the token. If its signature is not valid, or K18 gives no keys, there is no `jti`.
 
-**A body that does not arrive is no block.** When the connection of the sender breaks in the body, or the body takes longer than 30 seconds, the request ends with `k20.unavailable.incomplete`. That is a fault of the network and says nothing about the request: there is no entry and no event, the token stays as it is, and nothing counts as a refusal. Only a body in chunks (`Transfer-Encoding`) is blocked (`framing`) also when it does not arrive, because it is forbidden in any case. A halt comes first here as well (2, step 1).
+**A body that does not arrive is no block.** When the connection of the sender breaks in the body, or the body takes longer than 30 seconds, the request ends with `k20.unavailable.incomplete`; if the sender does not wait that long, with `k20.unavailable.deadline`. That is a fault of the network and says nothing about the request: there is no entry and no event, the token stays as it is, and nothing counts as a refusal. Only a body in chunks (`Transfer-Encoding`) is blocked (`framing`) also when it does not arrive, because it is forbidden in any case. A halt comes first here as well (2, step 1).
 
 ### 2.5 One use
 
@@ -269,7 +276,7 @@ The codes are in [`k20-errors.yaml`](../../../contracts/k20-errors.yaml), each w
 | The body of a request does not arrive as a whole within 30 seconds | `k20.unavailable.incomplete`; no block, and the token is not used up (2.4) |
 | Target not reachable, or with another certificate | `k20.unavailable.target`; the token is not used up at the guardian |
 | Target gives no complete answer in time, or one that is too large | `k20.unavailable.no_answer`, header `unanswered`. The guardian does not ask again |
-| Less than a second left until the deadline of the call | `k20.unavailable.deadline`; nothing is forwarded |
+| Less than a second left for the target, or the time of the call ends before the request was sent (2.3) | `k20.unavailable.deadline`; nothing is forwarded |
 
 ---
 
