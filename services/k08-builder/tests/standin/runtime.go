@@ -35,6 +35,7 @@ type session struct {
 	Started    wire.Timestamp `json:"started"`
 	Ended      wire.Timestamp `json:"ended,omitzero"`
 	Reason     string         `json:"end_reason,omitzero"`
+	Error      string         `json:"error,omitzero"`
 	Transcript map[string]any `json:"transcript,omitzero"`
 
 	key string

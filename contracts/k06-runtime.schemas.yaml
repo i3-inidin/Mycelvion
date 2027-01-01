@@ -23,9 +23,13 @@ $defs:
       done, with an answer or a delivery; failed; stopped by a person or by whoever started it; killed by a
       halt; limit of steps or budget; timeout, also of a wait for the person; revoked, when what allowed the
       session ended (delegation, order, admission); feature_off, when the feature of the agent was switched
-      off; left, when the sign-in of the person it worked with has ended. Of a test, failed says that a part
-      of the platform did not do its work. Only a test ends with asked: the agent asked its person something
-      for which the case has no reply
+      off; left, when the sign-in of the person it worked with has ended
+    type: string
+    enum: [done, failed, stopped, killed, limit, timeout, revoked, feature_off, left]
+  TestEndReason:
+    description: >
+      The reasons of a session, and asked: the agent asked its person something for which the case has no
+      reply. Of a test, failed says that a part of the platform did not do its work
     type: string
     enum: [done, failed, stopped, killed, limit, timeout, revoked, feature_off, left, asked]
   Flags:
@@ -210,9 +214,9 @@ $defs:
       state: { $ref: "#/$defs/SessionState" }
       started: { $ref: "common.yaml#/$defs/Timestamp" }
       ended: { $ref: "common.yaml#/$defs/Timestamp" }
-      end_reason: { $ref: "#/$defs/EndReason" }
+      end_reason: { $ref: "#/$defs/TestEndReason" }
       error:
-        description: "Code of the error with which the test has failed, e.g. k10.unavailable.provider"
+        description: "Code of the error with which the test has failed, e.g. k10.unavailable.providers"
         allOf: [{ $ref: "common.yaml#/$defs/ProblemCode" }]
       transcript: { $ref: "#/$defs/Transcript" }
     if: { properties: { state: { const: ended } } }

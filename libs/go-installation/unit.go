@@ -52,7 +52,7 @@ type Unit struct {
 	// Door says who comes in from outside; without it nobody does.
 	Door string `json:"door"`
 	// Configuration is the contract of the document that configures the unit, Document the one that the
-	// unit gets here: tests/configuration.json of its service.
+	// unit gets in a test installation (Configure).
 	Configuration string `json:"configuration"`
 	Document      []byte `json:"-"`
 	// Programs are the workloads of the programs the unit uses.
@@ -65,6 +65,9 @@ type Unit struct {
 	Standalone bool `json:"standalone"`
 	// ServedBy names the unit that gives out the files of this one, which runs nowhere here.
 	ServedBy string `json:"served_by"`
+
+	// service is the directory of the service.
+	service string
 }
 
 // Volume is a directory of a unit that outlives its container.
@@ -159,12 +162,9 @@ func read(repository fs.FS, name string) (Unit, error) {
 	if path.Base(name) != fileOf(unit.Part) {
 		return unit, fmt.Errorf("the description of this part belongs into %s", fileOf(unit.Part))
 	}
-	service := path.Dir(name)
-	if unit.Configuration != "" {
-		unit.Document, err = fs.ReadFile(repository, path.Join(service, "tests", "configuration.json"))
-	}
-	if err == nil && unit.Program != nil && unit.Program.Files != "" {
-		unit.Program.Content, err = filesIn(repository, path.Join(service, "files"))
+	unit.service = path.Dir(name)
+	if unit.Program != nil && unit.Program.Files != "" {
+		unit.Program.Content, err = filesIn(repository, path.Join(unit.service, "files"))
 	}
 	return unit, err
 }

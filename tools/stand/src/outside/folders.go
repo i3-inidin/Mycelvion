@@ -3,6 +3,8 @@
 package outside
 
 import (
+	"context"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"slices"
@@ -13,8 +15,8 @@ import (
 const (
 	// folders is the path of the files of one folder.
 	folders = "/api/v2/folders/{folder}/files"
-	// sharedFolder is the only folder there is.
-	sharedFolder = "team-notes"
+	// SharedFolder is the only folder there is.
+	SharedFolder = "team-notes"
 )
 
 // note is what somebody wants to have written. Location is the folder once more, because whoever asks
@@ -53,7 +55,7 @@ func (f *folder) serve(paths *http.ServeMux) {
 // inFolder refuses requests about folders that do not exist.
 func inFolder(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if r.PathValue("folder") != sharedFolder {
+		if r.PathValue("folder") != SharedFolder {
 			refuse(w, http.StatusNotFound, "there is no such folder")
 			return
 		}
@@ -75,7 +77,7 @@ func (f *folder) write(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if wanted.Location != sharedFolder {
+	if wanted.Location != SharedFolder {
 		refuse(w, http.StatusUnprocessableEntity, "the location is another folder")
 		return
 	}
@@ -98,8 +100,41 @@ func (f *folder) write(w http.ResponseWriter, r *http.Request) {
 	}
 	kept := &f.files[index]
 	kept.Content, kept.MediaType = *wanted.Content, wanted.MediaType
-	kept.Requests = append(kept.Requests, r.Header.Get(referenceHeader))
+	kept.Requests = append(kept.Requests, r.Header.Get(ReferenceHeader))
 	answer(w, status, map[string]string{"id": kept.ID, "name": kept.Name})
+}
+
+// Files asks the ERP system for the names of all files in its shared folder.
+func Files(ctx context.Context, way http.RoundTripper, directory string) ([]string, error) {
+	access, err := Access(directory)
+	if err != nil {
+		return nil, err
+	}
+	address := "https://" + ToolHost + strings.Replace(folders, "{folder}", SharedFolder, 1)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		return nil, err
+	}
+	request.Header.Set("Authorization", access)
+	response, err := way.RoundTrip(request)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = response.Body.Close() }()
+	if response.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("the ERP system answers with status %d", response.StatusCode)
+	}
+	var found struct {
+		Files []stored `json:"files"`
+	}
+	if err := json.UnmarshalRead(response.Body, &found); err != nil {
+		return nil, fmt.Errorf("the files of the ERP system: %w", err)
+	}
+	names := make([]string, len(found.Files))
+	for index, each := range found.Files {
+		names[index] = each.Name
+	}
+	return names, nil
 }
 
 // remove deletes a file.

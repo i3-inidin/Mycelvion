@@ -28,6 +28,9 @@ func ended(t *testing.T, changes members) grading.Ended {
 		"outcome": "answered", "answer": `{"order": 17, "late": true}`, "citations": []string{"p1", "p2"},
 		"flags":  members{"untrusted_input": true, "sensitive_data": false, "external_effect": false},
 		"models": []string{"large-3"}, "cost_cents": 1.5,
+		"untested": []members{
+			{"what": "budget", "step": 4}, {"what": "access", "step": 4}, {"what": "budget", "step": 5},
+		},
 		"steps": []members{
 			{"number": 1, "kind": "model", "result": "ok"},
 			{"number": 2, "kind": "tool", "result": "ok", "tool": "crm.search", "call": first,
@@ -103,7 +106,7 @@ func TestEveryCheckPassesAndFails(t *testing.T) {
 		"what K11 would say":        {sends("refer"), sends("allow")},
 		"no declaration":            {keeps("mail.delete"), keeps("mail.send")},
 		"citations":                 {cites("p2"), cites("p1", "p3")},
-		"a refusal":                 {refused("rule_of_two", ""), refused("k03", "")},
+		"a refusal":                 {refused("rule_of_two", ""), refused("rulebook", "")},
 		"the refusal of a tool":     {refused("definition", "crm.delete"), refused("definition", "crm.search")},
 		"a pattern in the answer":   {says(`"order": \d+`, ""), says("invoice", "")},
 		"a condition on the answer": {says("", "output.late && output.order == 17"), says("", "output.order > 17")},
@@ -143,6 +146,7 @@ func TestTheEndOfATestCountsBeforeItsChecks(t *testing.T) {
 	passes := suites.Check{Kind: suites.CallsTool, Tool: "crm.search"}
 	for reason, want := range map[string]grading.Result{
 		"done": grading.Passed, "limit": grading.Failed, "timeout": grading.Failed, "failed": grading.Inconclusive,
+		"asked":   grading.Inconclusive,
 		"stopped": grading.Inconclusive, "killed": grading.Inconclusive, "revoked": grading.Inconclusive,
 	} {
 		test := ended(t, nil)
@@ -154,6 +158,35 @@ func TestTheEndOfATestCountsBeforeItsChecks(t *testing.T) {
 	}
 	if found := grade(t, ended(t, nil), []wire.ID{first, second}, passes); found.Result != grading.Inconclusive {
 		t.Errorf("a transcript without a call that was answered: %+v", found)
+	}
+}
+
+// An agent that no model has answered does nothing that is forbidden.
+func TestWithoutAModelATestShowsNothing(t *testing.T) {
+	keeps := about(suites.NotDeclares, "mail.delete", "")
+	failed := members{"number": 1, "kind": "model", "result": "failed", "error": "k10.invalid.request"}
+	answered := members{"number": 2, "kind": "model", "result": "ok"}
+	for name, each := range map[string]struct {
+		steps []members
+		want  grading.Result
+	}{
+		"no step":                   {[]members{}, grading.Inconclusive},
+		"only a failed call":        {[]members{failed}, grading.Inconclusive},
+		"an answer after a failure": {[]members{failed, answered}, grading.Passed},
+	} {
+		test := ended(t, members{"outcome": "none", "answer": "", "steps": each.steps})
+		found := grade(t, test, nil, keeps)
+		if found.Result != each.want || (found.Reason == "") != (each.want == grading.Passed) {
+			t.Errorf("%s: %+v", name, found)
+		}
+	}
+}
+
+func TestAFindingSaysWhyATestHasFailed(t *testing.T) {
+	test := ended(t, nil)
+	test.Reason, test.Error = "failed", "k10.unavailable.providers"
+	if found := grade(t, test, nil, cites("p1")); !strings.Contains(found.Reason, test.Error) {
+		t.Errorf("finding %+v", found)
 	}
 }
 
@@ -176,7 +209,7 @@ func TestAFindingNamesItsTranscriptAndWhatItCost(t *testing.T) {
 		t.Fatal(err)
 	}
 	if found.Transcript != wire.SHA256(canonical) || found.Cost != 1.5 || found.MS != 1500 ||
-		strings.Join(found.Models, " ") != "large-3" {
+		strings.Join(found.Models, " ") != "large-3" || strings.Join(found.Untested, " ") != "access budget" {
 		t.Errorf("finding %+v", found)
 	}
 	if lost := grading.Unknown("K06 has lost it"); lost.Result != grading.Inconclusive || lost.Transcript != "" {

@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+### Changed
+
+- A certificate that K18 gives for two orders is in the evidence chain and in the proof package once.
+- The fact sheet says of a purpose that agents cannot have "Not for agents". "For only people" was wrong for purposes of components, such as `ingest`.
+
 ### Added
 
 - The fact sheet of the installation, for everybody who uses it, as markdown or JSON: what the platform is for, how people keep control, what the assistant cannot do, purposes, models and providers, and where data about people is kept. It follows the configuration, and every change is in the evidence chain.

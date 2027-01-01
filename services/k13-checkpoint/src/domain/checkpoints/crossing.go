@@ -60,7 +60,7 @@ func (s *Signer) isNew(ctx context.Context, last Signed, tree Tree) (bool, error
 // cross gives the register the beginning of an epoch. It signs what is left of the epoch before, so that every
 // entry that came back stays provable, and the tree of the new one, so that nobody has to wait for that.
 func (s *Signer) cross(ctx context.Context, last Signed, tree Tree) error {
-	published, err := s.ports.Keys.Published(ctx)
+	published, err := s.ports.Keys.Published(ctx, s.since)
 	if err != nil {
 		return err
 	}

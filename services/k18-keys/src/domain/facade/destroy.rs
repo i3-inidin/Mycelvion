@@ -49,13 +49,13 @@ impl DestroyOrder {
 impl Facade {
     /// Destroys a ring, or one version of its key. From the answer on nobody can use it. The
     /// certificate says how far it is; what does not work now is done later by the instance that
-    /// keeps house.
+    /// keeps house. When nothing is left to destroy, it is the certificate of the last time.
     ///
     /// # Errors
     ///
-    /// Returns the first check that fails (K18 LLD 4.3), [`Refusal::Unknown`] when nothing is left
-    /// to destroy, [`Refusal::LegalHold`], that K17 does not answer, or that the journal cannot be
-    /// written.
+    /// Returns the first check that fails (K18 LLD 4.3), [`Refusal::Unknown`] when there never was
+    /// such a ring or key, [`Refusal::LegalHold`], that K17 does not answer, or that the journal
+    /// cannot be written.
     pub async fn destroy(&self, call: &Call, order: DestroyOrder) -> Result<Destruction, Refusal> {
         let mut record = Record::of(call, Operation::Destroy.name());
         let done = self.destroyed(call, &order, &mut record).await;
@@ -84,7 +84,9 @@ impl Facade {
         let left = left.map(|version| version.reference);
         record.keys = left.filter(|version| subject.covers(version)).collect();
         if record.keys.is_empty() {
-            return Err(Refusal::Unknown(subject.to_string()));
+            // Somebody else has had it destroyed, or a restore has lost who it was.
+            let newest = self.destructions.newest(subject).await?;
+            return newest.ok_or_else(|| Refusal::Unknown(subject.to_string()));
         }
         if let (true, Subject::Ring(ring)) = (order.reason.ends_data(), subject) {
             self.check_holds(call, ring).await?;
@@ -163,10 +165,24 @@ impl Facade {
             known = self.destructions.signed(&id, &signature).await?;
         }
         if known.evidence.is_none() {
-            let place = self.evidence.destroyed(&known).await?;
+            let versions = self.held_by(&known.content).await?;
+            let place = self.evidence.destroyed(&known, &versions).await?;
             known = self.destructions.proven(&id, &place).await?;
         }
         Ok(known)
+    }
+
+    /// Returns the versions for which a destruction holds. The end of a whole ring also holds for
+    /// those that were destroyed before it, maybe for another reason, because a restore can bring
+    /// them back. A repeat finds the same ones: no version gets a lower number later.
+    async fn held_by(&self, content: &Content) -> Result<Vec<KeyRef>, Refusal> {
+        if matches!(content.subject, Subject::Key(_)) {
+            return content.keys().map_err(defect);
+        }
+        let last = content.versions.iter().max().copied();
+        let mut versions = self.table.all(&content.subject.key()).await?;
+        versions.retain(|version| version.version() <= last);
+        Ok(versions)
     }
 
     /// Lets the key store destroy the versions that it still has. One that it does not have counts

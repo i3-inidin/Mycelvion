@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k01.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.8.0
+version: 0.9.0
 description: >
   Errors of the access component (K01 LLD part 4, 4). Codes that every component has are in
   error-reasons.yaml. K01 is the only component whose answers leave the installation; there they have
@@ -79,6 +79,44 @@ errors:
       only_if_over). It goes on, e.g. because the person has gone on in another tab, and nothing has
       changed. The page looks at the session again. There is nothing to do.
     alert: none
+  - code: halted.undecided
+    status: 503
+    title: Halted
+    retryable: true
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      Nobody has decided whether a person may order, confirm, release or see a halt: K14 has no decision
+      from K03, or K13 does not take the entry about a refusal. Nothing has changed, and a halt stays in
+      force. The origin is in the log line of the same run. Whoever has a remembered role can still halt.
+    alert: warning
+  - code: conflict.halt_state
+    status: 409
+    title: The halt is in another state
+    reaction: person
+    person_message: changed_meanwhile
+    admin_message: >
+      As in K14: only a pending halt can be confirmed and only an active one released. It has changed in
+      the meantime, or it is a system halt, which ends by itself. The page reads the halt again.
+    alert: none
+  - code: conflict.same_person
+    status: 409
+    title: A second person is needed
+    reaction: person
+    person_message: another_person
+    admin_message: >
+      As in K14: a halt of the installation and its release need two different people. Somebody has tried
+      to be the second one as well.
+    alert: none
+  - code: conflict.halt_limit
+    status: 409
+    title: Too many halts
+    reaction: person
+    person_message: being_looked_at
+    admin_message: >
+      As in K14: 2,000 halts are in force. Release those that are over, or halt a wider scope. A halt of
+      the installation is always possible.
+    alert: warning
   - code: conflict.state
     status: 409
     title: Not possible as things are

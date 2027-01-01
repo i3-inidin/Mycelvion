@@ -29,7 +29,7 @@ use tracing::error;
 use crate::Host;
 use crate::telemetry::Telemetry;
 
-pub use message::{Answer, Request};
+pub use message::{Answer, Request, Unread};
 pub use provided::{Outcome, Provided};
 pub use refused::{Recorder, RefusedCall};
 pub use visit::{Accounts, Visit};
