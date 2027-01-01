@@ -208,7 +208,7 @@ $defs:
   ReadingOperation:
     description: >
       One thing that an agent can look up with a tool. It changes nothing in the target; whatever does is an
-      action type. Names are unique within a tool
+      action type. K04 refuses a manifest in which two have the same name, and says which
     type: object
     required: [name, description, parameters]
     additionalProperties: false
@@ -217,8 +217,11 @@ $defs:
       description: { type: string, minLength: 1, maxLength: 500 }
       parameters:
         description: >
-          JSON Schema (2020-12) of the arguments of a call. It is complete in itself: $ref leads only to its own
-          parts. K04 takes at most 8 KiB for one schema and 64 KiB for all reading operations of a tool
+          JSON Schema (2020-12) of the arguments of a call, complete in itself. $ref leads only to its own parts,
+          and it has no $schema, $id, $anchor, $dynamicRef, $dynamicAnchor, $recursiveRef or $vocabulary: whoever
+          takes it over from an MCP server takes them out. K04 refuses a manifest with another schema, with more
+          than 8 KiB for one, or with more than 64 KiB for all reading operations, each as canonical JSON, and
+          names the operation
         type: object
         required: [type, properties, additionalProperties]
         properties:
