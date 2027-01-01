@@ -57,11 +57,11 @@ type Certificate struct {
 }
 
 // Names reports whether the certificate is about the version of a key with which something is sealed. After a
-// restore, K18 can have lost the newest one and answer with the certificate of those before it.
+// restore, K18 can have lost it. When data ends, the certificate is also about such a version, up to Until.
 func (c Certificate) Names(key wire.KeyRef) bool {
 	_, version, _ := strings.Cut(string(key), "@")
 	number, err := strconv.ParseInt(version, 10, 64)
-	return err == nil && slices.Contains(c.Versions, number)
+	return err == nil && (number <= c.Until || slices.Contains(c.Versions, number))
 }
 
 // DestroyRing destroys a ring. K18 refuses with a conflict as long as a legal hold covers its person.

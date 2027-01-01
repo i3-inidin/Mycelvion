@@ -55,7 +55,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `evidence.Reader` reads the next version of a type, which the catalogue names one release before anybody writes it. The stand-in for K13 takes it too.
 - `trusttest.Visitor.Halted`: a halt stops the sign-in at the stand-in for K02, and the browser comes back with `error_class=halted`.
 - `Vault.HaltWrapping` and `Vault.Release` halt one wrapping key in tests.
-- `keys.Certificate.Until`: the last version of a ring for which the end of its data holds, also when K18 does not know it.
+- `keys.Certificate.Until`: the last version of a ring for which the end of its data holds, also when K18 does not know it. `Names` counts all up to it.
 
 ### Changed
 

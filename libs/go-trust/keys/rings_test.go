@@ -202,3 +202,24 @@ func TestACertificateSaysWhenTheEvidenceChainHasIt(t *testing.T) {
 		t.Errorf("with K13: %+v, %v", proven, err)
 	}
 }
+
+// The end of data holds for all versions up to a number, also for those that K18 has lost.
+func TestACertificateNamesWhatItHoldsFor(t *testing.T) {
+	ended := keys.Certificate{Versions: []int64{10}, Until: 98}
+	lost := keys.Certificate{Until: 98}
+	compromised := keys.Certificate{Versions: []int64{10}}
+	for _, test := range []struct {
+		certificate keys.Certificate
+		version     string
+		named       bool
+	}{
+		{ended, "10", true}, {ended, "98", true}, {ended, "99", false},
+		{lost, "98", true}, {lost, "99", false}, {lost, "x", false},
+		{compromised, "10", true}, {compromised, "9", false},
+	} {
+		key := wire.KeyRef("k12.user/" + string(holder) + "@" + test.version)
+		if named := test.certificate.Names(key); named != test.named {
+			t.Errorf("%+v names version %s: %t", test.certificate, test.version, named)
+		}
+	}
+}
