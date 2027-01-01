@@ -103,7 +103,7 @@ The guardian never sends a request twice, also not after an error of the connect
 
 **When the time of the sender ends.** The guardian ends its work a little before the deadline of the call, as every component does (interface catalogue 5), so that the sender still waits when the answer comes. What it says depends only on whether the request has gone out:
 
-- Until then it can give up at any point: while it reads the body, asks others or waits for its database. The answer is `stopped` with `k20.unavailable.deadline`, and the request is not sent afterwards either. The token can be used up already (2.5).
+- Until then it can give up at any point: while it reads the body, asks others or waits for its database. The answer is `stopped` with `k20.unavailable.deadline`, and the request is not sent afterwards either. The token can be used up already (2.5). A request that the guardian was about to block, but could not read the token of in time, ends like this as well, without an entry and without an event.
 - From the moment it begins to send, the end of the time is never `stopped`. The answer is `unanswered`, because the target can have acted.
 
 If K13 is slow to confirm the entry about an `unanswered` request, or that about a block, the answer can still come too late. The sender then hears nothing, which K11 takes for `unresolved`, and that is always safe.
