@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
@@ -46,6 +47,33 @@ func TestAnEntryThatHasWaitedKeepsItsVersion(t *testing.T) {
 	current.Fields = map[string]any{"of": "another release"}
 	if _, err := chain.Write(ctx, current); err == nil {
 		t.Error("the fields of the current version are not checked")
+	}
+}
+
+// While an installation is updated, a unit of this release meets entries of the next one. The catalogue has their
+// version before anybody writes it, so the unit reads on.
+func TestAnEntryOfTheNextReleaseIsRead(t *testing.T) {
+	today := evidence.Types
+	t.Cleanup(func() { evidence.Types = today }) // after the kernel has ended
+	kind := `{"type":"f.access","exact":true,"writers":["k03"],"fields":"any","version":`
+	evidence.Types = contract.MustLoad([]byte(`{"types":[` + kind + `1}],"next":[` + kind + `2}],
+		"schemas":{"$defs":{"any":{"type":"object"}}}}`))
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	reader := evidence.NewReader(kernel.Client("k03", evidence.Provider(kernel.Chain.Address), nil))
+	entry := trusttest.Entry{Source: "k03", Purpose: "operations", Run: wire.NewID(), Type: "f.access"}
+	entry.Fields = []byte(`{}`)
+	for version := 1; version <= 3; version++ {
+		entry.Version = version
+		kernel.Chain.Forge(t, entry)
+		found := 0
+		err := reader.Since(ctx, "f.access", time.Unix(0, 0), func(evidence.Stored) error {
+			found++
+			return nil
+		})
+		if isKnown := version < 3; isKnown != (err == nil) || isKnown && found != version ||
+			!isKnown && !errors.Is(err, evidence.ErrVersion) {
+			t.Errorf("version %d: %d entries, %v", version, found, err)
+		}
 	}
 }
 

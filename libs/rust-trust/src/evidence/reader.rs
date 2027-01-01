@@ -45,9 +45,9 @@ impl Stored {
 }
 
 /// An entry upon which this release may not act (K13 LLD 2.2). Somebody has written one of an exact
-/// type who may not, or its type has a version that this release does not know, for example because
-/// a newer one wrote it, during an update or before a rollback. Nothing of the answer is given
-/// back, and the reading ends there every time until people have looked at it.
+/// type who may not, or its type has a version that this release does not know, because a later one
+/// wrote it. Nothing of the answer is given back, and the reading ends there every time until
+/// people have looked at it.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("entry {sequence} of epoch {epoch}, type {kind}, by {writer:?}, hash {leaf}: {fault}")]
 pub struct Foreign {
@@ -176,16 +176,19 @@ impl Reader {
     /// Returns an error when somebody has written an entry of an exact type who may not, or when an
     /// entry has an unknown version.
     fn check(&self, kind: &'static str, page: &Page) -> Result<(), Problem> {
-        let Some(described) = self.types.evidence_type(kind) else {
+        let Some(newest) = self.types.newest_version(kind) else {
             let reason = format!("the catalogue has no entries of type {kind}");
             return Err(self.catalogue.unexpected(reason));
         };
+        // An older version had no other writers, because an exact type keeps those that it has.
+        let written = self.types.evidence_type(kind).unwrap_or(newest);
         let fault = |entry: &Stored| {
-            let unit = entry.unit();
+            let own = self.types.evidence_version(kind, entry.version);
+            let (described, unit) = (own.unwrap_or(written), entry.unit());
             if described.exact() && unit.is_none_or(|unit| !described.allows_writer(&unit)) {
                 return Some(Fault::Writer);
             }
-            let is_known = (1..=described.version()).contains(&entry.version);
+            let is_known = (1..=newest.version()).contains(&entry.version);
             (!is_known).then_some(Fault::Version(entry.version))
         };
         let mut entries = page.entries.iter();

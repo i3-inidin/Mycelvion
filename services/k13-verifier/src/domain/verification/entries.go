@@ -97,6 +97,12 @@ func (c *check) gap(at *epoch, entry auditpackage.Entry) {
 	if entry.Type != "system.timestamp.gap" {
 		return
 	}
+	if !c.contracts.Knows(entry) {
+		at.gap = wire.Timestamp{} // it can be the end of the gap before it
+		c.report.Unchecked.add("epoch %d, entry %d: when there were no time stamps. This program does not know "+
+			"version %d of %s", entry.Epoch, entry.Sequence, entry.Version, entry.Type)
+		return
+	}
 	var said struct {
 		From   wire.Timestamp `json:"from"`
 		To     wire.Timestamp `json:"to"`

@@ -50,7 +50,8 @@ type bench struct {
 func newBench(t *testing.T) *bench {
 	t.Helper()
 	made := &bench{
-		t: t, said: signin.Statement{SignedIn: time.Now(), Class: "1", Methods: []string{"pwd"}},
+		t: t, said: signin.Statement{SignedIn: time.Now(), Class: "1", Methods: []string{"pwd"},
+			Assertion: wire.SHA256([]byte("said by the IDM"))},
 		known:   &directory.Person{Pseudonym: person, State: directory.Active},
 		tickets: map[string][]byte{}, runs: map[wire.ID]bool{},
 	}

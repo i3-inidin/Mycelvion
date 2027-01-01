@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-identity"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -31,8 +32,8 @@ var ErrEpoch = errors.New("the evidence chain has begun a new epoch")
 // time until people have looked at it (README, "An entry of somebody else").
 var ErrWriter = errors.New("this unit may not write the type")
 
-// ErrVersion means that an entry has a version of its type that this release does not know, for example because a
-// newer one has written it, during an update or before a rollback. What it says is not certain then, so none of the
+// ErrVersion means that an entry has a version of its type that this release does not know, because a later
+// one has written it. The next version is known (K13 LLD 2.2). What the entry says is not certain, so none of the
 // answer is given back either.
 var ErrVersion = errors.New("this release does not know the version of the type")
 
@@ -211,16 +212,17 @@ type answer struct {
 // check returns an error when somebody has written an entry of an exact type who may not, or when an entry has an
 // unknown version.
 func (a answer) check(name string) error {
-	kind, known := Types.EvidenceType(name)
-	if !known {
+	newest := Types.NewestVersion(name)
+	if newest == 0 {
 		return fmt.Errorf("type %.80q of entries is not in the catalogue", name)
 	}
 	for _, entry := range a.Entries {
 		var reason error
+		kind := versionOf(name, entry.Version)
 		switch {
 		case kind.Exact && !kind.AllowsWriter(entry.writer()):
 			reason = ErrWriter
-		case entry.Version < 1 || entry.Version > kind.Version:
+		case entry.Version < 1 || entry.Version > newest:
 			reason = fmt.Errorf("version %d: %w", entry.Version, ErrVersion)
 		default:
 			continue
@@ -229,6 +231,19 @@ func (a answer) check(name string) error {
 			entry.Sequence, a.Epoch, name, entry.Source, entry.Leaf, reason)
 	}
 	return nil
+}
+
+// versionOf returns a type as an entry of a version has to be. The catalogue has the version that this release writes
+// and the next one. An older one had no other writers, because an exact type keeps those that it has.
+func versionOf(name string, version int) *contract.EvidenceType {
+	if own, known := Types.EvidenceVersion(name, version); known {
+		return own
+	}
+	if written, known := Types.EvidenceType(name); known {
+		return written
+	}
+	newest, _ := Types.EvidenceVersion(name, Types.NewestVersion(name))
+	return newest
 }
 
 // page asks for the entries behind a mark, or for those of the current epoch when the mark names none.

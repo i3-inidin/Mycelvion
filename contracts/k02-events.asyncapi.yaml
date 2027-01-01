@@ -8,7 +8,7 @@ info:
   tags:
   - name: k02
     description: "K02 Identity"
-  version: 0.4.0
+  version: 0.5.0
   description: >
     K02 events (K02 LLD, sections 5 to 8), as CloudEvents 1.0. Contain pseudonyms only,
     never names or e-mail addresses. Each event is published after its K13 entry exists
@@ -333,7 +333,7 @@ components:
                   delegation: { $ref: "common.yaml#/$defs/Id" }
                   reason:
                     type: string
-                    enum: [delegator, responsible, admin, deprovisioned, erasure, kill_switch, review_missed, area_change, expired]
+                    enum: [delegator, responsible, admin, deprovisioned, erasure, kill_switch, review_missed, area_change, agent_retired, expired]
                   agent:
                     description: The agent that held the delegation
                     allOf: [{ $ref: "#/components/schemas/Pseudonym" }]
