@@ -9,30 +9,37 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 func TestAPurposeRulesOutWhatItIsNotFor(t *testing.T) {
 	kernel := trusttest.New(t)
 	kernel.Rules.Allow(func(trusttest.Asked) bool { return true })
-	agent := &callctx.Actor{Subject: "a-01h2xcejqtf2nbrexx3vqjhp44"}
-	through := &callctx.Actor{Subject: "s-k05"}
+	alone := callctx.Token{Subject: person}
+	through := callctx.Token{Subject: person, Actor: &callctx.Actor{Subject: "s-k05"}}
+	// No component takes the token of an agent without its delegation, its autonomy and the step of its plan.
+	agent := callctx.Token{
+		Subject: person, Actor: &callctx.Actor{Subject: "a-01h2xcejqtf2nbrexx3vqjhp44", Runtime: wire.NewID()},
+		Delegation: wire.NewID(), Autonomy: "supervised",
+		Step: &callctx.Step{Plan: wire.NewID(), Number: 1, Attempt: 1},
+	}
 	for name, each := range map[string]struct {
 		caller, purpose, class string
-		actor                  *callctx.Actor
+		token                  callctx.Token
 		want                   bool
 	}{
-		"a person who asks":               {"k09", "answer-question", "restricted", nil, true},
+		"a person who asks":               {"k09", "answer-question", "restricted", alone, true},
 		"a component between":             {"k09", "operations", "internal", through, true},
 		"an agent for a person":           {"k11", "act-on-behalf", "confidential", agent, true},
-		"the purpose of a component":      {"k10", "system.agent-test", "", nil, false},
-		"a purpose that nobody knows":     {"k10", "answer", "", nil, false},
-		"a class that the purpose lacks":  {"k09", "operations", "confidential", nil, false},
+		"the purpose of a component":      {"k10", "system.agent-test", "", alone, false},
+		"a purpose that nobody knows":     {"k10", "answer", "", alone, false},
+		"a class that the purpose lacks":  {"k09", "operations", "confidential", alone, false},
 		"an agent where none may be":      {"k10", "operations", "", agent, false},
-		"an action to answer a question":  {"k11", "answer-question", "internal", nil, false},
-		"a token to answer a question":    {"k19", "answer-question", "internal", nil, false},
-		"a question without a data class": {"k10", "operations", "", nil, true},
+		"an action to answer a question":  {"k11", "answer-question", "internal", alone, false},
+		"a token to answer a question":    {"k19", "answer-question", "internal", alone, false},
+		"a question without a data class": {"k10", "operations", "", alone, true},
 	} {
-		session := kernel.Issuer.Session(callctx.Token{Subject: person, Actor: each.actor})
+		session := kernel.Issuer.Session(each.token)
 		calls := kernel.Client(each.caller, decision.Provider(kernel.Rules.Address), session)
 		question := decision.Question{Action: "read", Resource: decision.Resource{Type: "KnowledgeSpace", ID: "one"}}
 		if each.class != "" {
