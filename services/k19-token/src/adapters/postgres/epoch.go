@@ -19,7 +19,7 @@ import (
 const (
 	statesOf     = "SELECT id::text, state FROM token WHERE id = ANY ($1::text[]::uuid[])"
 	lockPosition = readPosition + " FOR UPDATE"
-	movePosition = "UPDATE ledger SET epoch = $1, number = $2"
+	movePosition = "UPDATE ledger SET epoch = $1, number = $2, chain = $3"
 
 	markUsed = `UPDATE token SET state = 'consumed', reason = '', has_left = true
 WHERE state = 'reserved' AND id = ANY ($1::text[]::uuid[])`
@@ -79,7 +79,7 @@ func (l *Ledger) Begin(ctx context.Context, lost epochs.Loss, event wire.ID) (se
 		if err != nil || !fresh {
 			return err
 		}
-		if _, err := tx.Exec(ctx, movePosition, begun.Epoch, begun.Number); err != nil {
+		if _, err := tx.Exec(ctx, movePosition, begun.Epoch, begun.Number, lost.Chain); err != nil {
 			return err
 		}
 		ended, err := replace(ctx, tx, lost, now)

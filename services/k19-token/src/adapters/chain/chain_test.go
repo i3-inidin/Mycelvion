@@ -62,6 +62,9 @@ func TestWhatIsProvenComesBack(t *testing.T) {
 	if !slices.Equal(found.Consumed, []wire.ID{issued[2].ID}) || found.Epoch != 9 || found.Revision != 13 {
 		t.Errorf("used %v, epoch %d, revision %d", found.Consumed, found.Epoch, found.Revision)
 	}
+	if found.Chain != 2 {
+		t.Errorf("the chain is in epoch %d", found.Chain)
+	}
 	if found, err = made.Proven(ctx, time.Now().Add(time.Hour)); err != nil || len(found.Issued) > 0 {
 		t.Errorf("later: %+v, %v", found, err)
 	}

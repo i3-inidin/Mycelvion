@@ -60,7 +60,7 @@ Who: **C** customer IT (at site C INIDIN OÜ), **H** two people who may halt the
 | A document was deleted at its source | K09 repeats it before it answers | It is found until the connector looks the next time |
 | A document was taken in | The connector reads it again, and it gets a new ID. If a kept answer cites the old one, K05 holds back what rests on it until the conversation ends (K05 LLD 3.4) | The same |
 | Knowledge was deleted by people | K09 repeats it before it answers | It is there again: delete it |
-| An action token was issued or used | K19 begins a new epoch: no token from before counts | The same |
+| An action token was issued or used | K19 begins a new epoch: no token from before counts | The same, if K13 has found the loss. If the database of `k13-checkpoint` was put back too and there is no checkpoint from outside (step 5), nobody finds it, and a token from before counts until its own end, at most 180 s after it was issued |
 | **Somebody signed out, or was cut off** | **The session counts again.** K02 does not compare its database with the chain ([K02 LLD part 4](../components/K02-identity/lld-sign-in.md), L02-19) | The same: suspend again whoever was suspended after the backup. The comparison with the directory finds only those who are disabled there |
 | **A delegation or standing order was revoked** (from stage 2) | **It counts again**, for the same reason | The same: its person revokes it |
 | A person was erased, or a legal hold ordered | It depends on the database of K17: see below | The same |
