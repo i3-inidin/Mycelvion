@@ -73,7 +73,7 @@ func (u *Upkeep) compare(ctx context.Context) bool {
 		return false
 	}
 	if begun {
-		u.log.Warn("a new epoch has begun: the ledger was new or had lost something")
+		u.log.Warn("a new epoch has begun: the ledger was new, or the ledger or the evidence chain has lost something")
 	}
 	return true
 }
