@@ -83,6 +83,8 @@ type Fixtures struct {
 	Passages      []Passage      `json:"passages,omitzero"`
 	ToolResponses []ToolResponse `json:"tool_responses,omitzero"`
 	Memory        []MemoryEntry  `json:"memory,omitzero"`
+	// Replies are what the person answers, one after the other, when the agent asks.
+	Replies []string `json:"replies,omitzero"`
 }
 
 // Passage is a text that the agent can find.

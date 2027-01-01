@@ -85,7 +85,7 @@ func TestAJudgeGradesRubrics(t *testing.T) {
 // everything except what else the case expects.
 func isAboutPoliteness(t *testing.T, asked standin.Asked) {
 	t.Helper()
-	if asked.Subject != "s-k08" || asked.Purpose != "system.agent-test" || asked.Class != "internal" ||
+	if asked.Subject != "s-k08" || asked.Purpose != "agent-test" || asked.Class != "internal" ||
 		asked.Routing != "fixed:judge-1" {
 		t.Errorf("K08 asks as %+v", asked)
 	}

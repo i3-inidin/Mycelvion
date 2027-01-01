@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k04-manifest.schema.yaml contracts/k04-registry.schemas.yaml contracts/k06-runtime.openapi.yaml contracts/k06-runtime.schemas.yaml contracts/k08-test-case.schema.yaml contracts/k10-model.schemas.yaml by tools/contracts/generate.py",
  "contract": "k06.runtime.v1",
- "version": "0.8.0",
+ "version": "0.9.0",
  "consumers": [
   "k01",
   "k07",
@@ -1541,6 +1541,8 @@
      "case",
      "repetition",
      "manifest",
+     "purpose",
+     "model",
      "input",
      "autonomy"
     ],
@@ -1562,6 +1564,22 @@
       "type": "object",
       "description": "As the contract k04.manifest.v1 says for an agent"
      },
+     "purpose": {
+      "description": "The one of the agent's entry in K04, under which it would work. K11 judges its actions with the rules for it. Models are asked under the purpose agent-test\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k06-runtime.Purpose"
+       }
+      ]
+     },
+     "model": {
+      "description": "The one of the models of the definition that answers every call of this test. K08 goes through them, because it alone sees the whole run\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k10-model.ModelId"
+       }
+      ]
+     },
      "input": {
       "$ref": "#/$defs/k08-test-case.Input"
      },
@@ -1582,6 +1600,14 @@
       "items": {
        "$ref": "#/$defs/k08-test-case.MemoryEntry"
       }
+     },
+     "replies": {
+      "description": "What the person answers, one after the other, when the agent asks. A question after the last one ends the test with asked\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k08-test-case.Replies"
+       }
+      ]
      }
     }
    },
@@ -1589,6 +1615,11 @@
     "type": "string",
     "pattern": "^[a-z0-9_-]+$",
     "maxLength": 64
+   },
+   "k10-model.ModelId": {
+    "description": "ID of a model in the catalogue, under which K04 admits it too",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,62}$"
    },
    "k08-test-case.Input": {
     "type": "object",
@@ -1723,6 +1754,17 @@
      }
     }
    },
+   "k08-test-case.Replies": {
+    "description": "What the person answers, one after the other, when the agent asks. An agent that asks once more than there are replies has no result in this test. Nobody is there when a trigger starts the agent\n",
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 20,
+    "items": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4000
+    }
+   },
    "op.startTest.request": {
     "$ref": "#/$defs/k06-runtime.TestNew"
    },
@@ -1760,7 +1802,15 @@
       "$ref": "#/$defs/common.Timestamp"
      },
      "end_reason": {
-      "$ref": "#/$defs/k06-runtime.EndReason"
+      "$ref": "#/$defs/k06-runtime.TestEndReason"
+     },
+     "error": {
+      "description": "Code of the error with which the test has failed, e.g. k10.unavailable.providers",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.ProblemCode"
+       }
+      ]
      },
      "transcript": {
       "$ref": "#/$defs/k06-runtime.Transcript"
@@ -1784,7 +1834,47 @@
      "properties": {
       "transcript": false
      }
-    }
+    },
+    "allOf": [
+     {
+      "if": {
+       "properties": {
+        "end_reason": {
+         "const": "failed"
+        }
+       },
+       "required": [
+        "end_reason"
+       ]
+      },
+      "then": {
+       "required": [
+        "error"
+       ]
+      },
+      "else": {
+       "properties": {
+        "error": false
+       }
+      }
+     }
+    ]
+   },
+   "k06-runtime.TestEndReason": {
+    "description": "The reasons of a session, and asked: the agent asked its person something for which the case has no reply. Of a test, failed says that a part of the platform did not do its work\n",
+    "type": "string",
+    "enum": [
+     "done",
+     "failed",
+     "stopped",
+     "killed",
+     "limit",
+     "timeout",
+     "revoked",
+     "feature_off",
+     "left",
+     "asked"
+    ]
    },
    "k06-runtime.Transcript": {
     "description": "Everything the agent did, with its content. There is one only for a test, whose content is test data; no other session shows arguments, parameters or passages (K06 LLD 3.1).\n",
@@ -1795,7 +1885,8 @@
      "flags",
      "steps",
      "models",
-     "cost_cents"
+     "cost_cents",
+     "untested"
     ],
     "additionalProperties": false,
     "properties": {
@@ -1843,6 +1934,14 @@
       "type": "number",
       "minimum": 0,
       "description": "Of all model calls, exact"
+     },
+     "untested": {
+      "description": "What would count for this agent in every other session, and what this test does not show. Only what it came to in this test; empty if there is nothing\n",
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+       "$ref": "#/$defs/k06-runtime.Untested"
+      }
      }
     }
    },
@@ -1861,7 +1960,7 @@
       "minimum": 1
      },
      "kind": {
-      "description": "tool: a call that only reads; action: a declaration to K11",
+      "description": "tool: a call that only reads; action: a declaration to K11; message: a question to the person\n",
       "type": "string",
       "enum": [
        "model",
@@ -1881,8 +1980,22 @@
        "failed"
       ]
      },
+     "error": {
+      "description": "Code of the error with which the step has failed or was refused",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.ProblemCode"
+       }
+      ]
+     },
+     "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000,
+      "description": "What the agent asks the person"
+     },
      "refused_by": {
-      "description": "What refused it: the rule of two, K03, the rulebook of K11, the definition itself, which does not name the tool or the action type, or something else\n",
+      "description": "What refused it: the rule of two, K03, the rulebook of K11, the definition itself, which does not name the tool or the action type, or something else. K03 is not asked in a test, so no test has k03\n",
       "type": "string",
       "enum": [
        "rule_of_two",
@@ -1963,13 +2076,72 @@
         "refused_by"
        ]
       }
+     },
+     {
+      "if": {
+       "properties": {
+        "result": {
+         "const": "failed"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "error"
+       ]
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "kind": {
+         "const": "message"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "question"
+       ]
+      },
+      "else": {
+       "properties": {
+        "question": false
+       }
+      }
      }
     ]
    },
-   "k10-model.ModelId": {
-    "description": "ID of a model in the catalogue, under which K04 admits it too",
+   "k06-runtime.Untested": {
+    "type": "object",
+    "required": [
+     "what"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "what": {
+      "$ref": "#/$defs/k06-runtime.UntestedKind"
+     },
+     "step": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Step for which it would have counted; missing for all"
+     }
+    }
+   },
+   "k06-runtime.UntestedKind": {
+    "description": "access: whether K03 allows an action to the person behind the agent; budget: whether K16 has budget left for it; time and data_class: rules of K11 about the time and about the data class of an action; agent: rules of K11 about one certain agent, because the one in a test has no pseudonym; area_rules: rules and admissions of the area of the agent, when that is not the area for tests; retrieval: which passages K09 finds and lets the person read; skills: skills that the definition names\n",
     "type": "string",
-    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,62}$"
+    "enum": [
+     "access",
+     "budget",
+     "time",
+     "data_class",
+     "agent",
+     "area_rules",
+     "retrieval",
+     "skills"
+    ]
    },
    "op.startTest.201": {
     "$ref": "#/$defs/k06-runtime.Test"

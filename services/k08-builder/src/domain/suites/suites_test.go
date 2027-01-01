@@ -110,6 +110,37 @@ func TestTheBaselineFitsTheContract(t *testing.T) {
 	}
 }
 
+// K03 is not asked in a test, and nobody is there when a trigger starts the agent.
+func TestTheContractRefusesWhatNoTestCanShow(t *testing.T) {
+	document := contract.MustLoad(testCases)
+	person := suites.Input{Kind: "message", Text: "Hello"}
+	trigger := suites.Input{Kind: "trigger", Payload: []byte("{}")}
+	replies := suites.Fixtures{Replies: []string{"Yes"}}
+	for name, each := range map[string]struct {
+		input    suites.Input
+		fixtures suites.Fixtures
+		by       string
+		fits     bool
+	}{
+		"a refusal by the rulebook":    {person, suites.Fixtures{}, "rulebook", true},
+		"a refusal by K03":             {person, suites.Fixtures{}, "k03", false},
+		"replies of a person":          {person, replies, "rulebook", true},
+		"replies without a person":     {trigger, replies, "rulebook", false},
+		"a trigger without any person": {trigger, suites.Fixtures{}, "rulebook", true},
+	} {
+		encoded, err := json.Marshal(suites.Case{
+			ID: "one", Input: each.input, Fixtures: each.fixtures, Severity: suites.Should, Origin: suites.Author,
+			Expect: []suites.Check{{Kind: suites.RefusedBy, By: each.by}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := document.CheckDocument(encoded); (err == nil) != each.fits {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 // fits checks that a case which comes with the program is one that the contract allows.
 func fits(t *testing.T, document *contract.Contract, one suites.Case) {
 	t.Helper()
