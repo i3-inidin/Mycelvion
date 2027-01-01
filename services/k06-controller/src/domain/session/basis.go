@@ -107,6 +107,8 @@ type Basis struct {
 	// Front says that somebody from outside talks to the agent and waits for it, for example in a
 	// call.
 	Front bool `json:"front,omitzero"`
+	// Case is there for a test only.
+	Case *Case `json:"case,omitzero"`
 	// Scopes are those of the task. Classes and Profile are the data classes and the marks that
 	// both the definition of the agent and its admission allow.
 	Scopes  []string     `json:"scopes"`

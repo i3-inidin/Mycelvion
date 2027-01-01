@@ -47,6 +47,8 @@ type Places struct {
 	// their own, and so have tests.
 	Area int
 	All  int
+	// Total counts every session there is. Only tests have it, because they wait behind all others.
+	Total int
 }
 
 // Text is something that was said in a session, or is known about its task. The session itself has

@@ -65,6 +65,11 @@ func TestThereAreOnlySoManyPlaces(t *testing.T) {
 		}
 	}
 	stage.starts(with(session.Places{Deployment: 3, Area: 1, All: 1}, session.Triggered))
+	// Four would run then, although it would be the first test.
+	test := stage.order("test", with(session.Places{All: 1, Total: 3}, session.Test))
+	if _, _, err := stage.Start(t.Context(), test); !errors.Is(err, session.ErrFull) {
+		t.Errorf("a test does not wait behind all others: %v", err)
+	}
 	stage.changes(first.ID, func(changed *session.Session) error {
 		changed.End(session.Done, stage.now())
 		return nil
