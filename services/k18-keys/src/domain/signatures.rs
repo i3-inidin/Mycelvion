@@ -117,7 +117,10 @@ mod tests {
             ..record.clone()
         };
         assert!(!entry(refused).has_made(&claims));
-        let operation = "wrap".to_owned();
-        assert!(!entry(Record { operation, ..record }).has_made(&claims));
+        let other = Record {
+            operation: "wrap".to_owned(),
+            ..record
+        };
+        assert!(!entry(other).has_made(&claims));
     }
 }

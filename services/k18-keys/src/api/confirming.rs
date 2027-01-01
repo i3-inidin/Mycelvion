@@ -40,7 +40,10 @@ struct ConfirmRequest {
 #[derive(Serialize)]
 #[serde(tag = "result", rename_all = "snake_case")]
 enum ConfirmResult {
-    Made { time: Timestamp, journal: JournalRef },
+    Made {
+        time: Timestamp,
+        journal: JournalRef,
+    },
     NotFound,
 }
 

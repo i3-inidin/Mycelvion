@@ -102,5 +102,9 @@ fn sorted(rule: &Rule, mut claims: Vec<Claim>) -> Result<Vec<Claim>, Refusal> {
         };
         sorted.push(claims.swap_remove(place));
     }
-    if claims.is_empty() { Ok(sorted) } else { Err(other) }
+    if claims.is_empty() {
+        Ok(sorted)
+    } else {
+        Err(other)
+    }
 }

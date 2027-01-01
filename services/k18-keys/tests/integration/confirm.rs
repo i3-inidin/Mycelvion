@@ -60,7 +60,7 @@ async fn locked(bench: &Bench) -> Vec<(String, bool)> {
 async fn a_locked_key_is_known_and_its_signatures_are_confirmed() {
     let bench = Bench::new(None).await;
     let (signed, mut claims) = checkpoint(&bench, b"tree").await;
-    assert!(locked(&bench).await.is_empty());
+    assert_eq!(locked(&bench).await, [] as [(String, bool); 0]);
     let published = async || {
         let keys = bench.facade.verification_keys(PURPOSE, None).await;
         let keys = keys.unwrap();
