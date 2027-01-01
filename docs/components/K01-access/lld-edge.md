@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.22 |
+| **Status** | Draft |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
@@ -260,7 +260,7 @@ For the first three:
 
 For what the IDM pushes, which goes to another unit of K02, `k02-directory`:
 
-- K02 gets the path, the body, the parameters that the contract names, and the token of the IDM. Only K02 can check this token (K02 LLD part 1, 6.1). K01 only wants to see that there is one, and it logs no value of it.
+- K02 gets the path, the body, the parameters that the contract names, and the token of the IDM. Only K02 can check this token (K02 LLD part 6, 6.1). K01 only wants to see that there is one, and it logs no value of it.
 - The IDM gets the answer of K02 as it is, also a refusal, because K02 writes it for the administrator of the IDM. What K01 itself has to say has the form of RFC 7644 as well. Where the contract has no such answer, it is a problem as in section 4.
 - **It also works during a halt,** as K02 does (K02 LLD part 1, 7.4): whoever has left must lose their rights at once.
 - Who wants to let in only the addresses of the IDM does so in front of K01, because K01 keeps no addresses of callers.

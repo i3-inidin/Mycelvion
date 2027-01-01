@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Status** | Draft |
 | **Build stage** | 1 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K15, 7.1, I-12; [ADR-0009](../../decisions/ADR-0009.md); [K18 LLD](../K18-keys-package-operations/lld.md) (operations), [K05 LLD](../K05-assistant/lld.md) |
 | **LLD** | [lld.md](lld.md) |

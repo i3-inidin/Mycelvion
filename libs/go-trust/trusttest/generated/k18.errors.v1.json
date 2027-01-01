@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k18-errors.yaml by tools/contracts/generate.py",
  "contract": "k18.errors.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "all"
  ],
@@ -100,6 +100,15 @@
    "evidence": true,
    "person_message": "check_input",
    "admin_message": "The phrase, the warning or the person is not the one the activation was prepared with or needs; the detail names which. The third refusal ends the preparation.",
+   "alert": "none"
+  },
+  {
+   "code": "conflict.changed_meanwhile",
+   "status": 409,
+   "title": "Changed by somebody else meanwhile",
+   "reaction": "abort",
+   "person_message": "changed_meanwhile",
+   "admin_message": "Since the person looked at the secret, somebody else has stored a value or destroyed the one in force, so the new value was not stored. The person looks at the secret again and decides anew. No other action.",
    "alert": "none"
   },
   {

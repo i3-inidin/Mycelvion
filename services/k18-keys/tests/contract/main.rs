@@ -23,7 +23,7 @@ const NO_JOURNAL: &str = "k18.halted.journal";
 const NOT_COMPARED: &str = "k18.halted.evidence";
 
 /// One request for every operation of the contract, and what it is answered with.
-const REQUESTS: [(&str, &str, &str, &str); 11] = [
+const REQUESTS: [(&str, &str, &str, &str); 13] = [
     (
         "POST",
         "/v1/sign",
@@ -66,6 +66,17 @@ const REQUESTS: [(&str, &str, &str, &str); 11] = [
     ("GET", "/v1/health", "", "halted"),
     ("GET", "/v1/jwks/k19.action-token", "", NOT_COMPARED),
     ("GET", "/.well-known/jwks.json", "", NOT_COMPARED),
+    ("GET", "/v1/jwks/k13.checkpoint/locked", "", NO_JOURNAL),
+    (
+        "POST",
+        "/v1/signatures/confirm",
+        r#"{"purpose": "k13.checkpoint", "signatures": [{"key": "k13.checkpoint/classical@1",
+            "input":
+                "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "signature":
+                "sha256:0000000000000000000000000000000000000000000000000000000000000000"}]}"#,
+        NO_JOURNAL,
+    ),
 ];
 
 /// Returns the server of the unit without anything around it.
@@ -135,5 +146,28 @@ async fn only_consumers_of_the_contract_are_let_in() {
         // K22 has keys of its own: it starts before K18 (I-23).
         let stranger = said(&server, Some("k22"), request).await;
         assert_eq!([nobody, stranger], expected, "{method} {path}");
+    }
+}
+
+#[tokio::test]
+async fn a_signature_that_the_journal_cannot_have_is_refused_by_the_contract() {
+    let server = server();
+    let of = |algorithm: &str, digits| format!("{algorithm}:{}", "0".repeat(digits));
+    let (short, whole) = (&of("sha256", 1), &of("sha256", 64));
+    let (longer, longest) = (&of("sha384", 96), &of("sha512", 128));
+    for (input, signature, expected) in [
+        (short, whole, "k18.invalid.request"),
+        (whole, short, "k18.invalid.request"),
+        (longest, whole, "k18.invalid.request"),
+        (whole, longer, "k18.invalid.request"),
+        (longer, whole, NO_JOURNAL),
+    ] {
+        let body = format!(
+            r#"{{"purpose": "k13.checkpoint", "signatures": [{{"key": "k13.checkpoint/classical@1",
+                "input": "{input}", "signature": "{signature}"}}]}}"#
+        );
+        let request = ("POST", "/v1/signatures/confirm", body.as_str(), "");
+        let said = said(&server, Some("k13"), request).await;
+        assert_eq!(said, expected, "{input} {signature}");
     }
 }

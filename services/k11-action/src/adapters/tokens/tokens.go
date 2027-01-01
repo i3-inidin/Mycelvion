@@ -108,6 +108,11 @@ func (t *Tokens) refusal(err error) error {
 		return err
 	}
 	_, reason, _ := strings.Cut(received.Code, ".")
+	// K19 has no reason of its own to deny an action: it names the entry of K03 then. With an origin somebody has
+	// refused a question of K19, and its entry is about that.
+	if reason == "forbidden.denied" && received.Origin == nil && received.Evidence != nil {
+		return &declaration.DeniedError{Access: *received.Evidence, Cause: err}
+	}
 	if meaning, known := meanings[reason]; known {
 		return fmt.Errorf("%w: %w", meaning, err)
 	}
