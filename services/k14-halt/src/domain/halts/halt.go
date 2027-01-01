@@ -78,9 +78,10 @@ type Halt struct {
 	State     Phase            `json:"state"`
 	Authors   []wire.Pseudonym `json:"authors"`
 	Created   wire.Timestamp   `json:"created"`
-	// Revision is another one whenever the halt has changed its state. Whoever confirms or releases a halt
-	// says which one they have seen.
-	Revision int `json:"revision"`
+	// Revision is another one whenever the halt has changed, also when somebody has agreed to its release.
+	// Whoever confirms or releases a halt says which one they have seen. The book counts the changes instead
+	// (Record.Changes), so it is empty there.
+	Revision int `json:"revision,omitzero"`
 	// Since is when the halt came into force, the last time if it has come back. Returned says why it did.
 	Since            wire.Timestamp `json:"since,omitzero"`
 	Returned         *Return        `json:"returned,omitzero"`

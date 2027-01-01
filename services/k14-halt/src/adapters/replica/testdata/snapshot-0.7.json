@@ -1,0 +1,304 @@
+{
+  "position": 7,
+  "book": {
+    "version": 1797325560000,
+    "records": [
+      {
+        "id": "019b2000-0000-7000-8000-000000000001",
+        "scope": "tool",
+        "target": "mail-gateway",
+        "effect": "stop",
+        "reason": {
+          "code": "incident",
+          "text": "it sends offers twice"
+        },
+        "authors": [
+          "p-aaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "created": "2026-12-15T09:01:00.000Z",
+        "origin": {
+          "run": "019b2000-0000-7000-8000-000000000103",
+          "purpose": "operations"
+        },
+        "changes": 3,
+        "revoke": true,
+        "state": "active",
+        "since": "2026-12-15T09:06:00.000Z",
+        "follow_ups": [
+          {
+            "component": "k19"
+          }
+        ]
+      },
+      {
+        "id": "019b2000-0000-7000-8000-000000000002",
+        "scope": "installation",
+        "effect": "stop",
+        "reason": {
+          "code": "incident",
+          "text": "nobody knows where the offers come from"
+        },
+        "authors": [
+          "p-aaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "p-bbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ],
+        "created": "2026-12-15T09:02:00.000Z",
+        "origin": {
+          "run": "019b2000-0000-7000-8000-000000000105",
+          "purpose": "operations"
+        },
+        "changes": 2,
+        "revoke": true,
+        "state": "active",
+        "since": "2026-12-15T09:02:30.000Z",
+        "follow_ups": [
+          {
+            "component": "k19"
+          }
+        ]
+      },
+      {
+        "id": "019b2000-0000-7000-8000-000000000003",
+        "scope": "tool",
+        "target": "mail-gateway",
+        "effect": "stop",
+        "reason": {
+          "code": "incident",
+          "text": "it sends them again"
+        },
+        "authors": [
+          "p-aaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "created": "2026-12-15T09:06:00.000Z",
+        "origin": {
+          "run": "019b2000-0000-7000-8000-00000000010b",
+          "purpose": "operations"
+        },
+        "changes": 1,
+        "revoke": true,
+        "state": "active",
+        "since": "2026-12-15T09:06:00.000Z",
+        "follow_ups": [
+          {
+            "component": "k19"
+          }
+        ]
+      }
+    ],
+    "used": {
+      "k01/p-aaaaaaaaaaaaaaaaaaaaaaaaaa/019b2000-0000-7000-8000-000000000001": {
+        "halt": "019b2000-0000-7000-8000-000000000001",
+        "content": "sha256:0de40288f8131c3c149ce6a15a2514e2f4bf8bb437d6debaba7807f200e52d19",
+        "at": "2026-12-15T09:01:00.000Z"
+      },
+      "k01/p-aaaaaaaaaaaaaaaaaaaaaaaaaa/019b2000-0000-7000-8000-000000000002": {
+        "halt": "019b2000-0000-7000-8000-000000000002",
+        "content": "sha256:565a46da6e429f56dbe22bd5bf43749ca511395ab10ac0725c7f58ae44c38de0",
+        "at": "2026-12-15T09:02:00.000Z"
+      },
+      "k01/p-aaaaaaaaaaaaaaaaaaaaaaaaaa/019b2000-0000-7000-8000-000000000003": {
+        "halt": "019b2000-0000-7000-8000-000000000003",
+        "content": "sha256:ced03203b8bc9ab932e7d1ff7885de9ee39acd4725b912b20f2584e69a191dbf",
+        "at": "2026-12-15T09:06:00.000Z"
+      }
+    },
+    "roles": {
+      "p-aaaaaaaaaaaaaaaaaaaaaaaaaa/sales/tool": {
+        "decision": "019b2000-0000-7000-8000-00000000010c",
+        "decided": "2026-12-15T09:06:00.000Z"
+      },
+      "p-aaaaaaaaaaaaaaaaaaaaaaaaaa/sales/installation": {
+        "decision": "019b2000-0000-7000-8000-000000000106",
+        "decided": "2026-12-15T09:02:00.000Z"
+      },
+      "p-bbbbbbbbbbbbbbbbbbbbbbbbbb/sales/installation": {
+        "decision": "019b2000-0000-7000-8000-000000000108",
+        "decided": "2026-12-15T09:02:30.000Z"
+      }
+    },
+    "journal": [
+      {
+        "key": "019b2000-0000-7000-8000-000000000001/1",
+        "at": "2026-12-15T09:01:00.000Z",
+        "origin": {
+          "run": "019b2000-0000-7000-8000-000000000103",
+          "purpose": "operations"
+        },
+        "principal": "p-aaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "halt": {
+          "halt": "019b2000-0000-7000-8000-000000000001",
+          "change": "active",
+          "at": "2026-12-15T09:01:00.000Z",
+          "scope": "tool",
+          "target": "mail-gateway",
+          "effect": "stop",
+          "reason": "incident",
+          "reason_hash": "sha256:0f66c26ce367d5af4ce906ffa70a62576d9a16a32814e04d5fd6bf6928b80b2d",
+          "authority": "decision",
+          "decision": "019b2000-0000-7000-8000-000000000104"
+        }
+      },
+      {
+        "key": "019b2000-0000-7000-8000-000000000002/1",
+        "at": "2026-12-15T09:02:00.000Z",
+        "origin": {
+          "run": "019b2000-0000-7000-8000-000000000105",
+          "purpose": "operations"
+        },
+        "principal": "p-aaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "halt": {
+          "halt": "019b2000-0000-7000-8000-000000000002",
+          "change": "ordered",
+          "at": "2026-12-15T09:02:00.000Z",
+          "scope": "installation",
+          "effect": "stop",
+          "reason": "incident",
+          "reason_hash": "sha256:43aaf66db3d1f303e3b64b1279a54f735cc84ec1bc7041712069bcbb33b45409",
+          "authority": "decision",
+          "decision": "019b2000-0000-7000-8000-000000000106"
+        }
+      },
+      {
+        "key": "019b2000-0000-7000-8000-000000000002/2",
+        "at": "2026-12-15T09:02:30.000Z",
+        "origin": {
+          "run": "019b2000-0000-7000-8000-000000000107",
+          "purpose": "operations"
+        },
+        "principal": "p-bbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "halt": {
+          "halt": "019b2000-0000-7000-8000-000000000002",
+          "change": "active",
+          "at": "2026-12-15T09:02:30.000Z",
+          "scope": "installation",
+          "effect": "stop",
+          "reason": "incident",
+          "reason_hash": "sha256:43aaf66db3d1f303e3b64b1279a54f735cc84ec1bc7041712069bcbb33b45409",
+          "second_person": true,
+          "authority": "decision",
+          "decision": "019b2000-0000-7000-8000-000000000108"
+        }
+      },
+      {
+        "key": "019b2000-0000-7000-8000-000000000001/2",
+        "at": "2026-12-15T09:05:00.000Z",
+        "origin": {
+          "run": "019b2000-0000-7000-8000-000000000109",
+          "purpose": "operations"
+        },
+        "principal": "p-bbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "release": {
+          "halt": "019b2000-0000-7000-8000-000000000001",
+          "at": "2026-12-15T09:05:00.000Z",
+          "change": "observation",
+          "observation_until": "2026-12-15T09:20:00.000Z",
+          "justification_hash": "sha256:b22f2243f739d0798f0cdd93916c53d96182d544d633c318706e0f4883fe194e",
+          "statement_hash": "sha256:bc3bbdc04f4bdcfcefb1fed2d30ae6ca3d5918010c5c6b1039038a3bb6858562",
+          "decision": "019b2000-0000-7000-8000-00000000010a"
+        }
+      },
+      {
+        "key": "019b2000-0000-7000-8000-000000000003/1",
+        "at": "2026-12-15T09:06:00.000Z",
+        "origin": {
+          "run": "019b2000-0000-7000-8000-00000000010b",
+          "purpose": "operations"
+        },
+        "principal": "p-aaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "halt": {
+          "halt": "019b2000-0000-7000-8000-000000000003",
+          "change": "active",
+          "at": "2026-12-15T09:06:00.000Z",
+          "scope": "tool",
+          "target": "mail-gateway",
+          "effect": "stop",
+          "reason": "incident",
+          "reason_hash": "sha256:b3283580018bbd17f0564606e4460389cbe96c76b34b569371c243429dce3748",
+          "authority": "decision",
+          "decision": "019b2000-0000-7000-8000-00000000010c"
+        }
+      },
+      {
+        "key": "019b2000-0000-7000-8000-000000000001/3",
+        "at": "2026-12-15T09:06:00.000Z",
+        "origin": {
+          "run": "019b2000-0000-7000-8000-00000000010b",
+          "purpose": "operations"
+        },
+        "principal": "s-k14",
+        "halt": {
+          "halt": "019b2000-0000-7000-8000-000000000001",
+          "change": "returned",
+          "at": "2026-12-15T09:06:00.000Z",
+          "scope": "tool",
+          "target": "mail-gateway",
+          "effect": "stop",
+          "reason": "incident",
+          "reason_hash": "sha256:0f66c26ce367d5af4ce906ffa70a62576d9a16a32814e04d5fd6bf6928b80b2d",
+          "authority": "watcher"
+        }
+      }
+    ],
+    "events": [
+      {
+        "id": "01a278ef-04e0-76f6-b1ed-8c84cb7e56cd",
+        "kind": "k14.halted",
+        "at": "2026-12-15T09:01:00.000Z",
+        "data": {
+          "halt": "019b2000-0000-7000-8000-000000000001",
+          "scope": "tool",
+          "target": "mail-gateway",
+          "effect": "stop",
+          "reason": "incident"
+        }
+      },
+      {
+        "id": "01a278f0-6470-7e79-8b35-dc64a5cdb39b",
+        "kind": "k14.halted",
+        "at": "2026-12-15T09:02:30.000Z",
+        "data": {
+          "halt": "019b2000-0000-7000-8000-000000000002",
+          "scope": "installation",
+          "effect": "stop",
+          "reason": "incident"
+        }
+      },
+      {
+        "id": "01a278f2-ae60-71bc-b900-8fb689906310",
+        "kind": "k14.released",
+        "at": "2026-12-15T09:05:00.000Z",
+        "data": {
+          "halt": "019b2000-0000-7000-8000-000000000001",
+          "observation_until": "2026-12-15T09:20:00.000Z"
+        }
+      },
+      {
+        "id": "01a278f3-98c0-72bb-a98e-2700f00a1a89",
+        "kind": "k14.halted",
+        "at": "2026-12-15T09:06:00.000Z",
+        "data": {
+          "halt": "019b2000-0000-7000-8000-000000000003",
+          "scope": "tool",
+          "target": "mail-gateway",
+          "effect": "stop",
+          "reason": "incident"
+        }
+      },
+      {
+        "id": "01a278f3-98c0-7621-a826-36180f739fc8",
+        "kind": "k14.halted",
+        "at": "2026-12-15T09:06:00.000Z",
+        "data": {
+          "halt": "019b2000-0000-7000-8000-000000000001",
+          "scope": "tool",
+          "target": "mail-gateway",
+          "effect": "stop",
+          "reason": "incident",
+          "returned": true
+        }
+      }
+    ],
+    "last": "2026-12-15T09:06:00.000Z",
+    "founded": "2026-12-15T09:00:00.000Z"
+  }
+}
