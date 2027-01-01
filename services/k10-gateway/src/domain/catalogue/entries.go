@@ -3,6 +3,7 @@
 package catalogue
 
 import (
+	"cmp"
 	"math"
 	"net/url"
 	"strings"
@@ -59,12 +60,22 @@ func (p Provider) fault() string {
 		return "endpoint is not the https address of a host"
 	case p.Program != "" && p.Location != local:
 		return "a program of the installation has the location local"
+	case p.Program == "" && p.Location == local:
+		return "a provider with the location local names the program of the installation in front of it"
 	case p.Program != "" && p.CredentialRef != "":
 		return "a program of the installation gets no credential"
 	case p.Program == "" && p.CredentialRef == "" && p.Family != compatible:
 		return "a provider of this family needs credential_ref"
 	}
 	return ""
+}
+
+// fixed returns what makes the provider the one that it is, by the names of the fields. Whoever admits its
+// models in K04 has judged this.
+func (p Provider) fixed() [][2]string {
+	return [][2]string{
+		{"endpoint", p.Endpoint}, {"program", p.Program}, {"family", p.Family}, {"location", p.Location},
+	}
 }
 
 // Prices are in cents of a euro. A pointer is nil when the administrator gave no price.
@@ -142,6 +153,23 @@ func (m Model) fault() string {
 	for _, capability := range m.Capabilities {
 		if price, name := m.Prices.of(capability); price == nil {
 			return "the capability " + capability + " needs the price " + name
+		}
+	}
+	return ""
+}
+
+// fixed returns what makes the model the one that it is, by the names of the fields.
+func (m Model) fixed() [][2]string {
+	return [][2]string{
+		{"provider", m.Provider}, {"provider_model", cmp.Or(m.ProviderModel, m.ID)}, {"version", m.Version},
+	}
+}
+
+// replaced returns the name of the first field that makes another provider or model of an entry, or nothing.
+func replaced(before, next [][2]string) string {
+	for index, field := range before {
+		if field != next[index] {
+			return field[0]
 		}
 	}
 	return ""
