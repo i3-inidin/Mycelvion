@@ -4,6 +4,7 @@ package register
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/outbox"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-checkpoint/src/domain/checkpoints"
 	"github.com/i3-inidin/Mycelvion/services/k13-checkpoint/src/domain/stamps"
@@ -29,9 +31,29 @@ func (r *Register) Stamps() *Stamps {
 	return &Stamps{r.store}
 }
 
-// Relay returns who sends the entries that came with a change.
-func (s *Stamps) Relay(log *slog.Logger, send func(context.Context, outbox.Message) error) *outbox.Relay {
-	return outbox.NewRelay(s.store, log, send)
+// Send gives an entry to the evidence chain. The identifier stays the same when it is sent again.
+type Send func(ctx context.Context, id wire.ID, entry stamps.Entry) error
+
+// keptEntry is an entry in the outbox, whose kind is the type of the entry. It is sent with the version with which it
+// was made (K13 LLD 2.2).
+type keptEntry struct {
+	Version int            `json:"version"`
+	Fields  jsontext.Value `json:"fields"`
+}
+
+// Relay returns who sends the entries that came with a change. An entry without a version comes from a release that
+// kept the fields alone.
+func (s *Stamps) Relay(log *slog.Logger, send Send) *outbox.Relay {
+	return outbox.NewRelay(s.store, log, func(ctx context.Context, message outbox.Message) error {
+		var entry keptEntry
+		if err := json.Unmarshal(message.Content, &entry); err != nil {
+			return fmt.Errorf("entry %s in the outbox: %w", message.Kind, err)
+		}
+		if entry.Version == 0 {
+			entry.Fields = message.Content
+		}
+		return send(ctx, message.ID, stamps.Entry{Type: message.Kind, Version: entry.Version, Fields: entry.Fields})
+	})
 }
 
 // State implements stamps.Register.
@@ -166,7 +188,15 @@ func (s *Stamps) Begin(ctx context.Context, gap stamps.Gap, entries ...stamps.En
 // put leaves entries for the relay.
 func put(ctx context.Context, tx pgx.Tx, entries []stamps.Entry) error {
 	for _, entry := range entries {
-		content, err := json.Marshal(entry.Fields)
+		kind, known := evidence.Types.EvidenceType(entry.Type)
+		if !known {
+			return fmt.Errorf("there is no evidence type %s", entry.Type)
+		}
+		fields, err := json.Marshal(entry.Fields)
+		if err != nil {
+			return fmt.Errorf("write entry %s: %w", entry.Type, err)
+		}
+		content, err := json.Marshal(keptEntry{kind.Version, fields})
 		if err != nil {
 			return fmt.Errorf("write entry %s: %w", entry.Type, err)
 		}

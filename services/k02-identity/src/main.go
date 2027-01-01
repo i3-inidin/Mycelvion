@@ -201,7 +201,7 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	maps.Copy(handlers, api.Lookups(made.issuers(), made.people))
 	maps.Copy(handlers, api.Tokens(issuer, made.tokenKeys))
 	maps.Copy(handlers, api.ClientKeys(made.clientKeys))
-	maps.Copy(handlers, api.SignIn(made.provider(), base.Log))
+	maps.Copy(handlers, api.SignIn(made.provider(base.Health), base.Log))
 	maps.Copy(handlers, api.Sessions(made.sessions))
 	maps.Copy(handlers, api.Discovery(made.address))
 	return base.Serve(server.Settings{

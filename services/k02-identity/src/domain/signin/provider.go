@@ -101,11 +101,12 @@ type Settings struct {
 // Provider leads people through their IDM and back to the client.
 type Provider struct {
 	settings Settings
+	troubles troubles
 }
 
 // NewProvider returns a provider.
 func NewProvider(settings Settings) *Provider {
-	return &Provider{settings}
+	return &Provider{settings: settings, troubles: troubles{last: map[string]trouble{}}}
 }
 
 // Step is where the browser of a person goes next.
@@ -232,6 +233,8 @@ func (p *Provider) end(step *Step, request Request, err error) (*Step, error) {
 	switch {
 	case errors.As(err, &refusal):
 		answer.Set("error", refusal.answer())
+	case errors.Is(err, ErrNotAccepted):
+		answer.Set("error", serverError) // trying again does not help, an administrator has to look at the connection
 	case !passes(err):
 		return nil, err
 	case isHalt(err):

@@ -22,3 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Obligations with the operation `listObligations`: acknowledge an incident, resolve an execution, reassign an agent, confirm a passed revalidation. What nobody has done in time is an incident. When an agent gets other people, its open incidents are theirs.
 - Revalidation by rule or because a person asks for it: K04 is asked to block the agent, and the incident follows what K04 reports. Contracts `k21.incidents.v1` 0.4 (entry of the agent), `k21.report.v1` 0.2.1, `k21.errors.v1` 0.3 (an agent without an entry).
 - An agent that K04 rightly does not block is no incident of its own: one that is not admitted does not run, and one from outside the platform has no tests. The incident says which it was. Somebody can ask for a revalidation again only after it has failed, because K04 takes an incident once. Contracts `k04.registry.v1` 0.8 (origin in the check of an admission), `k21.errors.v1` 0.4, `k21.incidents.v1` 0.4.1, `k21.report.v1` 0.2.2.
+
+### Fixed
+
+- An entry that waits for K13 during an update of the unit is sent with the version of its type with which it was made. Before, it got the number of the new version, whose fields it does not have.

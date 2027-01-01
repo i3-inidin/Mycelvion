@@ -9,8 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint/checkpointtest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/outbox"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-checkpoint/src/domain/checkpoints"
 	"github.com/i3-inidin/Mycelvion/services/k13-checkpoint/src/domain/stamps"
@@ -64,8 +67,8 @@ func (s *Stamps) state(t *testing.T) stamps.State {
 // written returns the entries that wait for the evidence chain, and removes them.
 func (s *Stamps) written(t *testing.T) (entries []string) {
 	t.Helper()
-	relay := s.Relay(slog.New(slog.DiscardHandler), func(_ context.Context, message outbox.Message) error {
-		entries = append(entries, message.Kind+" "+string(message.Content))
+	relay := s.Relay(slog.New(slog.DiscardHandler), func(_ context.Context, _ wire.ID, entry stamps.Entry) error {
+		entries = append(entries, fmt.Sprintf("%s@%d %s", entry.Type, entry.Version, entry.Fields))
 		return nil
 	})
 	if err := relay.Flush(t.Context()); err != nil {
@@ -116,7 +119,21 @@ func TestATimeStampCoversWhatWasBefore(t *testing.T) {
 	if err != nil || added {
 		t.Errorf("the same once more: %t, %v", added, err)
 	}
-	if entries := kept.written(t); !slices.Equal(entries, []string{`k13.timestamp {"size":5}`}) {
+	if entries := kept.written(t); !slices.Equal(entries, []string{`k13.timestamp@2 {"size":5}`}) {
+		t.Errorf("entries %q", entries)
+	}
+}
+
+func TestAnEntryOfAnOlderReleaseIsSentWithoutAVersion(t *testing.T) {
+	kept := open(t).Stamps()
+	err := kept.store.Write(t.Context(), func(tx pgx.Tx) error {
+		old := outbox.Message{ID: wire.NewID(), Kind: "k13.timestamp", Content: []byte(`{"size":5}`)}
+		return outbox.Put(t.Context(), tx, old)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entries := kept.written(t); !slices.Equal(entries, []string{`k13.timestamp@0 {"size":5}`}) {
 		t.Errorf("entries %q", entries)
 	}
 }
@@ -160,8 +177,29 @@ func TestATimeStampEndsTheGap(t *testing.T) {
 	if err := kept.Begin(t.Context(), gap); err != nil {
 		t.Errorf("another gap: %v", err)
 	}
-	entry := `system.timestamp.gap {"from":"2026-12-30T12:00:00.000Z","reason":"provider_outage"}`
+	entry := `system.timestamp.gap@1 {"from":"2026-12-30T12:00:00.000Z","reason":"provider_outage"}`
 	if entries := kept.written(t); !slices.Equal(entries, []string{entry}) {
+		t.Errorf("entries %q", entries)
+	}
+}
+
+// The unit was updated while an entry waited, and the type has another version now.
+func TestAnEntryThatHasWaitedKeepsItsVersion(t *testing.T) {
+	register := open(t)
+	kept := register.Stamps()
+	register.with(t, 1, 5)
+	entry := stamps.Entry{Type: "k13.timestamp", Fields: map[string]int{"size": 5}}
+	if _, err := kept.Add(t.Context(), over(1, 5), entry); err != nil {
+		t.Fatal(err)
+	}
+	err := kept.store.Write(t.Context(), func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), trusttest.Aged)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entries := kept.written(t); !slices.Equal(entries, []string{`k13.timestamp@1 {"size":5}`}) {
 		t.Errorf("entries %q", entries)
 	}
 }
