@@ -16,6 +16,8 @@ const (
 	TaskEnded         Reason = "conflict.task_ended"
 	BindingChanged    Reason = "conflict.binding_changed"
 	FourEyes          Reason = "forbidden.four_eyes"
+	// ActionDenied ends a run: K11 does not allow an action of it.
+	ActionDenied Reason = "forbidden.action_denied"
 )
 
 // Refusal is the answer to a request that the rules do not allow. The detail is for the caller.

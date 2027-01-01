@@ -731,7 +731,7 @@
   },
   {
    "type": "k07.run",
-   "version": 2,
+   "version": 3,
    "writers": [
     "k07"
    ],
@@ -4071,6 +4071,18 @@
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
      },
      "origin": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "refused_by": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "refused_step": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "refused_reason": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
      }

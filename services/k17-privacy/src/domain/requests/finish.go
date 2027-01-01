@@ -8,8 +8,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
-// soon is how long a finished request may wait for its proof package before people are told. The evidence
-// chain gets a checkpoint every minute (K13 LLD 4.1).
+// soon is how long a finished request may wait for its proof package, and a destroyed ring for its entry in the
+// evidence chain, before people are told. The chain gets a checkpoint every minute (K13 LLD 4.1), and K18 tries again
+// as often.
 const soon = time.Hour
 
 // Finished says whether only the proof package is missing: every holder has confirmed, the controller has
