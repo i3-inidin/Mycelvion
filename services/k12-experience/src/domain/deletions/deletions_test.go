@@ -65,6 +65,13 @@ func TestTheProofOfAStepIsAlwaysTheSame(t *testing.T) {
 	if other.Key == first.Key || deletions.Run(other) == deletions.Run(first) {
 		t.Error("another step has the same entry or the same run")
 	}
+	store := deletions.Erased(object, nil, []byte("one"))
+	if deletions.Erased(object, nil, []byte("one")).Key != store.Key {
+		t.Error("the repeat of an erasure has an entry of its own")
+	}
+	if deletions.Erased(object, nil, []byte("two")).Key == store.Key {
+		t.Error("a store that was begun during an erasure ends without a proof of its own")
+	}
 	updated(t)
 	if later := deletions.Proof(deletions.Original, object, records); later.Key == first.Key ||
 		deletions.Run(later) == deletions.Run(first) || later.Version == first.Version {

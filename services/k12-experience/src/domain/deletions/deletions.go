@@ -37,11 +37,12 @@ func Proof(cause string, object wire.ID, records []wire.ID) evidence.Entry {
 }
 
 // Erased returns the entry about a step of an erasure that a person has asked for. It names the request
-// and never the person.
-func Erased(request wire.ID, records []wire.ID, personal bool) evidence.Entry {
+// and never the person. The store is the wrapped key of their personal store, or nil when there is none. Somebody can
+// begin another store while the request goes on, and its end is a step of its own.
+func Erased(request wire.ID, records []wire.ID, store []byte) evidence.Entry {
 	return proof(map[string]any{
-		"cause": Erasure, "request": request, "records": len(records), "personal_store": personal,
-	}, records)
+		"cause": Erasure, "request": request, "records": len(records), "personal_store": store != nil,
+	}, records, store)
 }
 
 // Ended returns the entry about records whose time is over.
@@ -52,21 +53,21 @@ func Ended(records []wire.ID) evidence.Entry {
 // Left returns the entry about the personal store of somebody who has left. It names the process with
 // which K18 destroys their ring, and never the person.
 func Left(process wire.ID) evidence.Entry {
-	return proof(map[string]any{"cause": Leaving, "request": process, "personal_store": true}, nil)
+	return proof(map[string]any{"cause": Leaving, "request": process, "personal_store": true})
 }
 
 // kind is the type of every entry about a deletion.
 const kind = "l.deletion"
 
-// proof returns an entry whose key stands for its fields and for the records behind them. It stands for the version
-// of the type as well: K13 refuses a repeat in another one, so a step that is repeated after an update can have a
+// proof returns an entry whose key stands for its fields and for what is behind them. It stands for the version of
+// the type as well: K13 refuses a repeat in another one, so a step that is repeated after an update can have a
 // second entry, but is never refused.
-func proof(fields map[string]any, records []wire.ID) evidence.Entry {
+func proof(fields map[string]any, behind ...any) evidence.Entry {
 	version := 0
 	if current, known := evidence.Types.EvidenceType(kind); known {
 		version = current.Version
 	}
-	step := sha256.Sum256(fmt.Append(nil, kind, "@", version, " ", fields, records))
+	step := sha256.Sum256(fmt.Append(nil, kind, "@", version, " ", fields, behind))
 	return evidence.Entry{Type: kind, Version: version, Key: hex.EncodeToString(step[:]), Fields: fields}
 }
 
