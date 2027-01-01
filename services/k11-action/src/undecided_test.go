@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"encoding/json/jsontext"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -144,6 +145,38 @@ func TestAnAttemptIsDecidedOnlyOnceAtATime(t *testing.T) {
 	}
 	if orders := s.tokens.Orders(); len(orders) != 1 {
 		t.Errorf("K19 has given %d tokens", len(orders))
+	}
+}
+
+// What nobody could send gets no token, no room in the limits and no question to a person. The agent can declare
+// something else in the same attempt.
+func TestWhatCannotBeSentIsNotAllowed(t *testing.T) {
+	s := start(t)
+	for _, why := range []string{"invalid.parameters", "unavailable.not_built", "unavailable.target"} {
+		for _, mail := range []string{lunch, agreement} {
+			by := s.first()
+			s.mail.Fail("checkTool", why)
+			if _, refused := s.declare(by, by.mail(mail)); refused != why {
+				t.Errorf("declared: %q instead of %q", refused, why)
+			}
+			if _, refused := s.try("k07", nil, preview(mail)); refused != why {
+				t.Errorf("tried: %q instead of %q", refused, why)
+			}
+			if held := s.budget.Held(); len(held) != 0 {
+				t.Errorf("%s, and K16 holds %v", why, held)
+			}
+			s.mail.Fail("checkTool", "")
+			made := s.allowed(by, by.mail(lunch))
+			if _, refused := s.about(by, "withdrawDeclaration", made.ID); refused != "" {
+				t.Errorf("withdrawn: %q", refused)
+			}
+		}
+	}
+	if sent := s.mail.Sent(); len(sent) != 0 {
+		t.Errorf("the adapter has got %+v", sent)
+	}
+	if asked := s.fields("h.decision", "result"); slices.Contains(asked, any("refer")) {
+		t.Error("a person is asked about what nobody can send")
 	}
 }
 

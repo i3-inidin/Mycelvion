@@ -9,12 +9,14 @@ import type { PersonMessage } from "@mycelvion/problem";
  * somebody has signed in anew since this page was opened, and reload when this page and the
  * platform do not understand each other. Four are about halts, where people have to know more
  * exactly what holds: nobody knows what is halted, nobody can decide who may do what, the halt is
- * in another state, and there are too many of them.
+ * in another state, and there are too many of them. With other_area the page shows another area
+ * than the one in which the person is by now.
  */
 export type TroubleText =
   | PersonMessage
   | "no_connection"
   | "other_session"
+  | "other_area"
   | "reload"
   | "halts_unknown"
   | "undecided"

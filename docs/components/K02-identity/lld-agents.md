@@ -28,7 +28,9 @@ An agent must never depend on one person's employment to stop safely, nor run on
 - The agent is `active` in the area of the token. If it has a service account, only the owner of this account delegates ([part 3](lld-service-accounts.md), 4).
 - Every scope is covered by one that the agent is allowed. A scope covers itself, and one for the knowledge of the area covers the same mode for each of its spaces: `read:knowledge` covers `read:space/<id>`. K02 knows nothing else about what a resource contains.
 - The autonomy is at most the agent's ceiling and that of the area.
-- There is a reason: a short code, which is in the evidence, and words if the person likes, which only they see and which their erasure removes.
+- There is a reason: a short code, which is in the evidence, and words if the person likes, which only they see and which their erasure removes. In the database the words are sealed; the answer to the creation leaves them out, because it is kept for a repeat of the request.
+
+An agent that is not `active` does not exist for anybody but those who answer for it (4). A scope that is not covered, more autonomy or a longer time than allowed, or a beginning (`valid_from`) that is over by more than 30 s is `400 k02.invalid.delegation`; the detail names the rule.
 
 The person's own confirmation is sufficient; no second person is involved. Other kinds of delegation (on behalf of someone else, by an administrator, agent to agent) do not exist.
 
@@ -50,7 +52,7 @@ A delegation ends after 90 days at the latest; an area can allow less (4).
 
 **Review.** At `review_due` the person confirms a standing delegation, again with a fresh sign-in: every 30 days, or every 7 days if the IDM does not tell K02 who has left (class B, [part 6](lld-provisioning.md), 6.3). Without the confirmation it stops working; it is never extended silently. All delegations of a person that are due within the next 7 days are reviewed together in one fresh sign-in (`POST /api/v1/me/delegations/reviews`); each is confirmed or ended individually and evidenced on its own.
 
-**Revoke.** The person who has given it, the owner or the responsible person of the agent, an administrator of the area, or K02: when the person is deprovisioned or erased (K17), leaves the area (`area_change`), or the agent is retired. No new token exists from then on, its grants and plans end, and what is on its way ends over the revocation list (part 6, 6.4).
+**Revoke.** The person who has given it, the owner or the responsible person of the agent, an administrator of the area, or K02: when the person is deprovisioned or erased (K17), leaves the area (`area_change`), or the agent is retired. No new token exists from then on, its grants and plans end, and what is on its way ends over the revocation list (part 6, 6.4). Whoever wants to end it says in which role; without this role the answer is a refusal, and without the right to see the delegation it does not exist. What a person ends is proven before it takes effect; it does not need the key of their words, so it goes on while K14 has halted `k02.data`. What K02 ends takes effect together with its cause, for all delegations at once, and each has an entry of its own afterwards. While a person is only suspended, their delegations stay: K03 allows nothing in their name.
 
 ---
 
@@ -91,7 +93,7 @@ sequenceDiagram
 4. Owner and responsible person `active`, or one of them inactive for less than the area's grace period while the other is active (1); qualification and oversight reviews not overdue.
 5. Delegation `active` (2).
 6. Delegator `active` and in the agent's area; with mode `once` or `interactive` a session of theirs is open.
-7. Requested scope ⊆ task grant ⊆ delegation scope ⊆ agent's allowed scopes. The task grant is **mandatory**: a delegation alone never yields a token.
+7. Requested scope ⊆ task grant ⊆ delegation scope ⊆ agent's allowed scopes. What the agent may do is read at the exchange: its scopes can have become fewer since the delegation was given, and the check at that time (2) proves nothing any more. The task grant is **mandatory**: a delegation alone never yields a token. **Condition for building this exchange:** K02 repeats the ends of delegations after a restore (last section, "Deviations"). Without that, a backup brings back what somebody has ended, and this check would find it `active`.
 8. Requested audience allowed for the scope; area in delegator's and agent's areas.
 9. K13 accepts the entry (I-03); otherwise `503` halted.
 10. `plan_step` names a step of a signed, open plan of this grant and runtime; audience, scope and target equal the step's; no token was issued for this attempt yet; for attempt 2, `retry_of` names a `t.step` entry with `failed` for attempt 1, and a write step is not `unresolved` ([part 2](lld-task-plans.md), 5).
@@ -162,7 +164,10 @@ The interval is that of the area, at most 180 days. `passed` counts for the whol
 
 | Difference to the design | Why | Until |
 |---|---|---|
-| Built are agents with their states, their reviews and the facts about them (4). Everything else in this part answers `501 k02.unavailable.not_built`: reassignments, delegations, deployments, runtimes, and every agent with a service account | One piece after the other | They are built |
+| Built are agents with their states, their reviews and the facts about them (4), and delegations (2) without their confirmation. Everything else in this part answers `501 k02.unavailable.not_built`: `confirmDelegation`, reassignments, deployments, runtimes, and every agent with a service account | One piece after the other | They are built |
 | As soon as the owner or the responsible person is not active in the area any more, K03 hears `responsible_inactive`, and the agent stops. There is no grace period, and K21 gets no finding | The period makes sense only with a reassignment that can end it | Reassignments are built |
 | The scopes of an agent follow only the patterns that the platform is shipped with; those of app packages are refused | They hold only while K04 has admitted the package, and K03's catalogues do not say for which kinds that is so | The catalogues say it |
+| A standing delegation stops at its first review, because nobody can confirm it; the person has to delegate again. Nobody hears of the review in advance, and an expired delegation has no entry in the evidence chain | The confirmation, `k02.delegation.review-due` and the entry `expired` belong together | They are built, next |
+| A delegation of mode `once` does not end with its task grant | There are no task grants | They are built |
+| After a restore a delegation is `active` again that somebody has ended since the backup. Until task grants exist, no token can come from it | K02 does not repeat what the evidence chain has about delegations. It will do so at its start for the ends that people have decided (`delegator`, `responsible`, `admin`); the ends that K02 brings about follow from their causes: who has left or changed the area from the next comparison with the IDM (without a listing nobody finds that out, L02-19), and an agent that people have retired only when they retire it again. Ends with the reason `erasure` are never repeated from the chain: K02 proves them before they take effect, so they can stand although the person and the delegation are still there, because the database or a later call to K13 failed. An erasure that has taken effect is carried out again because K17 names it, and the ends come with it ([part 1](lld.md), 3.7). If the chain has lost entries, too, open standing delegations become overdue for review and the others end | It does; before any token can come from a delegation (3, check 7). See also L02-24 ([part 2](lld-task-plans.md), 11) |
 | Nobody hears in advance that a review becomes due | L02-15 ([part 1](lld.md), 11) | It is decided |

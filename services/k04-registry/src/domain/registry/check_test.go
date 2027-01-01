@@ -1,6 +1,7 @@
 package registry_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -61,5 +62,29 @@ func TestWhichAdmissionCounts(t *testing.T) {
 		if found.Admitted != (one.state == registry.Admitted) || (found.Limits != nil) != found.Admitted {
 			t.Errorf("%s: admitted %v with the limits %v", name, found.Admitted, found.Limits)
 		}
+	}
+}
+
+// onlyMatches keeps the registry of a check. Whatever else a check wants from it ends the test.
+type onlyMatches struct {
+	registry.Records
+	asked int
+}
+
+// Matches implements registry.Records.
+func (o *onlyMatches) Matches(context.Context, registry.Question) ([]registry.Match, error) {
+	o.asked++
+	return nil, nil
+}
+
+// Every step of an agent waits for this answer, so a check has one question to the database and none to
+// another component (K04 LLD 7).
+func TestACheckHasOneQuestion(t *testing.T) {
+	records := &onlyMatches{}
+	found, err := registry.New(nil, nil, records, registry.Kinds()).Check(t.Context(), registry.Question{
+		Kind: registry.Model, Subject: "large-3", Area: "works",
+	})
+	if err != nil || found.State != registry.None || records.asked != 1 {
+		t.Errorf("answer %+v, %v after %d questions", found, err, records.asked)
 	}
 }

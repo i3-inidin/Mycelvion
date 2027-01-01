@@ -27,7 +27,7 @@ type job struct {
 	parameters actiontype.Parameters
 	resource   string
 	manifest   installation.Manifest
-	way        Way
+	way        installation.Way
 	execution  Execution
 }
 
@@ -113,7 +113,8 @@ func (j *job) isAdmitted(ctx context.Context) error {
 	if why := declaration.Unusable(admission, tool, target, j.declared.Action, acting); why != "" {
 		return fmt.Errorf("%w: %s", declaration.ErrDenied, why)
 	}
-	j.manifest, j.resource, j.way = admission.Manifest, target.Resource, wayTo(tool, version, admission.Manifest)
+	j.manifest, j.resource = admission.Manifest, target.Resource
+	j.way = installation.WayTo(tool, version, admission.Manifest)
 	return nil
 }
 

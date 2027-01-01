@@ -12,6 +12,7 @@ import { setTimeout } from "node:timers/promises";
 import { Contract, type Operation } from "@mycelvion/contract";
 
 import api from "../../src/adapters/k01/generated/k01.api.v1.json" with { type: "json" };
+import type { HaltOrder } from "../../src/adapters/k01/generated/k01.api.v1.ts";
 import web from "../../src/adapters/k01/generated/k01.web.v1.json" with { type: "json" };
 import { lead, linkOfOthers, PROTECTION, refuse, say } from "./answers.ts";
 import { Brake } from "./brake.ts";
@@ -135,7 +136,12 @@ export class K01 {
       this.#checkProof(operation, request);
       if (this.brake.knows(operation.id)) {
         const body = operation.request && (await this.#bodyOf(operation, request));
-        const wish = { path: pathname, searchParams, body };
+        const key = request.headers["idempotency-key"]?.toString();
+        const wish = { path: pathname, searchParams, body, key };
+        if (this.#isOfAnotherArea(operation.id, body)) {
+          refuse(response, "forbidden.denied");
+          return;
+        }
         this.brake.answer(operation.id, wish, this.person, response);
       } else if (operation.request === null) {
         const isLink = request.headers["sec-fetch-site"] !== "same-origin";
@@ -144,6 +150,15 @@ export class K01 {
         await this.#take(operation, response, pathname, await this.#bodyOf(operation, request));
       }
     }
+  }
+
+  /** Tells whether somebody wants to halt an area in which they are not. K03 refuses that. */
+  #isOfAnotherArea(operation: string, body: unknown): boolean {
+    return (
+      operation === "orderHalt" &&
+      (body as HaltOrder).scope === "area" &&
+      (body as HaltOrder).target !== this.area
+    );
   }
 
   /** Tells whether a request comes over a session that goes on. */
@@ -325,7 +340,7 @@ export class K01 {
       area: this.area,
       areas: this.areas,
       ...(this.#connection !== undefined && { connection: this.#connection }),
-      halted: [],
+      halted: this.brake.standstills,
       signed_in: at(this.ends - 480 * MINUTE),
       unused_until: at(Math.min(this.unusedUntil, this.ends)),
       ends: at(this.ends),

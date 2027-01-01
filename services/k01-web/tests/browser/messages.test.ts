@@ -120,6 +120,7 @@ test("messages that cannot be read never look like none", async (t) => {
   const { k01, page } = await open(t, (k01) => {
     k01.letterbox.messages = [TASK];
     k01.failing.set("myMessages", "unavailable.provider");
+    k01.failing.set("glanceAtSession", "unavailable.provider");
   });
   assert.match(await alert(page), /This is not possible at the moment/);
   await page.getByRole("link", { name: "Messages (could not be read)" }).waitFor();
@@ -130,6 +131,15 @@ test("messages that cannot be read never look like none", async (t) => {
   await entry(page, "A task is waiting for you").waitFor();
   assert.equal(await inFocus(page), "Messages");
   assert.equal(await page.getByRole("alert").count(), 0);
+});
+
+test("K01 counts the messages also when they cannot be read", async (t) => {
+  const { page } = await open(t, (k01) => {
+    k01.letterbox.messages = [TASK];
+    k01.failing.set("myMessages", "unavailable.provider");
+  });
+  assert.match(await alert(page), /This is not possible at the moment/);
+  await page.getByRole("link", { name: "Messages (new: 1)" }).waitFor();
 });
 
 test("whoever has no messages learns that, also when some wait elsewhere", async (t) => {

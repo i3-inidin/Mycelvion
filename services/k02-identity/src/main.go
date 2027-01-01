@@ -33,8 +33,11 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/tokens"
 )
 
-// tokenPurpose is the key purpose of access tokens.
-const tokenPurpose = "k02.access-token"
+// The key purposes: of access tokens, and of what the database has only sealed.
+const (
+	tokenPurpose = "k02.access-token"
+	dataPurpose  = "k02.data"
+)
 
 // version is set when the image is built.
 var version = "development"
@@ -100,8 +103,11 @@ type parts struct {
 	sessions    *signin.Sessions
 	comparisons *postgres.Comparisons
 	agents      *postgres.Agents
+	delegations *postgres.Delegations
 	changes     *postgres.Changes
 	rules       agents.AreaRules
+	// telling has the issuers of the IDMs that say who has left.
+	telling     map[string]bool
 	services    tokens.Services
 	clients     signin.Clients
 	connections []config.Connection
@@ -146,8 +152,9 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	made.people = postgres.NewDirectory(database, made.journal)
 	made.revocations, made.tickets = postgres.NewRevocations(database), postgres.NewTickets(database)
 	made.comparisons = postgres.NewComparisons(database, made.journal)
-	made.agents = postgres.NewAgents(database)
-	made.changes = postgres.NewChanges(database, base.Catalogue, made.journal)
+	words := made.keys.Box(dataPurpose)
+	made.agents, made.delegations = postgres.NewAgents(database), postgres.NewDelegations(database, words)
+	made.changes = postgres.NewChanges(database, base.Catalogue, made.journal, words)
 	made.sessions = signin.NewSessions(made.tickets, postgres.NewSessions(database), chosen.SessionLimits())
 	made.names = names.New(made.keys, postgres.NewIndexKey(database))
 	made.directory = directory.New(made.people, made.names, areas, chosen.DirectoryRules())
@@ -168,7 +175,7 @@ func (p *parts) choose(chosen config.Configuration) (areas directory.Areas, err 
 	if p.rules, err = chosen.RulesForAgents(); err != nil {
 		return areas, err
 	}
-	p.connections = chosen.Connections
+	p.connections, p.telling = chosen.Connections, chosen.Telling()
 	p.pushing, err = chosen.PushingIDMs()
 	return areas, err
 }
@@ -184,7 +191,7 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 		Records: journal.NewExchanges(made.chain), Signer: made.keys.Signer(tokenPurpose),
 		Keys: made.keys.Published(tokenPurpose), Cutoffs: made.revocations,
 	})
-	known, err := openAgents(base, made, issuer)
+	known, delegated, err := openAgents(base, made, issuer)
 	if err != nil {
 		return nil, err
 	}
@@ -193,9 +200,10 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 		return nil, err
 	}
 	handlers := api.Directory(api.Facts{
-		People: made.people, Roles: made.roles, Services: made.services, Agents: known,
+		People: made.people, Roles: made.roles, Services: made.services, Agents: known, Delegations: made.delegations,
 	}, made.revocations)
 	maps.Copy(handlers, api.Agents(known, made.changes))
+	maps.Copy(handlers, api.Delegations(delegated, made.changes))
 	maps.Copy(handlers, api.DataRequests(requests))
 	maps.Copy(handlers, api.Groups(made.roles, made.people))
 	maps.Copy(handlers, api.Lookups(made.issuers(), made.people))

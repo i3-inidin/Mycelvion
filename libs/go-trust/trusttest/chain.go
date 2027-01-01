@@ -39,6 +39,9 @@ type Chain struct {
 	others  map[otherVersion]bool
 	prove   Proof
 	failure string
+	// left is after how many entries next becomes the failure; an empty next means never.
+	left int
+	next string
 }
 
 // otherVersion is a version of a type that the catalogue does not have.
@@ -94,7 +97,15 @@ func startChain(kernel *Kernel) *Chain {
 func (c *Chain) Fail(reason string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.failure = reason
+	c.failure, c.next = reason, ""
+}
+
+// FailAfter lets every write fail like Fail, but only once the chain has taken a number of entries more. A batch in
+// which the number is reached is still taken as a whole.
+func (c *Chain) FailAfter(entries int, reason string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.left, c.next = entries, reason
 }
 
 // Accept lets the chain take entries of a type in another version than that of the catalogue, whatever their fields
@@ -235,6 +246,9 @@ func (c *Chain) add(request *server.Request, keys []string, entries []Entry) ([]
 		}
 		place := c.places[key]
 		accepted[index] = map[string]any{"sequence": place, "leaf": c.leaves[place], "time": c.times[place]}
+	}
+	if c.left -= len(entries); c.next != "" && c.left <= 0 {
+		c.failure, c.next = c.next, ""
 	}
 	return accepted, nil
 }
