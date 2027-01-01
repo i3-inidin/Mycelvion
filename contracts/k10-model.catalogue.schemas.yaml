@@ -9,8 +9,9 @@ x-mycelvion-contract: k10.model.v1
 $defs:
   Revision:
     description: >
-      Changes with every change that a person makes to the entry, not with a quality result. A change names the revision it is based on in the
-      header If-Match, so nobody undoes the change of somebody else unnoticed.
+      Changes with every change that a person makes to the entry, not with a quality result. A change
+      names the revision it is based on in the header If-Match, so nobody undoes the change of
+      somebody else unnoticed.
     type: integer
     minimum: 1
   Family:

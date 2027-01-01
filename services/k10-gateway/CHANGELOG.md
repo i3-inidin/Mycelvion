@@ -7,7 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Added
 
 - A fresh sign-in: who changes providers, models or routing rules must have signed in at the IDM in the last five minutes. To withdraw a provider or a model needs none.
-- One credential belongs to one provider. K10 refuses a `credential_ref` that another provider has, also a withdrawn one. Providers that share one from before keep it until one of them gets another.
+- One credential belongs to one provider. K10 refuses a `credential_ref` that another provider has, also a withdrawn one. Providers that share one from before keep it until one of them gets another, and nothing reports them. **For administrators:** look once whether two providers name the same `credential_ref`, and give each its own.
 - The event `k10.rules.changed`: the routing rules of an area were set or replaced, so whoever was refused can ask again.
 - `rerank`: how well documents answer a query. Personal data in them is masked with numbers, so that the model can still tell who a document is about.
 - Masking: patterns of the operator for one area or for all, e.g. for customer numbers.
