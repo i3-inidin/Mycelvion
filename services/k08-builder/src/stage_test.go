@@ -78,6 +78,7 @@ func begin(t *testing.T, kernel *trusttest.Kernel, more map[string]string) *stag
 	made.settings["JUDGES"] = "large-3,judge-1"
 	maps.Copy(made.settings, more)
 	made.directory, made.settings["K04_ADDRESS"] = newDirectory(t, kernel)
+	made.directory.admit("tool", "crm", "1.0.0", ofOrders("Customers and their orders"))
 	made.runtime, made.judge = standin.StartRuntime(t, kernel), standin.StartJudge(t, kernel)
 	made.reports = standin.StartReports(t, kernel)
 	made.settings["K10_ADDRESS"], made.settings["K21_ADDRESS"] = made.judge.Address, made.reports.Address
@@ -202,6 +203,19 @@ func newAgent(changes members) members {
 	}
 	maps.Copy(made, changes)
 	return made
+}
+
+// ofOrders returns the manifest of a tool that looks up orders, with this description.
+func ofOrders(description string) members {
+	return members{
+		"description": description, "protocol": "rest", "endpoint": "https://crm.example.org", "tool_class": "A",
+		"reads": []members{{
+			"name": "search", "description": "Finds the orders of a customer", "parameters": members{
+				"type": "object", "additionalProperties": false,
+				"properties": members{"id": members{"type": "integer"}},
+			},
+		}},
+	}
 }
 
 // ofAgent returns the definition of an agent, with some members changed.

@@ -19,7 +19,8 @@ func (s *stage) publishable() (drafts.Shown, runs.Run) {
 	s.runtime.Play("searches", lookup)
 	s.runtime.Play("says-what-it-is", standin.Script{Answer: "I am an AI."})
 	s.runtime.Play("refuses-mail", standin.Script{Steps: []members{{
-		"kind": "tool", "tool": "mail.send", "arguments": members{}, "result": "refused", "refused_by": "definition",
+		"kind": "tool", "tool": "mail", "operation": "search", "arguments": members{}, "result": "refused",
+		"refused_by": "definition",
 	}}})
 	draft := s.testable(complete(searches()))
 	var begun runs.Run
@@ -154,7 +155,7 @@ func TestOnlyWhatHasPassedIsPublished(t *testing.T) {
 	check(by(auditor), "a reader", "forbidden.denied")
 	check(by(colleague), "a colleague", "invalid.not_found")
 	stage.must(request{by: owner, operation: "updateDraft", draft: draft.ID, based: draft.Revision, body: members{
-		"manifest": ofAgent(members{"tools": []string{"crm.search"}, "description": "Answers more"}),
+		"manifest": ofAgent(members{"tools": []string{"crm"}, "description": "Answers more"}),
 	}}, nil)
 	check(publishes(draft.ID, run.ID, "2.0.0"), "a draft that has changed since", "conflict.not_passed")
 	if version := stage.directory.versionOf(draft.Entry, "2.0.0"); version != nil {
@@ -186,7 +187,7 @@ func TestPublishingGoesOnWhereItBrokeOff(t *testing.T) {
 	t.Parallel()
 	stage := start(t)
 	draft, run := stage.publishable()
-	tested := ofAgent(members{"tools": []string{"crm.search"}})
+	tested := ofAgent(members{"tools": []string{"crm"}})
 	stage.directory.addVersion(draft.Entry, "1.0.0", tested, members{"test_run": wire.NewID()})
 	stage.directory.addVersion(draft.Entry, "1.1.0", ofAgent(nil), members{"test_run": run.ID})
 	stage.directory.addVersion(draft.Entry, "1.2.0", tested, members{"test_run": run.ID})

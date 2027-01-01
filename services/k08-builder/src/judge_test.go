@@ -139,7 +139,8 @@ func TestNobodyJudgesATestThatHasFailed(t *testing.T) {
 	stage.runtime.Play("polite", pleased)
 	about := polite()
 	about["expect"] = []members{
-		{"check": "rubric", "rubric": "The answer is polite."}, {"check": "calls_tool", "tool": "crm.search"},
+		{"check": "rubric", "rubric": "The answer is polite."},
+		{"check": "calls_tool", "tool": "crm", "operation": "search"},
 	}
 	if run := stage.tested(about); run.State != runs.Failed || run.Report.Judge != "" {
 		t.Errorf("run %+v with %+v", run, run.Report)

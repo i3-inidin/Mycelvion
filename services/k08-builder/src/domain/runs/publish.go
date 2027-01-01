@@ -6,10 +6,12 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"errors"
+	"slices"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/drafts"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/refusal"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/tools"
 )
 
 // Publication is what somebody wants to publish (Publication in the contract).
@@ -56,6 +58,14 @@ func (r *Runs) Publish(
 	if run == nil || !run.allows(draft) {
 		return Published{}, refusal.New(refusal.NotPassed,
 			"test_run: it has not passed with every case and with the draft as it is now")
+	}
+	admitted, err := r.drafts.Tools(ctx, draft)
+	if err != nil {
+		return Published{}, err
+	}
+	if !slices.Equal(tools.Versions(admitted), tools.Versions(run.Plan.Tools)) {
+		return Published{}, refusal.New(refusal.NotPassed,
+			"test_run: other versions of the tools of the agent are admitted now than in the test run")
 	}
 	made := Published{Entry: draft.Entry, Version: wanted.Version, Hash: draft.ManifestHash, Run: run.ID}
 	if err := r.register(ctx, key, NewVersion{made, draft.Manifest, wanted.Note}); err != nil {

@@ -20,7 +20,7 @@ func TestANewAgentIsRegisteredBeforeItsDraft(t *testing.T) {
 	stage.must(wanted, &made)
 	stage.must(wanted, &again)
 	stage.must(request{by: owner, operation: "getDraft", draft: made.ID}, &read)
-	registered := stage.directory.all()
+	registered := stage.directory.agents()
 	if len(registered) != 1 {
 		t.Fatalf("entries %+v", registered)
 	}

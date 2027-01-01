@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k04-manifest.schema.yaml contracts/k04-registry.schemas.yaml contracts/k06-runtime.openapi.yaml contracts/k06-runtime.schemas.yaml contracts/k08-test-case.schema.yaml contracts/k10-model.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k04-manifest.schema.yaml contracts/k04-registry.schemas.yaml contracts/k06-runtime.openapi.yaml contracts/k06-runtime.schemas.yaml contracts/k08-test-case.schema.yaml contracts/k10-model.schemas.yaml contracts/k11-action.schemas.yaml by tools/contracts/generate.py",
  "contract": "k06.runtime.v1",
- "version": "0.9.0",
+ "version": "0.10.0",
  "consumers": [
   "k01",
   "k07",
@@ -1541,6 +1541,7 @@
      "case",
      "repetition",
      "manifest",
+     "tools",
      "purpose",
      "model",
      "input",
@@ -1563,6 +1564,14 @@
      "manifest": {
       "type": "object",
       "description": "As the contract k04.manifest.v1 says for an agent"
+     },
+     "tools": {
+      "description": "One for each tool that the manifest names, in the version that is admitted. K06 refuses a test in which one is missing or there twice, or in which none offers an action type of the manifest\n",
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "$ref": "#/$defs/k06-runtime.TestTool"
+      }
      },
      "purpose": {
       "description": "The one of the agent's entry in K04, under which it would work. K11 judges its actions with the rules for it. Models are asked under the purpose agent-test\n",
@@ -1615,6 +1624,99 @@
     "type": "string",
     "pattern": "^[a-z0-9_-]+$",
     "maxLength": 64
+   },
+   "k06-runtime.TestTool": {
+    "description": "What an agent gets to know about a tool, as K04 has admitted it",
+    "type": "object",
+    "required": [
+     "tool",
+     "description",
+     "reads",
+     "action_types"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "tool": {
+      "$ref": "#/$defs/k11-action.ToolRef"
+     },
+     "description": {
+      "$ref": "#/$defs/k04-manifest.Description"
+     },
+     "reads": {
+      "description": "Those of its manifest; empty for a tool that only acts",
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+       "$ref": "#/$defs/k04-manifest.ReadingOperation"
+      }
+     },
+     "action_types": {
+      "description": "Those of its manifest that the admission allows",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 64
+      }
+     }
+    }
+   },
+   "k11-action.ToolRef": {
+    "description": "Tool with version as K04 has admitted it, e.g. mail-gateway@1.4.0",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}@(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+   },
+   "k04-manifest.Description": {
+    "description": "What it does, in words that the people who meet it understand",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 500
+   },
+   "k04-manifest.ReadingOperation": {
+    "description": "One thing that an agent can look up with a tool. It changes nothing in the target; whatever does is an action type. K04 refuses a manifest in which two have the same name, and says which\n",
+    "type": "object",
+    "required": [
+     "name",
+     "description",
+     "parameters"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "$ref": "#/$defs/k04-manifest.ReadingName"
+     },
+     "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+     },
+     "parameters": {
+      "description": "JSON Schema (2020-12) of the arguments of a call, complete in itself. $ref leads only to its own parts, and it has no $schema, $id, $anchor, $dynamicRef, $dynamicAnchor, $recursiveRef or $vocabulary: whoever takes it over from an MCP server takes them out. K04 refuses a manifest with another schema, with more than 8 KiB for one, or with more than 64 KiB for all reading operations, each as canonical JSON, and names the operation\n",
+      "type": "object",
+      "required": [
+       "type",
+       "properties",
+       "additionalProperties"
+      ],
+      "properties": {
+       "type": {
+        "const": "object"
+       },
+       "properties": {
+        "type": "object"
+       },
+       "additionalProperties": {
+        "const": false
+       }
+      }
+     }
+    }
+   },
+   "k04-manifest.ReadingName": {
+    "description": "The name under which the tool itself has it, e.g. that of a tool of an MCP server",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9_.-]{1,128}$"
    },
    "k10-model.ModelId": {
     "description": "ID of a model in the catalogue, under which K04 admits it too",
@@ -2008,6 +2110,10 @@
      "tool": {
       "$ref": "#/$defs/k04-registry.Subject"
      },
+     "operation": {
+      "$ref": "#/$defs/k04-manifest.ReadingName",
+      "description": "What the agent wanted to read"
+     },
      "call": {
       "$ref": "#/$defs/common.Id",
       "description": "Number that the simulator of K08 gave this call"
@@ -2044,8 +2150,14 @@
       "then": {
        "required": [
         "tool",
+        "operation",
         "arguments"
        ]
+      },
+      "else": {
+       "properties": {
+        "operation": false
+       }
       }
      },
      {

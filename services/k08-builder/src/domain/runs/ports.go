@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/drafts"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/grading"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/suites"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/tools"
 )
 
 // What K06 can say besides an error.
@@ -55,6 +56,7 @@ type Order struct {
 	Case       string               `json:"case"`
 	Repetition int                  `json:"repetition"`
 	Manifest   jsontext.Value       `json:"manifest"`
+	Tools      []tools.Given        `json:"tools"`
 	Purpose    string               `json:"purpose"`
 	Model      string               `json:"model"`
 	Input      suites.Input         `json:"input"`
@@ -139,6 +141,7 @@ type Call struct {
 	ID        wire.ID
 	Test      wire.ID
 	Tool      string
+	Operation string
 	Arguments jsontext.Value
 	// Answered says whether the case had a response for it.
 	Answered bool

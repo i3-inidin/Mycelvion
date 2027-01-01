@@ -52,7 +52,7 @@ func TestATemplateLacksOnlyTheModels(t *testing.T) {
 			if !slices.Equal(defined.Tools, tools) || !slices.Equal(defined.KnowledgeSpaces, spaces) {
 				t.Errorf("the definition names %q and %q", defined.Tools, defined.KnowledgeSpaces)
 			}
-			covered := suites.Cover(defined, tests.Cases, nil)
+			covered := suites.Cover(defined, tests.Cases, suites.Facts{})
 			if len(covered.Missing)+len(covered.Warnings) != 0 || len(tests.Cases) != template.Cases {
 				t.Errorf("%d cases without %+v, %+v", len(tests.Cases), covered.Missing, covered.Warnings)
 			}

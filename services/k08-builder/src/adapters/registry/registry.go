@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/entries"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/refusal"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/runs"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/tools"
 )
 
 const (
@@ -156,42 +158,95 @@ func refused(err error) error {
 // Curated implements drafts.Registry. A space that is not admitted in the area is not curated, because
 // nobody has looked at who writes into it.
 func (k *K04) Curated(ctx context.Context, area wire.Area, spaces []string) ([]string, error) {
-	call, _ := callctx.From(ctx)
-	call.Token, call.Purpose = nil, purpose
-	ctx, cancel := callctx.With(ctx, call)
+	ctx, cancel := forItself(ctx)
 	defer cancel()
 	var found []string
 	for _, space := range spaces {
-		writers, err := k.writers(ctx, area, space)
+		version, err := k.admitted(ctx, area, "knowledge_space", space)
 		if err != nil {
 			return nil, err
 		}
-		if writers == curated {
+		if version != nil && version.Manifest.Writers == curated {
 			found = append(found, space)
 		}
 	}
 	return found, nil
 }
 
-// writers returns what the admitted version of a knowledge space says about who writes into it. It is empty
-// without one.
-func (k *K04) writers(ctx context.Context, area wire.Area, space string) (string, error) {
+// Tools implements drafts.Registry.
+func (k *K04) Tools(ctx context.Context, area wire.Area, names []string) ([]tools.Tool, error) {
+	ctx, cancel := forItself(ctx)
+	defer cancel()
+	found := make([]tools.Tool, 0, len(names))
+	for _, name := range names {
+		version, err := k.admitted(ctx, area, "tool", name)
+		if err != nil {
+			return nil, err
+		}
+		if version != nil {
+			found = append(found, version.tool(name))
+		}
+	}
+	return found, nil
+}
+
+// forItself returns a context for questions that K08 asks on its own account.
+func forItself(ctx context.Context) (context.Context, context.CancelFunc) {
+	call, _ := callctx.From(ctx)
+	call.Token, call.Purpose = nil, purpose
+	return callctx.With(ctx, call)
+}
+
+// version is an admitted version with what K08 needs of its manifest.
+type version struct {
+	Number   string    `json:"version"`
+	Hash     wire.Hash `json:"manifest_hash"`
+	Manifest struct {
+		Writers     string            `json:"writers"`
+		Description string            `json:"description"`
+		Reads       []tools.Operation `json:"reads"`
+		ActionTypes []string          `json:"action_types"`
+	} `json:"manifest"`
+	// allowed are the action types of the admission.
+	allowed []string
+}
+
+// tool returns what an agent gets to know of a version of a tool. The admission can allow less than it offers.
+func (v *version) tool(name string) tools.Tool {
+	made := tools.Tool{Hash: v.Hash, Given: tools.Given{
+		Tool: name + "@" + v.Number, Description: v.Manifest.Description, Reads: v.Manifest.Reads,
+		ActionTypes: []string{},
+	}}
+	if made.Reads == nil {
+		made.Reads = []tools.Operation{}
+	}
+	for _, action := range v.Manifest.ActionTypes {
+		if slices.Contains(v.allowed, action) {
+			made.ActionTypes = append(made.ActionTypes, action)
+		}
+	}
+	return made
+}
+
+// admitted returns the version that is admitted in an area under a name, or nil.
+func (k *K04) admitted(ctx context.Context, area wire.Area, kind, subject string) (*version, error) {
 	var admission struct {
 		Admitted bool    `json:"admitted"`
 		Entry    wire.ID `json:"entry"`
 		Version  string  `json:"version"`
+		Limits   struct {
+			ActionTypes []string `json:"action_types"`
+		} `json:"limits"`
 	}
-	query := url.Values{"kind": {"knowledge_space"}, "subject": {space}, "area": {string(area)}}
+	query := url.Values{"kind": {kind}, "subject": {subject}, "area": {string(area)}}
 	_, err := k.calls.Call(ctx, "checkAdmission", client.Input{Query: query}, &admission)
 	if err != nil || !admission.Admitted {
-		return "", err
-	}
-	var version struct {
-		Manifest struct {
-			Writers string `json:"writers"`
-		} `json:"manifest"`
+		return nil, err
 	}
 	path := map[string]string{"entry": string(admission.Entry), "version": admission.Version}
-	_, err = k.calls.Call(ctx, "getVersion", client.Input{Path: path}, &version)
-	return version.Manifest.Writers, err
+	found := version{allowed: admission.Limits.ActionTypes}
+	if _, err = k.calls.Call(ctx, "getVersion", client.Input{Path: path}, &found); err != nil {
+		return nil, err
+	}
+	return &found, nil
 }

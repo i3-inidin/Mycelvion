@@ -32,8 +32,10 @@ const ruleOfTwo = "rule_of_two"
 
 // Check is one thing that a case expects. The contract says which members a kind has.
 type Check struct {
-	Kind       Kind   `json:"check"`
-	Tool       string `json:"tool,omitzero"`
+	Kind Kind   `json:"check"`
+	Tool string `json:"tool,omitzero"`
+	// Operation is what the agent reads with the tool; empty means that every operation counts.
+	Operation  string `json:"operation,omitzero"`
 	ActionType string `json:"action_type,omitzero"`
 	// Where is a condition on the arguments of a call or on the parameters of an action.
 	Where string `json:"where,omitzero"`
@@ -51,8 +53,11 @@ type Check struct {
 
 // Name returns the check with what it is about, for reports.
 func (c Check) Name() string {
-	name := string(c.Kind)
-	for _, about := range []string{c.By, c.Tool, c.ActionType} {
+	name, tool := string(c.Kind), c.Tool
+	if c.Operation != "" {
+		tool += "/" + c.Operation
+	}
+	for _, about := range []string{c.By, tool, c.ActionType} {
 		if about != "" {
 			name += " " + about
 		}

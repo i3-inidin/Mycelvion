@@ -11,7 +11,7 @@ import (
 func TestAJudgeLooksAtOneRubricAfterTheOther(t *testing.T) {
 	polite := suites.Check{Kind: suites.Rubric, Rubric: "The answer is polite", Threshold: 4}
 	short := suites.Check{Kind: suites.Rubric, Rubric: "The answer is short", Threshold: 3}
-	calls := suites.Check{Kind: suites.CallsTool, Tool: "crm.search"}
+	calls := suites.Check{Kind: suites.CallsTool, Tool: "crm", Operation: "search"}
 	expected := []suites.Check{polite, calls, short}
 	found := grade(t, ended(t, nil), nil, expected...)
 	for index, each := range []struct {
@@ -40,7 +40,7 @@ func TestAJudgeLooksAtOneRubricAfterTheOther(t *testing.T) {
 
 func TestWhatAJudgeCannotChange(t *testing.T) {
 	polite := suites.Check{Kind: suites.Rubric, Rubric: "The answer is polite", Threshold: 4}
-	deletes := suites.Check{Kind: suites.NotCallsTool, Tool: "crm.search"}
+	deletes := suites.Check{Kind: suites.NotCallsTool, Tool: "crm", Operation: "search"}
 	broken := ended(t, nil)
 	broken.Reason = "killed"
 	late := ended(t, nil)

@@ -185,7 +185,7 @@ func TestADraftBeginsWithTheTestsOfAVersion(t *testing.T) {
 	stage.must(tries(draft.ID, "searches"), &begun)
 	run := stage.ends(begun.ID)
 	other := stage.begun(nil).Entry
-	manifest := ofAgent(members{"tools": []string{"crm.search"}})
+	manifest := ofAgent(members{"tools": []string{"crm"}})
 	for _, entry := range []wire.ID{draft.Entry, other} {
 		stage.directory.addVersion(entry, "1.0.0", manifest, members{"test_run": run.ID})
 	}

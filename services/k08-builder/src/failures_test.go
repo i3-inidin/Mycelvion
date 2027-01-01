@@ -52,7 +52,7 @@ func TestWithoutItsDatabaseTheBuilderHalts(t *testing.T) {
 		}
 	})
 	stage.wait("the draft after the outage", func() bool { return stage.do(begin, nil) == "" })
-	if entries := stage.directory.all(); len(entries) != 2 {
+	if entries := stage.directory.agents(); len(entries) != 2 {
 		t.Errorf("entries %+v", entries)
 	}
 }

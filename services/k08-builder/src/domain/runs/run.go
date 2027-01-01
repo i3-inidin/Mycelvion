@@ -13,6 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/grading"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/suites"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/tools"
 )
 
 // State is that of a run (RunState in the contract).
@@ -82,6 +83,8 @@ type Plan struct {
 	Manifest jsontext.Value `json:"manifest"`
 	// Version is the one that is tested again, or empty for a draft.
 	Version string `json:"version,omitzero"`
+	// Tools are those of the definition as they were admitted when the run began.
+	Tools []tools.Tool `json:"tools,omitzero"`
 	// Purpose is that under which the agent works. K11 has rules for it.
 	Purpose string `json:"purpose"`
 	// Models are those of the definition, at least one. A plan from before they were kept has none.
@@ -127,9 +130,14 @@ func (p Plan) Shown(id string) *suites.Case {
 	return nil
 }
 
-// hash returns that of all cases that are tested.
+// hash returns that of all cases that are tested, with the versions of the tools if there are any. What an agent
+// reads about its tools decides what it does, so another version of one of them is another test.
 func (p Plan) hash() (wire.Hash, error) {
-	text, err := wire.Canonical(p.Cases())
+	var tested any = p.Cases()
+	if len(p.Tools) > 0 {
+		tested = map[string]any{"cases": tested, "tools": tools.Versions(p.Tools)}
+	}
+	text, err := wire.Canonical(tested)
 	if err != nil {
 		return "", fmt.Errorf("cases of a test run: %w", err)
 	}
@@ -140,8 +148,8 @@ func (p Plan) hash() (wire.Hash, error) {
 func (p Plan) order(test Test) Order {
 	about := p.Case(test.Case)
 	return Order{
-		Run: test.Run, Case: test.Case, Repetition: test.Number, Manifest: p.Manifest, Purpose: p.Purpose,
-		Model: p.model(test), Input: about.Input, Autonomy: cmp.Or(about.Autonomy, p.Autonomy),
+		Run: test.Run, Case: test.Case, Repetition: test.Number, Manifest: p.Manifest, Tools: tools.ForAgent(p.Tools),
+		Purpose: p.Purpose, Model: p.model(test), Input: about.Input, Autonomy: cmp.Or(about.Autonomy, p.Autonomy),
 		Passages: about.Fixtures.Passages, Memory: about.Fixtures.Memory, Replies: about.Fixtures.Replies,
 	}
 }

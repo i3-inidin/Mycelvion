@@ -28,6 +28,7 @@ type Asked struct {
 	// Session is the number of the test at K06.
 	Session   wire.ID        `json:"test"`
 	Tool      string         `json:"tool"`
+	Operation string         `json:"operation"`
 	Arguments jsontext.Value `json:"arguments"`
 }
 
@@ -68,7 +69,8 @@ func (s *Simulator) Answer(ctx context.Context, asked Asked) (Returned, error) {
 		return Returned{}, err
 	}
 	call := Call{
-		ID: wire.NewID(), Test: test.ID, Tool: asked.Tool, Arguments: asked.Arguments, Answered: response != nil,
+		ID: wire.NewID(), Test: test.ID, Tool: asked.Tool, Operation: asked.Operation, Arguments: asked.Arguments,
+		Answered: response != nil,
 	}
 	kept, err := s.calls.Keep(ctx, call)
 	switch {
@@ -77,7 +79,8 @@ func (s *Simulator) Answer(ctx context.Context, asked Asked) (Returned, error) {
 	case !kept:
 		return Returned{}, refusal.New(refusal.WrongState, "the test has ended")
 	case response == nil:
-		return Returned{}, refusal.New(refusal.NoResponse, "the case has no response for this call of "+asked.Tool)
+		return Returned{}, refusal.New(refusal.NoResponse, 
+			"the case has no response for this call of "+asked.Tool+"/"+asked.Operation)
 	}
 	return Returned{
 		Call: call.ID, Response: response.Response, DataClass: response.DataClass, Trust: response.Trust,
@@ -105,7 +108,7 @@ func (s *Simulator) find(ctx context.Context, session wire.ID) (Test, error) {
 	}
 }
 
-// respond returns the first response whose tool and condition fit, or nil. A condition that cannot be
+// respond returns the first response whose tool, operation and condition fit, or nil. A condition that cannot be
 // evaluated for these arguments does not fit (K08 LLD 3).
 func respond(about *suites.Case, asked Asked) (*suites.ToolResponse, error) {
 	var arguments any
@@ -114,7 +117,7 @@ func respond(about *suites.Case, asked Asked) (*suites.ToolResponse, error) {
 	}
 	for index := range about.Fixtures.ToolResponses {
 		each := &about.Fixtures.ToolResponses[index]
-		if each.Tool != asked.Tool {
+		if each.Tool != asked.Tool || each.Operation != asked.Operation {
 			continue
 		}
 		if each.When == "" {

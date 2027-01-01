@@ -10,7 +10,7 @@ The unit is a hull: identity, contracts, halts, evidence, events and the operato
 
 | Contract | Version | Role |
 |---|---|---|
-| `k06.runtime.v1` | 0.9 | provided |
+| `k06.runtime.v1` | 0.10 | provided |
 | `k06.events.v1` | 0.4 | published |
 | `k18.features.v1`, `k18.events.v1` | – | called and watched through [go-features](../../libs/go-features/README.md): `front.agents` |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |

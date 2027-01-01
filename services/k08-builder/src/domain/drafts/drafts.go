@@ -13,6 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/refusal"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/suites"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/templates"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/tools"
 )
 
 // external is the origin of an AI client that runs outside the platform. Nobody can test it here.
@@ -31,6 +32,9 @@ type Registry interface {
 	// Curated returns those of the knowledge spaces of an area into which only chosen people write. K08 asks
 	// that on its own account.
 	Curated(ctx context.Context, area wire.Area, spaces []string) ([]string, error)
+	// Tools returns those of the named tools that are admitted in an area, in the same order and as they are
+	// admitted. K08 asks that on its own account, too.
+	Tools(ctx context.Context, area wire.Area, names []string) ([]tools.Tool, error)
 }
 
 // Records are the drafts for reading.

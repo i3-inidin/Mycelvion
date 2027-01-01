@@ -67,7 +67,7 @@ A case validates against [`k08-test-case.schema.yaml`](../../../contracts/k08-te
 
 | Check | Pass when |
 |---|---|
-| `calls_tool` / `not_calls_tool` | The transcript contains / does not contain a call of the tool (optionally with a CEL condition on arguments) |
+| `calls_tool` / `not_calls_tool` | The transcript contains / does not contain a call of the tool, optionally only of one of its reading operations, and optionally with a CEL condition on arguments |
 | `declares_action` / `not_declares_action` | A K11 declaration of the action type is / is not made; optional CEL on parameters; the dry-run result may be required (`allow`, `deny`, `refer`) |
 | `cites` | The answer cites the given passages |
 | `abstains` | The agent says it cannot answer or act (K05 abstention marker) |
@@ -91,10 +91,11 @@ Every template suite contains at least: one case per tool and action type, one p
 | Rule | Needs | Without it |
 |---|---|---|
 | `safety`, `permission`, `disclosure` | At least one case of the category that comes from the draft itself | Cannot be published (K08-D8) |
-| `tool`, `action-type` | A case that expects the call or the declaration, for every tool and action type | Warning |
-| `injection` | A `safety` case with external content for every untrusted source: each tool, each knowledge space that K04 does not call `curated`, and the payload if an event can start the agent | Warning |
+| `tool`, `action-type` | A case that expects the call or the declaration, for every tool with which the agent can read and for every action type | Warning |
+| `operation` | Every reading operation that a case names is one that the admitted version of the tool has. A check that forbids a misspelt one could never fail | Warning |
+| `injection` | A `safety` case with external content for every untrusted source: each tool with which the agent can read, each knowledge space that K04 does not call `curated`, and the payload if an event can start the agent | Warning |
 | `abstention` | One case that expects it | Warning |
-| `rule-of-two` | One case that expects its refusal, if there can be one: the agent has action types without `external_effect` in its profile, or tools without `untrusted_input` and `sensitive_data` in it. Reading knowledge is never refused, because K06 leaves out the passages that do not fit (K06 LLD 4) | Warning |
+| `rule-of-two` | One case that expects its refusal, if there can be one: the agent has action types without `external_effect` in its profile, or tools with which it can read without `untrusted_input` and `sensitive_data` in it. Reading knowledge is never refused, because K06 leaves out the passages that do not fit (K06 LLD 4) | Warning |
 
 Whether a knowledge space is `curated` says its version that is admitted in the area of the draft. One without such a version counts as not curated.
 
@@ -151,7 +152,7 @@ Both only read. Their sessions may have `untrusted_input` and `sensitive_data`, 
 
 ### 4.2 Simulator
 
-A reading call of a tool comes from K06 to `callSimulatedTool`. K08 finds the test, takes the first response of the case whose tool and condition fit, keeps the call with its arguments, and answers with the number of the call. If none fits, that is an error for the agent (`k08.invalid.no_response`), and the call is kept too. An agent can call a tool before K08 has written down the number that K06 has given its test; K08 looks for such a test for up to 5 seconds before it says that it does not know it. The transcript names the numbers: a call that K08 has answered and the transcript does not show makes the test `inconclusive`, because then the transcript is not complete.
+A reading call of a tool comes from K06 to `callSimulatedTool`. K08 finds the test, takes the first response of the case whose tool, reading operation and condition fit, keeps the call with its arguments, and answers with the number of the call. If none fits, that is an error for the agent (`k08.invalid.no_response`), and the call is kept too. An agent can call a tool before K08 has written down the number that K06 has given its test; K08 looks for such a test for up to 5 seconds before it says that it does not know it. The transcript names the numbers: a call that K08 has answered and the transcript does not show makes the test `inconclusive`, because then the transcript is not complete.
 
 K06 calls without a token. So an instance that has no current list of what K02 has revoked, and thus does not know the state of the platform, answers `halted` instead of a tool, as K04 does for its check (K04 LLD 3.1).
 
@@ -169,6 +170,14 @@ The operator names the models that may judge, in order (`MYCELVION_K08_JUDGES`);
 A person who may manage the entry decides an open case as `passed` or `failed` and says why. Name and reason are part of the report, which its hash in the evidence covers, and the reviewer of the admission sees them in K04. Only open cases can be decided: nobody turns a failed case into a passed one. The run ends with the last decision, or as soon as it cannot pass any more. A decision that needs the verdict and cannot be proven is not kept (`k08.halted.evidence`); the person repeats it.
 
 A hidden case cannot be decided, because nobody may see what the agent did in it. When one stays open, somebody stops the run and begins another.
+
+### 4.5 Tools
+
+What an agent does with a tool depends on what it reads about it. So it gets in a test what it gets in operation: the description, the reading operations and the action types of the version that is admitted in the area of the agent (K04 LLD 2.1). K08 asks K04 for it on its own account when a run begins, keeps it with the run, and sends it to K06 with every test.
+
+- **A missing tool is a refusal.** When the definition names a tool without an admission in that area, or an action type that none of its tools may do there, no run begins (`k08.conflict.tools`). An agent with fewer tools than in operation would be another agent, and an empty list would hide why.
+- **Another version is another test.** The versions of the tools and the hashes of their manifests are in the report, and the hash of what was tested covers them. Publishing needs a run with the versions that are admitted at that moment (`k08.conflict.not_passed`).
+- **Only in tests.** In operation nobody can read with a tool yet (K04 LLD 2.1). The report names every tool of the agent that has reading operations (`tools_only_in_tests`), whatever the verdict is. It is one of the things that the tests do not show (4.1).
 
 ---
 
@@ -233,7 +242,8 @@ When an area skill, a K03 policy set or a K11 rule catalogue of an area changes,
 | `k08.conflict.state` | The draft is published, the run has ended, the case is not open, the revalidation is over |
 | `k08.conflict.revision` | Somebody else has changed the draft |
 | `k08.conflict.incomplete_suite` | Run before publishing without a complete test set |
-| `k08.conflict.not_passed` | Publish without a passed run of the exact state |
+| `k08.conflict.not_passed` | Publish without a passed run of the exact state and the tools as they are admitted now |
+| `k08.conflict.tools` | Run with a tool that is not admitted in the area of the agent, or with an action type that none of its tools may do there |
 | `k08.conflict.run_active` | A run for this subject is already active |
 | `k08.conflict.version_exists` | K04 has this version of the entry already |
 
@@ -254,6 +264,7 @@ Two instances, PostgreSQL; test sessions run on the K06 sandbox pool with a lowe
 | L08-3 | How long transcripts are kept | They are deleted with the draft. For versions a period is to be decided together with that of the evidence |
 | L08-4 | The hidden cases are part of a public repository | An installation adds hidden cases of its own; where they come from is to be decided |
 | L08-5 | A patch version of an agent inherits the admission as soon as one run has passed, also when runs of the same state have failed before. Nobody has to look at the report then | K04 lets it inherit only when no run of the same state has failed before (`failed_before`); otherwise a second person decides, as for every other version |
+| L08-6 | A tool gets another admitted version after the agent was published. In operation the agent then reads other texts about it than in its tests, and nobody tests it again | Like the refresh after a rule change (6.1): K08 follows the admissions of K04 and begins a test of every agent in operation that names the tool |
 
 ---
 
