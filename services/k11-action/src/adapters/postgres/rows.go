@@ -85,18 +85,21 @@ type record struct {
 	TokenEnds   time.Time        `json:"token_ends,omitzero"`
 }
 
-// decision is a declaration.Decision with the names of its members in the database.
+// decision is a declaration.Decision with the names of its members in the database. What has none is not
+// stored: Access and Limits are only for the entry of the decision, which is never written from a stored
+// one, and StepEvidence stands with the attempt, which can also end later.
 type decision struct {
-	Result   rulebook.Result    `json:"result,omitzero"`
-	Step     declaration.Step   `json:"step,omitzero"`
-	Reason   declaration.Reason `json:"reason,omitzero"`
-	Rules    []string           `json:"rules,omitempty"`
-	Rulebook string             `json:"rulebook,omitzero"`
-	Facts    wire.Hash          `json:"facts,omitzero"`
-	Referral wire.ID            `json:"referral,omitzero"`
-	Evidence wire.EvidenceRef   `json:"evidence,omitzero"`
-	// StepEvidence stands with the attempt, which can also end later.
-	StepEvidence wire.EvidenceRef `json:"-"`
+	Result       rulebook.Result    `json:"result,omitzero"`
+	Step         declaration.Step   `json:"step,omitzero"`
+	Reason       declaration.Reason `json:"reason,omitzero"`
+	Rules        []string           `json:"rules,omitempty"`
+	Rulebook     string             `json:"rulebook,omitzero"`
+	Facts        wire.Hash          `json:"facts,omitzero"`
+	Access       wire.EvidenceRef   `json:"-"`
+	Limits       wire.EvidenceRef   `json:"-"`
+	Referral     wire.ID            `json:"referral,omitzero"`
+	Evidence     wire.EvidenceRef   `json:"evidence,omitzero"`
+	StepEvidence wire.EvidenceRef   `json:"-"`
 }
 
 // ending is a declaration.End with the names of its members in the database.
