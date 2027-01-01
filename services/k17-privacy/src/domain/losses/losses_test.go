@@ -49,6 +49,7 @@ func TestWhatHasToBeInTheDatabase(t *testing.T) {
 	said.Request("erasure", requests.Erasure, requests.WasConfirmed, at(2))
 	said.Request("refused", requests.Erasure, requests.WasOpened, at(1))
 	said.Request("refused", requests.Erasure, requests.WasRejected, at(3))
+	said.Request("other", requests.Access, requests.WasRejected, at(3))
 	said.Request("complete", requests.Access, requests.WasOpened, at(1))
 	said.Request("complete", requests.Access, requests.WasCompleted, at(48))
 	said.Request("older", requests.Erasure, requests.WasConfirmed, at(1))
@@ -61,8 +62,16 @@ func TestWhatHasToBeInTheDatabase(t *testing.T) {
 	if found := said.Opened(noon.Add(36 * time.Hour)); !reflect.DeepEqual(found, []Loss{erasure}) {
 		t.Errorf("after the end of retention: %+v", found)
 	}
-	if found := said.Refused(); !reflect.DeepEqual(found, []Refusal{{ID: "refused", Origin: at(3)}}) {
+	refused := []Refusal{{ID: "other", Origin: at(3)}, {ID: "refused", Origin: at(3)}}
+	if found := said.Refused(); !reflect.DeepEqual(found, refused) {
 		t.Errorf("refused: %+v", found)
+	}
+	erasures := []Loss{{ID: "refused", Kind: "erasure", Area: "sales"}}
+	if found := said.RefusedErasures(noon.Add(-24 * time.Hour)); !reflect.DeepEqual(found, erasures) {
+		t.Errorf("refused erasures: %+v", found)
+	}
+	if found := said.RefusedErasures(noon); len(found) != 0 {
+		t.Errorf("refused erasures after the end of retention: %+v", found)
 	}
 }
 

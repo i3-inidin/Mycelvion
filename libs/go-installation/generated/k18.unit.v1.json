@@ -207,7 +207,7 @@
     "x-mycelvion-consumers": [
      "k18"
     ],
-    "description": "What one deployable unit provides and what it needs from the installation. Whoever runs units makes their connections from the descriptions and the contracts and gives a unit nothing else: addresses, rights on the event transport, network rules, a database. A description names no runtime, no address and no secret. Programs that are not ours have a description as well. Version 0.13.0.\n",
+    "description": "What one deployable unit provides and what it needs from the installation. Whoever runs units makes their connections from the descriptions and the contracts and gives a unit nothing else: addresses, rights on the event transport, network rules, a database. A description names no runtime, no address and no secret. Programs that are not ours have a description as well. Version 0.14.0.\n",
     "type": "object",
     "required": [
      "unit",
@@ -215,6 +215,11 @@
      "calls"
     ],
     "additionalProperties": false,
+    "dependentRequired": {
+     "senders": [
+      "configuration"
+     ]
+    },
     "allOf": [
      {
       "if": {
@@ -414,6 +419,28 @@
      "configuration": {
       "description": "Contract of the document in which the installation configures the unit. The setting MYCELVION_<KNN>_CONFIGURATION_FILE names the file. The document of the test installation is tests/configuration.json beside this description.\n",
       "$ref": "#/$defs/k18-unit.Contract"
+     },
+     "senders": {
+      "description": "The unit takes requests at a listener of its own that belong to no contract of ours, such as a guardian of K20 those to its tool. The configuration of the unit names the units that send them, and the network lets nobody else connect there. That the unit itself refuses everybody else stays as it is. The senders find the address in their own configuration.\n",
+      "type": "object",
+      "required": [
+       "named_in",
+       "port"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "named_in": {
+        "description": "Member of the configuration that is the list of these units, by the names in their certificates\n",
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+       },
+       "port": {
+        "description": "Port of the listener when no setting changes it. Another port needs another way in the network.\n",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535
+       }
+      }
      },
      "instances": {
       "description": "The unit runs as so many instances that know each other, like the nodes of K14. Each has a certificate of its own, its number in the setting MYCELVION_<KNN>_INSTANCE and the addresses of all, in the order of their numbers, in MYCELVION_<KNN>_INSTANCES. How often a unit runs whose instances are all alike is a matter of the profile and not said here.\n",

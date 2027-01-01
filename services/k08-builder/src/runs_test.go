@@ -78,7 +78,7 @@ func TestARunTestsEveryCaseAndProvesItsVerdict(t *testing.T) {
 	t.Parallel()
 	stage := start(t)
 	stage.runtime.Play("searches", lookup)
-	stage.runtime.Play("explains", standin.Script{Answer: "It will be late."})
+	stage.runtime.Play("explains", standin.Script{Answer: "It will be late.", Untested: []string{"retrieval"}})
 	draft := stage.testable(members{"cases": []members{searches(), explains()}})
 	var begun runs.Run
 	stage.must(tries(draft.ID, "searches", "explains"), &begun)
@@ -92,7 +92,8 @@ func TestARunTestsEveryCaseAndProvesItsVerdict(t *testing.T) {
 	stage.proves(draft, run)
 	report := run.Report
 	if report.Score != 1 || report.Threshold != 0.8 || report.Cost != 3 || len(report.Cases) != 2 ||
-		!slices.Equal(report.Models, []string{"large-3"}) || report.Coverage.Tools != 1 {
+		!slices.Equal(report.Models, []string{"large-3"}) || report.Coverage.Tools != 1 || len(report.Untested) != 1 ||
+		report.Untested[0].What != "retrieval" {
 		t.Errorf("report %+v", report)
 	}
 }
@@ -144,7 +145,8 @@ func TestTheRuntimeGetsTheCaseWithoutWhatItExpects(t *testing.T) {
 		levels[order.Case] = order.Autonomy
 		repetitions[order.Case] = append(repetitions[order.Case], order.Repetition)
 		if order.Run != begun.ID || order.Input.Text != "Where is my order?" ||
-			wire.SHA256(order.Manifest) != draft.ManifestHash {
+			wire.SHA256(order.Manifest) != draft.ManifestHash || order.Purpose != "answer-question" ||
+			order.Model != "large-3" {
 			t.Errorf("order %+v", order)
 		}
 	}

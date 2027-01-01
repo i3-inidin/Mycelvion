@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Changed
 
 - A certificate that K18 gives for two orders is in the evidence chain and in the proof package once.
+- The fact sheet says of a purpose that agents cannot have "Not for agents". "For only people" was wrong for purposes of components, such as `ingest`.
 
 ### Added
 
@@ -29,6 +30,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- When its database lacks an erasure or a legal hold of the area that the evidence chain has, K17 lets people open or set it again although K02 has erased the person (`k17.privacy.v1` 0.12). That is so after a restore, and after an opening that failed when its entry was written already. Before, the other holders kept what they had, because nobody could open the erasure. Until the first comparison after a start nobody can open an erasure for somebody else or propose a hold (`k17.halted.comparison`). The log names a refused erasure that the database lacks.
 - A checkpoint by a key newer than those in memory was an unusable answer of K13 for up to a minute. Now K17 reads the keys again first. This is only about reading such a checkpoint; after an emergency rotation K13 makes no new checkpoints yet (K13 LLD, L13-8).
 - A legal hold keeps an object also when it belongs to somebody else than the person of the request. The decision is refused with `k17.conflict.legal_hold`, which names the objects and not the person.
 - The entry about a decision, with the number and the hash of the chosen objects, is written before K09 erases them. Before, the objects could be gone without any proof of who had decided it, if K13 failed in between.

@@ -11,6 +11,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/losses"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
 )
 
@@ -84,8 +85,8 @@ func (d dataRequests) open(ctx context.Context, request *server.Request) (*serve
 		if err := require(ctx, d.rights, request, managePrivacy); err != nil {
 			return nil, err
 		}
-		if err := d.people.Check(ctx, token.Area, body.Subject); err != nil {
-			return nil, err
+		if err := d.people.Check(ctx, token.Area, losses.MadeUpBy(body.Kind), body.Subject); err != nil {
+			return nil, refusal(err)
 		}
 		wanted.Subject = body.Subject
 	}

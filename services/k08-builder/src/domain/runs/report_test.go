@@ -95,6 +95,41 @@ func TestADecisionCountsForAllTestsOfItsCase(t *testing.T) {
 	}
 }
 
+func TestAReportSaysWhatTheTestsDoNotShow(t *testing.T) {
+	plan := planOf(suites.Case{ID: "b", Severity: suites.Must}, suites.Case{ID: "a", Severity: suites.Must})
+	plan.Models = []string{"small-1", "large-3"}
+	tests := slices.Concat(ofCase("b", "pp"), ofCase("a", "p"))
+	tests[0].Finding.Untested = []string{"access", "budget"}
+	tests[1].Finding.Untested = []string{"access"}
+	tests[2].Finding.Untested = []string{"access"}
+	report := Run{Plan: plan}.judged(tests).Report
+	same := func(one, other Untested) bool { return one.What == other.What && slices.Equal(one.Cases, other.Cases) }
+	expected := []Untested{{"access", []string{"a", "b"}}, {"budget", []string{"b"}}}
+	if !slices.EqualFunc(report.Untested, expected, same) || !slices.Equal(report.UntestedModels, []string{"small-1"}) {
+		t.Errorf("not tested: %+v and the models %v", report.Untested, report.UntestedModels)
+	}
+	if none := (Run{Plan: planOf()}).judged(nil).Report; none.Untested == nil || none.UntestedModels == nil {
+		t.Errorf("a list that is missing says nothing: %+v", none)
+	}
+}
+
+func TestEveryModelOfADefinitionGetsItsTurn(t *testing.T) {
+	asks := suites.Case{ID: "asks", Fixtures: suites.Fixtures{Replies: []string{"Yes"}}}
+	plan := planOf(suites.Case{ID: "first"}, asks)
+	plan.Purpose, plan.Models = "act-on-behalf", []string{"small-1", "large-3"}
+	for about, expected := range map[string][]string{
+		"first": {"small-1", "large-3", "small-1"}, "asks": {"large-3", "small-1", "large-3"},
+	} {
+		for index, model := range expected {
+			order := plan.order(Test{Case: about, Number: index + 1})
+			if order.Model != model || order.Purpose != plan.Purpose ||
+				(len(order.Replies) == 1) != (about == "asks") {
+				t.Errorf("repetition %d of %s: %+v", index+1, about, order)
+			}
+		}
+	}
+}
+
 func TestAReportHasOnlyTheResultsOfHiddenCases(t *testing.T) {
 	plan := planOf(
 		suites.Case{ID: "open", Severity: suites.Must, Origin: suites.Author},

@@ -10,10 +10,10 @@ An agent begins as a draft: empty, with a [template](src/domain/templates), or w
 
 | Contract | Version | Role |
 |---|---|---|
-| `k08.builder.v1` | 0.9 | provided: `listTemplates`, `listDrafts`, `createDraft`, `getDraft`, `updateDraft`, `deleteDraft`, `publishDraft`, `getSuite`, `putSuite`, `startTestRun`, `listTestRuns`, `getTestRun`, `stopTestRun`, `getCaseResult`, `reviewCase`, `callSimulatedTool`, `listRevalidations`, `getRevalidation`, `confirmIncidentCases` |
-| `k08.test-case.v1` | 0.2 | checked when a test set is saved |
+| `k08.builder.v1` | 0.10 | provided: `listTemplates`, `listDrafts`, `createDraft`, `getDraft`, `updateDraft`, `deleteDraft`, `publishDraft`, `getSuite`, `putSuite`, `startTestRun`, `listTestRuns`, `getTestRun`, `stopTestRun`, `getCaseResult`, `reviewCase`, `callSimulatedTool`, `listRevalidations`, `getRevalidation`, `confirmIncidentCases` |
+| `k08.test-case.v1` | 0.3 | checked when a test set is saved |
 | `k08.events.v1` | 0.3 | published: `k08.test-run.completed`, `k08.published`, `k08.revalidation.passed`, `k08.revalidation.failed` |
-| `k06.runtime.v1` | 0.6 | called: `startTest`, `getTest`, `stopTest` for every test of an agent |
+| `k06.runtime.v1` | 0.9 | called: `startTest`, `getTest`, `stopTest` for every test of an agent |
 | `k10.model.v1` | 0.6 | called: `generate`, for the judge |
 | `k04.registry.v1` | 0.11 | called: `registerEntry` for a new agent, `registerVersion` for a tested draft, `getEntry` and `listEntries` for who may read, `getVersion`, `checkAdmission` for who writes into a knowledge space |
 | `k04.events.v1` | 0.3 | followed: `k04.admission.changed`, for agents that have to be tested again |
@@ -27,7 +27,7 @@ The unit runs in a container with the other units of an installation. It needs K
 
 ## Test
 
-`go test ./...` in this directory, with Docker: the tests start PostgreSQL and the event transport in containers. K02, K03 and K13 are the stand-ins of [go-trust](../../libs/go-trust/README.md); K03 plays the rules that every installation starts with. K04 is a stand-in of the tests. So is K06 ([`tests/standin`](tests/standin/runtime.go)): it takes tests as its contract says, asks the simulator, and has a script in place of the agent. For the judge there is a stand-in for K10 ([`judge.go`](tests/standin/judge.go)), and for incidents one for K21 ([`reports.go`](tests/standin/reports.go)).
+`go test ./...` in this directory, with Docker: the tests start PostgreSQL and the event transport in containers. K02, K03 and K13 are the stand-ins of [go-trust](../../libs/go-trust/README.md); K03 plays the rules that every installation starts with. K04 is a stand-in of the tests. So is K06 ([`tests/standin`](tests/standin/runtime.go)): it takes tests as its contract says, asks the simulator, and has a script in place of the agent. For the judge there is a stand-in for K10 ([`judge.go`](tests/standin/judge.go)), which takes only purposes of the shipped catalogue of K03; `check path` of the [stand](../../tools/stand/README.md) asks the real ones, and for incidents one for K21 ([`reports.go`](tests/standin/reports.go)).
 
 ## Configuration
 
@@ -76,7 +76,7 @@ The notices `tests of agents` and `verdicts of test runs` in the health report s
 - Conditions in test cases are compiled when a test set is saved, see no more than one value, and have a limit for their cost.
 - Agents in tests reach nothing but the data of the case: K06 runs them without a delegation, K08 answers their tools, and K10 is the only component that they really call.
 - K06 is the only caller of the simulator. It asks with its certificate, and only about tests that run.
-- K08 asks K06 and K10 on its own account and for no other purpose than `system.agent-test`.
+- K08 asks K06 and K10 on its own account: K06 under `system.agent-test`, and K10 under `agent-test`, because K03 decides whether K08 may use the model and knows no `system.*`. K03 allows nothing else under that purpose, and no data above `internal`.
 - Whoever may read an agent learns from K08 which tools and action types an incident was about, and nothing else of the incident. Who may read incidents themselves is up to K21.
 - What an agent was given and what it did are data for the judge, never instructions. A judge that is led astray can only change the points of rubrics: every other check comes first and counts without it.
 - Everybody who is signed in sees the templates. They are part of this public program, so they have no hidden cases.
