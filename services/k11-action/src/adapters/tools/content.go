@@ -8,6 +8,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/execution"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/installation"
 )
 
 // connection says how an adapter reaches a tool.
@@ -21,7 +22,7 @@ type connection struct {
 }
 
 // to returns the connection for a way.
-func to(way execution.Way) connection {
+func to(way installation.Way) connection {
 	return connection{
 		Tool: way.Tool, Version: way.Version, Endpoint: way.Endpoint, Guardian: way.Guardian,
 		IdempotencyHeader: way.IdempotencyHeader, CorrelationField: way.CorrelationField,

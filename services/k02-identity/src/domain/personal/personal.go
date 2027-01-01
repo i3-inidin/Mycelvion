@@ -6,6 +6,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/agents"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/delegations"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 )
 
@@ -70,6 +71,8 @@ type Agent struct {
 	Owner       bool           `json:"owner"`
 	Responsible bool           `json:"responsible"`
 	Reviews     []Review       `json:"reviews"`
+	// Delegations are what the person lets the agent do, or has let it do.
+	Delegations []delegations.Delegation `json:"delegations"`
 }
 
 // Review is what the person has recorded about an agent.

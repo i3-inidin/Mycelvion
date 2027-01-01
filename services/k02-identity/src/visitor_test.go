@@ -48,6 +48,7 @@ func (v *visitor) do(operation string, input client.Input, answer any) string {
 	defer cancel()
 	_, err := v.calls.Call(ctx, operation, input, answer)
 	if received, refused := client.Received(err); refused {
+		v.stage.t.Logf("%s: %s: %s", operation, received.Code, received.Detail)
 		return received.Code
 	}
 	if err != nil {

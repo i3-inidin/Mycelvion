@@ -47,7 +47,8 @@ Health as in every unit. One log line per request, without content. Notices in t
 | `hash keys` | K18 does not answer. Runs are still recorded for people whom the unit knows already |
 | `events` | The event transport does not answer, or a deletion could not be handled. It waits and is tried again |
 | `data requests` | A request of a person could not be carried out or confirmed. It waits and is tried again |
-| `retention` | For two days the unit could not delete what it may not keep any longer, normally every night at 2:00 UTC. The log says why |
+| `retention` | For two days the unit could not delete what it may not keep any longer, normally every night at 2:00 UTC. The log says why. When it says that the end of a ring is not proven yet, K18 has accepted it and cannot finish: look at the health of K18, its key store and K13. Nothing else is to do |
+| `lost rings` | So many people have left whose personal store stays, because K18 does not know its key. See below |
 | `unknown people` | K02 does not know that many people who have a personal store, or does not say clearly whether they have left. See below |
 | `deletions` | For two days the unit could not compare its records with the deletion log of K09, normally every night at 2:00 UTC |
 
@@ -57,13 +58,18 @@ What the callers get when something is missing:
 |---|---|
 | K13 | Nothing is recorded: `k12.halted.evidence`. Deletions wait, because each is proven first |
 | K03 | Nobody gets into a personal store: `k12.halted.provider`. Recording goes on |
-| K18 | The first record of an area or of a person in a year, and a correction, are refused, and personal stores stay closed: `k12.halted.keys`. A recall names every level that it could not look up. A person can still delete an entry, and all other runs are recorded |
+| K18 | The first record of an area or of a person in a year, and a correction, are refused, and personal stores stay closed: `k12.halted.keys`. A recall names every level that it could not look up. A person can still delete an entry, and all other runs are recorded. The personal store of somebody who has left stays until the evidence chain has the end of their ring |
 | K09 | Nothing for callers. Deletions wait |
 | K02 | No personal store of somebody who has left is destroyed |
 | K17 | Nothing for callers. Nothing personal is deleted, because nobody can say whether a legal hold keeps it |
 | Database | Every operation answers `k12.unavailable.provider` |
 
 After a restore of its database and that of K02, start this unit only when K02 has finished its first complete comparison with the IDM. Until then K02 can call people gone who have returned since the backup, and the unit would destroy their personal stores (LLD 8).
+
+**`lost rings`:** a restore of K18 has lost the key of the store. The unit asks again every night, and everything else goes on.
+
+1. Look for a later backup of K18 that has the key, database and key store together. Once K18 is put back to it, the unit has the ring destroyed the next night and deletes the store.
+2. Only if there is no such backup and never will be, an administrator deletes the row of the person in `personal.store` (K18 LLD 6.2). The people are those in `personal.leaver` whose key in `personal.store` K18 does not have.
 
 **`unknown people`:** the unit destroys nothing because K02 does not know somebody, and it asks again every night. If K02 knows them but its answer is not clear, look at the state of these people in K02. Its clock can also have been ahead when they left: then it names a time that has not come yet, and nothing is destroyed until 30 days after it. Check the clock of its database first. If that time is too far away, the data protection officer can open an erasure for the person (K17 LLD 3): it ends the store like everything else that the person has, and K02 sets a new cut-off. This is not possible for somebody whom K02 calls `erased` already; their store waits for that time. Otherwise usually K02 has an older database than this unit, because only one of them was put back from a backup.
 

@@ -51,8 +51,9 @@ type world struct {
 	asked []string
 	// failures are the errors of those who fail, by the name of the question.
 	failures map[string]error
-	// leave ends the time of the caller while the decision is stored.
+	// leave ends the time of the caller right after the question with the name last.
 	leave context.CancelFunc
+	last  string
 
 	admission installation.Admission
 	allowed   bool
@@ -63,6 +64,9 @@ type world struct {
 
 	question decision.Question
 	needs    declaration.Needs
+	planned  declaration.Planned
+	ends     time.Time
+	stored   time.Time
 	order    declaration.Order
 	proven   []declaration.Declaration
 	ended    []declaration.Declaration
@@ -93,8 +97,8 @@ func newWorld(t *testing.T, rules ...*rulebook.Rule) *world {
 	}
 	made.desk = &declaration.Desk{
 		Installation: connected, Types: actiontype.Product(), Detector: detect.New(connected.Domains),
-		Tools: made, Catalogues: made, Rights: made, Limits: made, Books: made, Tokens: made, Proofs: made,
-		Records: made, Log: slog.New(slog.DiscardHandler), Now: func() time.Time { return noon },
+		Tools: made, Catalogues: made, Rights: made, Limits: made, Books: made, Adapters: made, Tokens: made,
+		Proofs: made, Records: made, Log: slog.New(slog.DiscardHandler), Now: func() time.Time { return noon },
 	}
 	return made
 }
@@ -150,6 +154,9 @@ func (w *world) declare(wish declaration.Wish) (declaration.Declaration, error) 
 // ask notes a question and returns the error with which it fails.
 func (w *world) ask(name string) error {
 	w.asked = append(w.asked, name)
+	if name == w.last {
+		w.leave()
+	}
 	return w.failures[name]
 }
 
@@ -201,6 +208,12 @@ func (w *world) InForce(context.Context, wire.Area) (*rulebook.Book, error) {
 	return w.book, w.ask("rules")
 }
 
+func (w *world) Check(ctx context.Context, planned declaration.Planned) error {
+	w.planned = planned
+	w.ends, _ = ctx.Deadline()
+	return w.ask("adapter")
+}
+
 func (w *world) Issue(_ context.Context, order declaration.Order) (declaration.Token, error) {
 	w.order = order
 	if err := w.ask("k19"); err != nil {
@@ -246,10 +259,10 @@ func (w *world) Stop(ctx context.Context, _ declaration.Declaration) error {
 }
 
 func (w *world) End(ctx context.Context, decided declaration.Declaration, opened *referral.Referral) error {
-	if w.leave != nil {
-		w.leave()
-		w.failures["end"] = ctx.Err()
+	if call, _ := callctx.From(ctx); ctx.Err() != nil || call.Token != nil {
+		w.t.Error("a decision is stored in the context of its caller")
 	}
+	w.stored, _ = ctx.Deadline()
 	if err := w.ask("end"); err != nil {
 		return err
 	}

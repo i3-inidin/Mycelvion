@@ -8,8 +8,8 @@ use k18_keys::api::{ERRORS, RULES};
 use k18_keys::domain::Refusal;
 use k18_keys::domain::admission::Halts;
 use k18_keys::domain::comparison::{Look, Mark};
-use k18_keys::domain::destruction::{Destruction, Destructions, LegalHolds, Reason, Subject};
-use k18_keys::domain::destruction_list::{DestructionList, Found, Listed, Proven, Returned};
+use k18_keys::domain::destruction::{Destruction, Destructions, LegalHolds, Subject};
+use k18_keys::domain::destruction_list::{DestructionList, Found, Proven, Returned};
 use k18_keys::domain::evidence::Evidence;
 use k18_keys::domain::facade::{Facade, Ports};
 use k18_keys::domain::journal::{Chain, Journal, JournalRef, Record, Written};
@@ -212,7 +212,6 @@ impl Destructions for Away {
     fn newest<'a>(
         &'a self,
         _: &'a [Subject],
-        _: &'a [Reason],
         _: &'a KeyRef,
     ) -> Pending<'a, Result<Option<Destruction>, Refusal>> {
         no_database()
@@ -281,7 +280,11 @@ impl DestructionList for Away {
         no_database()
     }
 
-    fn find<'a>(&'a self, _: &'a KeyRef) -> Pending<'a, Result<Option<Listed>, Refusal>> {
+    fn is_ended<'a>(&'a self, _: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>> {
+        no_database()
+    }
+
+    fn ended_until<'a>(&'a self, _: &'a str) -> Pending<'a, Result<Option<u32>, Refusal>> {
         no_database()
     }
 }

@@ -150,7 +150,11 @@ $defs:
       action: { type: string }
       tool: { type: string }
       target: { type: string }
-      parameters: { type: object, description: Only for people who have to resolve the execution }
+      parameters:
+        description: >
+          Only for people, and only as long as one of them has to find out what became of the action
+          (guarantee unverifiable)
+        type: object
       started: { $ref: "common.yaml#/$defs/Timestamp" }
       guarantee:
         type: string
@@ -164,7 +168,10 @@ $defs:
         enum: [target, observer, guardian, person]
       block_reason:
         type: string
-        description: "Reason code of the guardian's block (k20.guardian.v1 Verdict), if state is blocked"
+        description: >
+          Reason code of the guardian's block (k20.guardian.v1 Verdict). With the state unresolved the
+          guardian has blocked an attempt whose step may still have been carried out: another attempt may
+          have done it, or the tool says so (K11 LLD 3.5 and 4). Only for people and K07, never for an agent
       receipt: { $ref: "common.yaml#/$defs/SignatureSet" }
       target_ref: { type: string, maxLength: 512, description: "Id in the target (message id, ticket id)" }
       evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }

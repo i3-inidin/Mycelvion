@@ -13,8 +13,18 @@ import (
 // after a time of waiting.
 const enough = 5 * time.Minute
 
-// noSandbox is the code of a start of which nobody has heard any more.
-const noSandbox = "unavailable.sandbox"
+// The codes of errors that a session finds by itself, without the component.
+const (
+	// noSandbox is that of a start, or of an agent program, of which nobody has heard any more.
+	noSandbox = "unavailable.sandbox"
+	// noAnswer is that of a call that has not come back.
+	noAnswer = "unavailable.provider"
+	// stolen is that of a ticket that somebody else has used too.
+	stolen = "forbidden.session"
+)
+
+// own begins the codes of K06.
+const own = "k06."
 
 // Open binds the session to the key that its sandbox has made. The ticket counts once; the same key
 // may repeat the call when the answer was lost. With ErrStolen the session ends.
@@ -25,7 +35,7 @@ func (s *Session) Open(ticket string, key Key, now time.Time) error {
 	case wire.SHA256([]byte(ticket)) != s.Room.Ticket:
 		return ErrTicket
 	case s.Room.Used && s.Room.Key != key:
-		s.End(Failed, now)
+		s.Fail(stolen, now)
 		return ErrStolen
 	}
 	s.Room.Key, s.Room.Used, s.Seen = key, true, now
@@ -221,20 +231,31 @@ func (s *Session) EndIfDue(now time.Time) bool {
 	switch {
 	case s.State == Ended || now.Before(due):
 		return false
-	case s.State == Starting:
-		s.Fail(noSandbox, now)
-	default:
+	case reason != Failed:
 		s.End(reason, now)
+	case s.Call != nil:
+		s.Fail(noAnswer, now)
+	default:
+		s.Fail(noSandbox, now)
 	}
 	return true
 }
 
-// Fail ends a session that could not start, with the code of the error. Whoever repeats the request
-// for it gets the same answer.
+// Fail ends a session because of an error of K06, by its code without the component. If the session
+// could not even start, whoever repeats the request for it gets the same answer.
 func (s *Session) Fail(code string, now time.Time) {
 	if s.State == Starting {
 		s.Fault = code
 	}
+	s.Break(own+code, now)
+}
+
+// Break ends a session because of an error of any component, by its whole code.
+func (s *Session) Break(code string, now time.Time) {
+	if s.State == Ended {
+		return
+	}
+	s.Error = code
 	s.End(Failed, now)
 }
 

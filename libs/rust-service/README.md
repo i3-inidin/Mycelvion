@@ -27,7 +27,7 @@ A request passes these checks in this order; the first that fails gives the code
 | The caller is a consumer of the operation, or of the contract if the operation names none | `forbidden.edge` |
 | Purpose, run and trace are there and well formed | `invalid.context` |
 | The deadline has not passed | `unavailable.deadline` |
-| The access token and its proof are valid | `forbidden.identity`; `halted.provider` if they cannot be checked |
+| The access token and its proof are valid | `forbidden.identity`; `halted.provider` if they cannot be checked; `unavailable.overloaded` if there is no place to remember the proof (K02 LLD 4.3) |
 | No halt covers the call | the code of the `Gate`, e.g. `halted.halt` |
 | A place is free | `unavailable.overloaded` |
 | Parameters and body match the contract, and no whole number that `Request::read` reads is written like `2.0` | `invalid.request` |

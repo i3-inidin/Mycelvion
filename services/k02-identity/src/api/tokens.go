@@ -89,6 +89,9 @@ func (e *tokenEndpoint) token(ctx context.Context, request *server.Request) (*se
 		},
 	}
 	key, err := e.proofs.Key(request.Original, time.Now())
+	if errors.Is(err, callctx.ErrOverloaded) {
+		return nil, Catalogue.New("unavailable.overloaded", problem.WithCause(err))
+	}
 	if err != nil {
 		return nil, denied(e.issuer.Refuse(ctx, wanted, tokens.WithoutProof(err)))
 	}

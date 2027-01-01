@@ -5,26 +5,33 @@ import (
 	"context"
 	"maps"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/budget"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/guardians"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/proofs"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/receipts"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/registry"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/tokens"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/tools"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/upkeep"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/config"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/actiontype"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/declaration"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/detect"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/execution"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/installation"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/rulebook"
 )
 
@@ -49,8 +56,10 @@ func component() unit.Component {
 
 // parts are what the operations of the unit work with.
 type parts struct {
-	desk    *declaration.Desk
-	library *rulebook.Library
+	desk     *declaration.Desk
+	executor *execution.Executor
+	library  *rulebook.Library
+	halts    *halt.Follower
 }
 
 // build connects the unit.
@@ -80,20 +89,25 @@ func open(ctx context.Context, base *unit.Base, kernel *trust.Kernel) (*parts, e
 	keys, chain := kernel.Keys(false), kernel.Evidence()
 	limits := budget.New(
 		kernel.Client(budget.Provider(base.Settings.Address("K16_ADDRESS"))), base.Catalogue, base.Log)
+	permits := tokens.New(
+		kernel.Client(tokens.Provider(base.Settings.Address("K19_ADDRESS"))), keys, base.Catalogue)
 	desk := &declaration.Desk{
 		Types: actiontype.Product(), Catalogues: kernel.Catalogues(), Rights: kernel.Decisions(), Books: product,
-		Limits: limits, Proofs: proofs.New(chain), Log: base.Log, Now: time.Now,
-		Tokens: tokens.New(
-			kernel.Client(tokens.Provider(base.Settings.Address("K19_ADDRESS"))), keys, base.Catalogue),
+		Limits: limits, Proofs: proofs.New(chain), Log: base.Log, Now: time.Now, Tokens: permits,
 	}
-	tools := registry.New(kernel.Client(registry.Provider(base.Settings.Address("K04_ADDRESS"))), base.Catalogue)
-	if err := tools.Watch(bus); err != nil {
+	admitted := registry.New(kernel.Client(registry.Provider(base.Settings.Address("K04_ADDRESS"))), base.Catalogue)
+	if err := admitted.Watch(bus); err != nil {
 		return nil, err
 	}
-	desk.Tools = tools
+	desk.Tools = admitted
 	if desk.Installation, err = config.Read(base.Settings); err != nil {
 		return nil, err
 	}
+	adapters, err := reach(base, kernel, desk.Installation)
+	if err != nil {
+		return nil, err
+	}
+	desk.Adapters = adapters
 	desk.Detector = detect.New(desk.Installation.Domains)
 	records, err := keep(ctx, base, keys.Box(keptWith),
 		journal.Others{Bus: bus, Chain: chain, Limits: limits, Notes: postgres.Notes{}})
@@ -101,14 +115,36 @@ func open(ctx context.Context, base *unit.Base, kernel *trust.Kernel) (*parts, e
 		return nil, err
 	}
 	desk.Records = records
-	if err := guardians.Follow(bus, postgres.NewExecutions(records), base.Log); err != nil {
+	// A halt in observation stops actions too (K14 LLD 3.4).
+	executions, halts := postgres.NewExecutions(records), kernel.Halts(true)
+	if err := guardians.Follow(bus, executions, base.Log); err != nil {
 		return nil, err
 	}
+	executor := &execution.Executor{
+		Installation: desk.Installation, Types: desk.Types, Detector: desk.Detector, Tools: admitted, Books: product,
+		Halts: halts, Tokens: permits, Receipts: receipts.New(keys.DualSigner(receipts.Purpose), base.Name),
+		Adapters: adapters, Decisions: proofs.New(chain), Limits: limits, Records: executions, Proofs: executions,
+		Log: base.Log, Now: time.Now,
+	}
+	upkeep.Finish(base, executor)
 	library := &rulebook.Library{
 		Product: product.Rules, Shelf: postgres.NewRules(records), Rights: kernel.Decisions(),
 		Signer: keys.DualSigner(rulebook.SignedFor), Now: time.Now,
 	}
-	return &parts{desk, library}, base.Await(ctx, "rules in force", library.Adopt)
+	return &parts{desk, executor, library, halts}, base.Await(ctx, "rules in force", library.Adopt)
+}
+
+// reach returns the adapters that the tools of the installation need. One without an address is an error at the
+// start, and not with the first action that needs it.
+func reach(
+	base *unit.Base, kernel *trust.Kernel, connected *installation.Installation,
+) (*tools.Adapters, error) {
+	calls := make(map[string]*client.Client)
+	for _, adapter := range connected.Adapters() {
+		setting := strings.ToUpper(strings.ReplaceAll(adapter, "-", "_")) + "_ADDRESS"
+		calls[adapter] = kernel.Client(tools.Provider(adapter, base.Settings.Address(setting)))
+	}
+	return tools.New(calls, base.Catalogue, base.Log), base.Settings.Err()
 }
 
 // keep opens the database of the unit, and does there what no call asks for.
@@ -132,12 +168,11 @@ func keep(
 
 // serve answers the contract. An operation without a handler answers that it is not built yet.
 func serve(base *unit.Base, kernel *trust.Kernel, made *parts) (unit.Handler, error) {
-	// A halt in observation stops actions too (K14 LLD 3.4).
-	halts := kernel.Halts(true)
-	handlers := api.Declarations(made.desk, halts)
+	handlers := api.Declarations(made.desk, made.halts)
+	maps.Copy(handlers, api.Executions(made.executor))
 	maps.Copy(handlers, api.Rules(made.library))
-	maps.Copy(handlers, api.Previews(made.desk, made.library, halts))
-	settings := kernel.Guarded(halts, server.Provided{Contract: api.Action, Handlers: handlers})
+	maps.Copy(handlers, api.Previews(made.desk, made.library, made.halts))
+	settings := kernel.Guarded(made.halts, server.Provided{Contract: api.Action, Handlers: handlers})
 	settings.BodyLimit = bodyLimit
 	return base.Serve(settings)
 }

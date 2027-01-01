@@ -142,7 +142,7 @@ type Declaration struct {
 	Content wire.Hash
 
 	// Round counts how often somebody has begun to decide the declaration. Until says when whoever does
-	// it now has stopped at the latest.
+	// it now has stopped and stored the decision at the latest.
 	Round   int
 	Until   time.Time
 	Created time.Time

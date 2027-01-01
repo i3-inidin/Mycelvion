@@ -1,5 +1,5 @@
 // Package upkeep does what no call asks for: it ends attempts and referrals whose time is over (K11 LLD 3.4
-// and 3.5), and deletes what K11 does not need any more (6.2).
+// and 3.5) and executions that nobody finishes (4), and deletes what K11 does not need any more (6.2).
 package upkeep
 
 import (
@@ -27,6 +27,16 @@ type Records interface {
 func Attach(base *unit.Base, records Records) {
 	base.Go("expiry", Repeat(often, base.Log, "expiry", records.Expire))
 	base.Go("cleaning", Repeat(seldom, base.Log, "cleaning", records.Clean))
+}
+
+// Executor settles what an instance has left behind that has stopped while it sent an action; execution.Executor does.
+type Executor interface {
+	Finish(ctx context.Context) error
+}
+
+// Finish has an executor do that as long as the unit runs.
+func Finish(base *unit.Base, executor Executor) {
+	base.Go("abandoned executions", Repeat(often, base.Log, "abandoned executions", executor.Finish))
 }
 
 // Repeat returns a job that does something after every pause until the unit ends. When it begins to fail,

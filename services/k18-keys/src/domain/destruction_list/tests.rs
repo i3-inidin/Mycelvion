@@ -20,6 +20,7 @@ fn repeat(key: &str, extent: Extent, reason: Reason) -> Option<Repeat> {
         listed: Listed {
             certificate: Id::generate(),
             extent,
+            until: None,
             reason,
         },
         versions: vec![version.clone()],

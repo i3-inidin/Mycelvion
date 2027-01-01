@@ -2,6 +2,7 @@
 name: invoice-intake
 version: 1.2.0
 purpose: act-on-behalf
+inputs_data_class: internal # the number
 inputs:
   invoice: { type: string, pattern: "^INV-[0-9]+$", title: Invoice }
 schemas:
@@ -17,6 +18,7 @@ steps:
     kind: agent
     agent: a-7k2m9x4q8w1e6r5t3y0u2i7o9p
     scopes: ["read:knowledge"]
+    data_class: confidential # the invoice
     input: "'Read the invoice ' + inputs.invoice"
     extraction_schema: { $ref: "#/schemas/invoice" }   # structured extraction (K06 LLD 4.1)
   - id: small
@@ -41,6 +43,7 @@ steps:
     kind: action
     agent: a-7k2m9x4q8w1e6r5t3y0u2i7o9p
     scopes: ["write:target/payment"]
+    data_class: confidential # the payment
     action_type: payment.create
     tool: erp-payments
     target: erp:company-01

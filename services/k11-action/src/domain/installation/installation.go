@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 
+	"golang.org/x/text/unicode/norm"
+
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
@@ -85,6 +87,9 @@ func New(domains []string, tools []Tool, targets []Target) (*Installation, error
 			return nil, fmt.Errorf("the target %s is there twice", target.Name)
 		case !reached:
 			return nil, fmt.Errorf("the target %s has a tool that is not there: %s", target.Name, target.Tool)
+		case !norm.NFC.IsNormalString(target.Resource):
+			// Every text of an action is in this form, so none could ever name this place.
+			return nil, fmt.Errorf("the resource of the target %s is not in the Unicode form NFC", target.Name)
 		case target.Own() == (target.Area != ""):
 			return nil, fmt.Errorf("the target %s has to name its area exactly when it is nobody's own", target.Name)
 		}
@@ -116,6 +121,16 @@ func haveOneGuardian(tools []Tool) error {
 func (i *Installation) Tool(id string) (Tool, bool) {
 	found, known := i.tools[id]
 	return found, known
+}
+
+// Adapters returns the units that reach the tools, each of them once.
+func (i *Installation) Adapters() []string {
+	var found []string
+	for _, tool := range i.tools {
+		found = append(found, tool.Adapter)
+	}
+	slices.Sort(found)
+	return slices.Compact(found)
 }
 
 // Target returns a target by its name.

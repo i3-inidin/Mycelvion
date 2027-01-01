@@ -4,6 +4,7 @@ import type { TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
 import type { Glance, Session, Sessions } from "../../src/domain/access/access.ts";
+import type { Standstill } from "../../src/domain/access/standstill.ts";
 import { Watch } from "../../src/domain/access/watch.ts";
 import { Trouble, type TroubleText } from "../../src/domain/trouble.ts";
 
@@ -26,6 +27,8 @@ export class FakeSessions implements Sessions {
   unusedUntil: number;
   /** When it ends in any case. */
   ends = 480 * MINUTE;
+  /** What stands still. */
+  halted: readonly Standstill[] = [];
   /** How many new messages wait. */
   unseen = 0;
   /** How long K01 needs to go on with a session. */
@@ -41,8 +44,9 @@ export class FakeSessions implements Sessions {
   get session(): Session {
     const at = Math.min(this.unusedUntil, this.ends);
     const end = { at: new Date(at), isFinal: at === this.ends };
-    const named = this.connection !== undefined && { connection: this.connection };
-    return { person: this.person, area: this.area, areas: ["estonia", "latvia"], ...named, end };
+    const { area, connection, halted, person } = this;
+    const named = connection !== undefined && { connection };
+    return { person, area, areas: ["estonia", "latvia"], ...named, halted, end };
   }
 
   /** Returns the session, as long as its time is not over. */

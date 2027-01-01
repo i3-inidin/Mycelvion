@@ -8,6 +8,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/actiontype"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/declaration"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/execution"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/rulebook"
 )
 
@@ -25,6 +26,10 @@ var refusals = []struct {
 	{declaration.ErrOtherRequest, "conflict.idempotency"},
 	{declaration.ErrUnknown, "invalid.not_found"},
 	{declaration.ErrNotBuilt, "unavailable.not_built"},
+	{declaration.ErrLate, "unavailable.deadline"},
+	{declaration.ErrDenied, "forbidden.denied"},
+	{execution.ErrToken, "forbidden.action_token"},
+	{execution.ErrSending, "conflict.execution_running"},
 	{rulebook.ErrNotAllowed, "forbidden.denied"},
 	{rulebook.ErrNoDocument, "invalid.not_found"},
 }

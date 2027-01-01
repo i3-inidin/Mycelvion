@@ -76,6 +76,7 @@ func TestAComponentReadsOnlyWhatItHasWritten(t *testing.T) {
 			own, "searchEntries", client.Input{Query: ofType}, "k13.invalid.request",
 		},
 		"tree without a checkpoint": {own, "treeHead", client.Input{}, "k13.forbidden.edge"},
+		"beginning of the chain":    {own, "getBeginning", client.Input{}, "k13.forbidden.edge"},
 	} {
 		if _, err := test.caller.Call(ctx, test.id, test.input, nil); codeOf(err) != test.code {
 			t.Errorf("%s: %v", name, err)
@@ -137,6 +138,13 @@ func TestTheUnitsOfAComponentSeeEachOther(t *testing.T) {
 		if _, err := calls.Call(ctx, "searchEntries", ofRun, &page); err != nil || len(page.Entries) != expected {
 			t.Errorf("%s finds %+v, %v", caller, page.Entries, err)
 		}
+	}
+}
+
+func TestAChainWithoutEntriesHasNoBeginning(t *testing.T) {
+	_, err := start(t).client("k17", nil).Call(servicetest.Run(t), "getBeginning", client.Input{}, nil)
+	if codeOf(err) != "k13.invalid.not_found" {
+		t.Errorf("the beginning of an empty chain: %v", err)
 	}
 }
 

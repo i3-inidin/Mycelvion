@@ -51,6 +51,44 @@ func (r *Request) orders(at time.Time, state KeyState, held ...string) string {
 
 const chain2026 = "k13.person 2026 short, k13.person 2026 standard, k13.person 2026 long"
 
+// The evidence chain has no keys of the years before it began. Where nobody knows that, or its clock has been wrong,
+// no year is left out.
+func TestKeysAreNamedSinceTheEvidenceChainBegan(t *testing.T) {
+	at := func(year int) time.Time { return time.Date(year, 7, 1, 12, 0, 0, 0, time.UTC) }
+	newYear := time.Date(2026, 12, 31, 23, 0, 0, 0, time.UTC)
+	for name, test := range map[string]struct {
+		began time.Time
+		years []int
+	}{
+		"a year before":                {at(2027), []int{2027, 2028}},
+		"this year":                    {at(2028), []int{2028}},
+		"still the year before in UTC": {newYear.In(time.FixedZone("", 7200)), []int{2026, 2027, 2028}},
+		"nobody knows":                 {time.Time{}, []int{2026, 2027, 2028}},
+		"by a clock that was ahead":    {at(2029), []int{2026, 2027, 2028}},
+		"still to come this year":      {at(2028).Add(time.Hour), []int{2026, 2027, 2028}},
+		"by a clock that was behind":   {at(1970), []int{2026, 2027, 2028}},
+	} {
+		var years []int
+		for _, holder := range Since(keepers, test.began) {
+			for _, rings := range holder.Rings {
+				for _, ring := range rings.all(at(2028)) {
+					if rings.ByYear && ring.Class == "short" {
+						years = append(years, ring.Year)
+					}
+				}
+			}
+		}
+		if !slices.Equal(years, test.years) {
+			t.Errorf("%s: %v", name, years)
+		}
+	}
+	if slices.ContainsFunc(keepers, func(each Holder) bool {
+		return slices.ContainsFunc(each.Rings, func(rings Rings) bool { return !rings.Began.IsZero() })
+	}) {
+		t.Error("the registry itself has changed")
+	}
+}
+
 func TestKeysGoWhenEveryHolderHasErased(t *testing.T) {
 	request := withKeys(t, Erasure, Done)
 	if found := request.orders(noon, KeyExecuted); found != "" {

@@ -1,5 +1,5 @@
-// What K11 would say about an action (K11 LLD 3.6). A dry run asks K04 and the rules, but neither K03 nor K16
-// nor K19, and leaves nothing behind. It is no permission.
+// What K11 would say about an action (K11 LLD 3.6). A dry run asks K04, the rules and the adapter of the tool, but
+// neither K03 nor K16 nor K19, and leaves nothing behind. It is no permission.
 
 package declaration
 
@@ -53,6 +53,17 @@ type Preview struct {
 
 // Preview tries an action. Like a declaration it gets an error when its parameters do not fit.
 func (d *Desk) Preview(ctx context.Context, trial Trial) (Preview, error) {
+	ctx, cancel := inTime(ctx)
+	defer cancel()
+	made, err := d.try(ctx, trial)
+	if err != nil {
+		return Preview{}, late(ctx, err)
+	}
+	return made, nil
+}
+
+// try does what Preview says, as long as there is time.
+func (d *Desk) try(ctx context.Context, trial Trial) (Preview, error) {
 	now := d.Now()
 	q := &inquiry{Desk: d, acting: trial.Acting, class: trial.DataClass, declaration: Declaration{
 		ID: wire.NewID(), Created: now, Run: trial.Run, Area: trial.Area, Purpose: trial.Purpose,
@@ -126,6 +137,10 @@ func (q *inquiry) foresee(ctx context.Context) (Preview, error) {
 	}
 	if made.Result == rulebook.Deny {
 		made.Step = StepRules
+		return made, nil
+	}
+	if err := q.canBeSent(ctx); err != nil {
+		return Preview{}, err
 	}
 	return made, nil
 }

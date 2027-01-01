@@ -13,18 +13,27 @@ import (
 )
 
 const (
-	// Work that is added again starts anew. When somebody works on it at the moment, it does so after them.
-	order = `INSERT INTO job (kind, object, revision) VALUES ($1, $2, $3)
+	// Work that is added again starts anew. When somebody works on it at the moment, it does so after them. What
+	// was given up for an earlier revision is of no interest any more, but until when it can write is.
+	order = `WITH earlier AS (
+  DELETE FROM job WHERE kind IN ('derive', 'embed') AND object = $2::uuid AND revision < $3::integer AND given_up
+  RETURNING writes_until)
+INSERT INTO job (kind, object, revision, writes_until)
+SELECT $1::text, $2::uuid, $3::integer, (SELECT max(writes_until) FROM earlier)
 ON CONFLICT (kind, object, revision) DO UPDATE SET attempts = 0, failure = '', given_up = false, refused = false,
-  created = now(), again = job.ticket IS NOT NULL, due = CASE WHEN job.ticket IS NULL THEN now() ELSE job.due END`
+  created = now(), again = job.ticket IS NOT NULL, due = CASE WHEN job.ticket IS NULL THEN now() ELSE job.due END,
+  writes_until = greatest(job.writes_until, excluded.writes_until)`
 	// Whoever has taken on work on an object can still write to an index until the time for it is over, also when
 	// the attempt has failed, so the removal waits for that. The times come from the jobs as they are deleted:
-	// somebody can take one on until then.
+	// somebody can take one on until then. A comparison of the indexes can have ordered a removal already, of an
+	// object that a restored database did not know.
 	replaceWork = `WITH ended AS (
   DELETE FROM job WHERE object = ANY($1::uuid[]) AND kind <> 'remove' RETURNING object, writes_until)
 INSERT INTO job (kind, object, revision, due)
 SELECT 'remove', id, 0, greatest(now(), (SELECT max(writes_until) FROM ended WHERE object = id))
-FROM unnest($1::uuid[]) AS given (id)`
+FROM unnest($1::uuid[]) AS given (id)
+ON CONFLICT (kind, object, revision) DO UPDATE SET due = greatest(job.due, excluded.due),
+  again = job.ticket IS NOT NULL`
 
 	backlog = `SELECT count(*) FROM (
   SELECT FROM job WHERE NOT given_up AND kind NOT IN ('embed', 'publish') LIMIT $1) AS waiting`
@@ -77,12 +86,19 @@ func (d *Database) Backlog(ctx context.Context, bound int) (waiting int, err err
 
 // Pending returns how much work of every kind waits, how much of it for a model, and how much was given up.
 func (d *Database) Pending(ctx context.Context) (map[knowledge.Work]knowledge.Pending, error) {
+	return d.count(ctx, pending)
+}
+
+// count returns what a query says about the work of every kind.
+func (d *Database) count(
+	ctx context.Context, query string, arguments ...any,
+) (map[knowledge.Work]knowledge.Pending, error) {
 	counted := map[knowledge.Work]knowledge.Pending{}
 	for _, work := range knowledge.Works {
 		counted[work] = knowledge.Pending{}
 	}
 	err := d.read(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		rows, _ := tx.Query(ctx, pending)
+		rows, _ := tx.Query(ctx, query, arguments...)
 		var work knowledge.Work
 		var left knowledge.Pending
 		_, err := pgx.ForEachRow(rows, []any{&work, &left.Waiting, &left.Refused, &left.GivenUp}, func() error {

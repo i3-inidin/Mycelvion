@@ -6,6 +6,7 @@ Knows the units of an installation and their connections from what each unit say
 
 - `Load` reads the descriptions, the contracts that they name and the groups in the shipped rules of K03, and refuses a connection that no contract allows.
 - `Installation` answers who provides a contract, who may use a program, who sends to a unit that takes requests without a contract of ours (`senders`), which streams of events are needed, and which contracts nobody provides yet.
+- `Audiences` says for which components each unit needs access tokens. K02 gives tokens only by this list (`audiences` in `k02.configuration.v1`), so whoever installs the units writes it into the document of K02.
 - `Configure` adds the documents with which a test installation configures the units (`tests/configuration.json`, [guideline 1.2](../../docs/guidelines/01-repository-structure.md)). A real installation has its own. A document that names a sender that is no unit is refused.
 
 | Package | What it does |
@@ -43,7 +44,7 @@ None.
 
 - `installation` reads files and connects to nobody. Whoever calls it makes sure that the files are those of the release.
 - A field that the contract does not know, a connection that no contract allows and a contract that is missing are errors. Nothing is left out silently.
-- Passwords have 256 bits from the operating system. Each is written once into a new file with rights for its owner only. PostgreSQL gets the verifier for SCRAM-SHA-256 (RFC 5803), made with `crypto/pbkdf2` and `crypto/hmac` of Go, so a password is in no statement and in no log of the server. The verifier can be in its log (K18 LLD part 5, 1). This is a registered exception (K18 LLD part 5, 2).
+- Passwords have 256 bits from the operating system. Each is written once into a new file with rights for its owner only. PostgreSQL gets the verifier for SCRAM-SHA-256 (RFC 5803), made with `crypto/pbkdf2` and `crypto/hmac` of Go, so a password is in no statement and in no log of the server. The verifier can be in its log (K18 LLD part 5, 1). This is a registered exception (K18 LLD part 5, 3).
 - A password goes only to a server that asks for it with SCRAM-SHA-256 (`ErrMethod`). Variables such as `PGREQUIREAUTH` and the service file of PostgreSQL change nothing.
 - Only the login of a database may connect to it: `CONNECT` is taken from `PUBLIC`, and any other login that may connect makes the database `different`. Memberships in other roles, in both directions, make a login `different`.
 - On Windows the rights of the directory protect the files, and nothing makes sure that the name of a new file is on the disk.

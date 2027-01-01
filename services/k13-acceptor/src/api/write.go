@@ -45,7 +45,7 @@ func New(own identity.Name, rules *intake.Rules, entries *chain.Chain, decisions
 func (a *API) Provided() server.Provided {
 	return server.Provided{Contract: Evidence, Handlers: server.Handlers{
 		"writeEntry": a.writeEntry, "writeBatch": a.writeBatch,
-		"getEntry": a.getEntry, "searchEntries": a.searchEntries,
+		"getEntry": a.getEntry, "searchEntries": a.searchEntries, "getBeginning": a.getBeginning,
 		"treeHead": a.treeHead, "inclusionProof": a.inclusionProof, "consistencyProof": a.consistencyProof,
 		"health": a.health,
 	}}

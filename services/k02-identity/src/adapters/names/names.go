@@ -41,11 +41,16 @@ func (v *Vault) Seal(
 // halted adds ErrNamesHalted to the error of K18 that says that the key itself is halted. The names wait for the
 // end of that. No other failure of K18 counts as this.
 func halted(err error) error {
-	received, answered := client.Received(err)
-	if answered && received.Code == "k18.halted.halt" && !errors.Is(err, directory.ErrNamesHalted) {
+	if KeyHalted(err) && !errors.Is(err, directory.ErrNamesHalted) {
 		return fmt.Errorf("%w: %w", directory.ErrNamesHalted, err)
 	}
 	return err
+}
+
+// KeyHalted reports whether an error of K18 says that the key itself is halted.
+func KeyHalted(err error) bool {
+	received, answered := client.Received(err)
+	return answered && received.Code == "k18.halted.halt"
 }
 
 // seal does the work of Seal. A fingerprint tells whether the names are the same: a listing of an IDM asks

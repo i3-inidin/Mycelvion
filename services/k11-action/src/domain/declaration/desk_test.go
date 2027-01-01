@@ -23,8 +23,8 @@ func TestEverybodyIsAskedInTheFixedOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	wanted := []string{
-		"begin", "declared", "catalogue", "admission", "k03", "k16", "rules", "earlier", "referrals", "decided", "k19",
-		"end",
+		"begin", "declared", "catalogue", "admission", "k03", "k16", "rules", "earlier", "referrals", "adapter",
+		"decided", "k19", "end",
 	}
 	if !slices.Equal(w.asked, wanted) {
 		t.Errorf("asked %q instead of %q", w.asked, wanted)
@@ -61,6 +61,24 @@ func TestTheQuestionsSayWhatTheTargetIs(t *testing.T) {
 	}
 }
 
+// The adapter is asked about exactly the action that the token will be for, so that nobody gets one for an action
+// that no request to the tool can hold.
+func TestTheAdapterSaysWhetherAnActionCanBeSent(t *testing.T) {
+	w := newWorld(t)
+	w.admission.Manifest.Endpoint = "smtp://mail.example.org:465"
+	made, err := w.declare(mail())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wanted := installation.Way{
+		Adapter: "k11-adapter-smtp", Tool: "mail-gateway", Version: "1.4.0", Endpoint: "smtp://mail.example.org:465",
+	}
+	if asked := w.planned; asked.Way != wanted || asked.Action != "mail.send" || asked.Target != mailbox ||
+		wire.SHA256(asked.Parameters) != made.Params {
+		t.Errorf("asked about %+v", asked)
+	}
+}
+
 // K03 takes only a person for an owner and refuses any other question.
 func TestAServiceAccountOwnsNoTarget(t *testing.T) {
 	w, wish := newWorld(t), mail()
@@ -77,8 +95,8 @@ func TestAServiceAccountOwnsNoTarget(t *testing.T) {
 func TestAFailureDecidesNothing(t *testing.T) {
 	down := errors.New("no answer")
 	for _, name := range []string{
-		"begin", "declared", "catalogue", "admission", "k03", "k16", "rules", "earlier", "referrals", "decided", "k19",
-		"end",
+		"begin", "declared", "catalogue", "admission", "k03", "k16", "rules", "earlier", "referrals", "adapter",
+		"decided", "k19", "end",
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t)
@@ -109,17 +127,33 @@ func TestAFailureDecidesNothing(t *testing.T) {
 	}
 }
 
-func TestACallerWhoHasGoneGetsNoToken(t *testing.T) {
-	w, wish := newWorld(t), mail()
-	reachable, leave := context.WithCancel(t.Context())
-	ctx, cancel := callctx.With(reachable, wish.Call)
-	defer cancel()
-	w.leave = leave
-	if made, err := w.desk.Declare(ctx, wish); err == nil || made.Token.ID != "" {
-		t.Errorf("%+v, %v", made, err)
-	}
-	if !w.wasAsked("revoke") || !w.wasAsked("release") || !w.wasAsked("stop") {
-		t.Errorf("asked %q", w.asked)
+// The evidence chain says it, or K19 has given the only token of the attempt. Without the decision in the database
+// the attempt would stay open, and the same request would be decided once more.
+func TestWhatIsProvenIsStoredWithoutTheCaller(t *testing.T) {
+	for name, each := range map[string]struct {
+		last    string
+		allowed bool
+		rules   []*rulebook.Rule
+		wanted  declaration.State
+	}{
+		"a denial":       {"decided", false, nil, declaration.Denied},
+		"a question":     {"decided", true, []*rulebook.Rule{asking(t, "finance.mail.read", 0)}, declaration.Referred},
+		"a token of K19": {"k19", true, nil, declaration.Allowed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, wish := newWorld(t, each.rules...), mail()
+			reachable, leave := context.WithCancel(t.Context())
+			ctx, cancel := callctx.With(reachable, wish.Call)
+			defer cancel()
+			w.allowed, w.last, w.leave = each.allowed, each.last, leave
+			made, err := w.desk.Declare(ctx, wish)
+			if err != nil || made.State != each.wanted || len(w.ended) != 1 || w.ended[0].State != each.wanted {
+				t.Fatalf("%+v, %v, stored %+v", made, err, w.ended)
+			}
+			if w.wasAsked("stop") || w.wasAsked("revoke") || w.wasAsked("release") != (w.opened[0] != nil) {
+				t.Errorf("asked %q", w.asked)
+			}
+		})
 	}
 }
 

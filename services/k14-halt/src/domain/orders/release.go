@@ -5,7 +5,6 @@ package orders
 import (
 	"context"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"slices"
 
@@ -26,45 +25,28 @@ type Consent struct {
 	Minutes int
 }
 
-// Release takes a person's consent. With the last one that is needed the observation begins. When somebody
-// else has agreed in the same moment, K14 prepares the consent once more: two people who act together must
-// not hinder each other.
+// Release takes a person's consent. With the last one that is needed the observation begins. Whoever agrees has
+// seen the halt as it is now, and with it the consent of the first person, if there is one.
 func (s *Service) Release(
 	ctx context.Context, call callctx.Call, id wire.ID, consent Consent,
 ) (halts.Halt, error) {
-	for again := false; ; again = true {
-		approve, err := s.prepare(ctx, call, id, consent)
-		if err != nil {
-			return halts.Halt{}, err
-		}
-		halt, err := s.propose(ctx, halts.Command{Approve: approve})
-		if again || !errors.Is(err, halts.Changed) {
-			return halt, err
-		}
-	}
-}
-
-// prepare makes the command for a person's consent to the release of a halt as it is now.
-func (s *Service) prepare(
-	ctx context.Context, call callctx.Call, id wire.ID, consent Consent,
-) (*halts.Approve, error) {
 	halt, err := s.reachable(ctx, call, id)
 	if err != nil {
-		return nil, err
+		return halts.Halt{}, err
 	}
 	person, before := call.Token.Subject, halt.Approvals()
 	verdict, err := s.Authority.Decide(ctx, Question{ToRelease, subjectOf(&halt), len(before) > 0})
 	switch {
 	case err != nil:
-		return nil, err // no remembered role releases anything
+		return halts.Halt{}, err // no remembered role releases anything
 	case !verdict.Allowed:
-		return nil, denied(verdict)
+		return halts.Halt{}, denied(verdict)
 	}
 	if fault := halt.Refuses(person); fault != "" {
-		return nil, fault
+		return halts.Halt{}, fault
 	}
 	if halt.Revision != consent.Revision {
-		return nil, halts.Changed // K18 signs nothing that the book would refuse
+		return halts.Halt{}, halts.Changed // K18 signs nothing that the book would refuse
 	}
 	approve := &halts.Approve{
 		Halt: id, Revision: consent.Revision, Before: before, Minutes: s.minutes(&halt, consent.Minutes),
@@ -74,10 +56,10 @@ func (s *Service) prepare(
 	approve.Cause.Area, approve.Cause.Decision = call.Token.Area, verdict.Decision
 	if len(before)+1 == halt.Consents() {
 		if err := s.sign(ctx, &halt, approve); err != nil {
-			return nil, err
+			return halts.Halt{}, err
 		}
 	}
-	return approve, nil
+	return s.propose(ctx, halts.Command{Approve: approve})
 }
 
 // minutes returns how long the halt will be observed: the longest time that anybody wants.

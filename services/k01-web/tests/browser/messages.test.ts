@@ -8,7 +8,7 @@ import type { Locator, Page } from "playwright-core";
 import type { Message } from "../../src/adapters/k01/generated/k01.api.v1.ts";
 import type { K01 } from "../stand-in/k01.ts";
 import { assertAccessible } from "./accessibility.ts";
-import { alert, heading, HOME, inFocus } from "./sight.ts";
+import { alert, focusOn, heading, HOME, inFocus } from "./sight.ts";
 import { type Visit, visitSignedIn, type Wishes } from "./visit.ts";
 
 const MESSAGES = "/messages";
@@ -120,6 +120,7 @@ test("messages that cannot be read never look like none", async (t) => {
   const { k01, page } = await open(t, (k01) => {
     k01.letterbox.messages = [TASK];
     k01.failing.set("myMessages", "unavailable.provider");
+    k01.failing.set("glanceAtSession", "unavailable.provider");
   });
   assert.match(await alert(page), /This is not possible at the moment/);
   await page.getByRole("link", { name: "Messages (could not be read)" }).waitFor();
@@ -130,6 +131,15 @@ test("messages that cannot be read never look like none", async (t) => {
   await entry(page, "A task is waiting for you").waitFor();
   assert.equal(await inFocus(page), "Messages");
   assert.equal(await page.getByRole("alert").count(), 0);
+});
+
+test("K01 counts the messages also when they cannot be read", async (t) => {
+  const { page } = await open(t, (k01) => {
+    k01.letterbox.messages = [TASK];
+    k01.failing.set("myMessages", "unavailable.provider");
+  });
+  assert.match(await alert(page), /This is not possible at the moment/);
+  await page.getByRole("link", { name: "Messages (new: 1)" }).waitFor();
 });
 
 test("whoever has no messages learns that, also when some wait elsewhere", async (t) => {
@@ -245,11 +255,6 @@ async function holds(part: Locator, texts: readonly string[]): Promise<void> {
   for (const text of texts) {
     assert.ok(said.includes(text), `"${text}" is not in: ${said}`);
   }
-}
-
-/** Waits until a text has the focus: it gets it only after the page has changed. */
-async function focusOn(page: Page, text: string): Promise<void> {
-  await page.waitForFunction((wanted) => document.activeElement?.textContent === wanted, text);
 }
 
 /** Returns what every message has, with an ID of its own. */

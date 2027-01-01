@@ -68,6 +68,22 @@ func TestNothingEndsWithoutAnAnswerOfK17(t *testing.T) {
 	o.wait("the notice stays", func() bool { return !o.noticed("retention") })
 }
 
+func TestTheEndOfRunRecordsIsProvenOnceAndRepeated(t *testing.T) {
+	o := opens(t)
+	o.give(t, anna)
+	mend := o.breaks("record")
+	o.passes(14, 0)
+	o.unit.Log.Attribute(t, "end of retention not finished", "error")
+	if proofs := o.Chain.Entries("l.deletion"); len(proofs) != 1 || o.count("record") != "1" {
+		t.Errorf("after the failure %s records are there, and proven is %v", o.count("record"), proofs)
+	}
+	mend()
+	o.wait("the run record stays", func() bool { return o.count("record") == "0" })
+	if proofs := o.Chain.Entries("l.deletion"); len(proofs) != 1 {
+		t.Errorf("proven: %v", proofs)
+	}
+}
+
 // leaves lets a person leave now. K02 knows it and says so.
 func (o *office) leaves(t *testing.T, person wire.Pseudonym) {
 	t.Helper()
@@ -238,6 +254,24 @@ func TestAStoreStaysForThirtyDaysAfterTheNews(t *testing.T) {
 	o.wait("the store of anna stays", func() bool { return o.count("personal.store") == "1" })
 	if stays := o.text("SELECT person FROM personal.store"); stays != string(ben) {
 		t.Errorf("the store of %s is left", stays)
+	}
+}
+
+func TestTheEndOfAStoreIsProvenOnceAndRepeated(t *testing.T) {
+	o := opens(t)
+	o.give(t, anna)
+	o.leaves(t, anna)
+	o.noted("1")
+	mend := o.breaks("personal.store")
+	o.passes(0, 31)
+	o.unit.Log.Attribute(t, "end of retention not finished", "error")
+	if proofs := o.Chain.Entries("l.deletion"); len(proofs) != 1 || o.count("personal.store") != "1" {
+		t.Errorf("after the failure %s stores are there, and proven is %v", o.count("personal.store"), proofs)
+	}
+	mend()
+	o.wait("the store stays", func() bool { return o.count("personal.store") == "0" })
+	if proofs := o.Chain.Entries("l.deletion"); len(proofs) != 1 {
+		t.Errorf("proven: %v", proofs)
 	}
 }
 

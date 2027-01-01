@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Changed
 
+- An erasure names the keys of the evidence chain only for the years since that chain began, and no longer for every year since 2026.
 - A certificate that K18 gives for two orders is in the evidence chain and in the proof package once.
 - The fact sheet says of a purpose that agents cannot have "Not for agents". "For only people" was wrong for purposes of components, such as `ingest`.
 

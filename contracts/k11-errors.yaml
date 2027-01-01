@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k11.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.4.1
+version: 0.5.0
 description: >
   Errors of the action gateway. A denied declaration is not an error but the result deny, and an
   execution that failed, was blocked or is unresolved has a state (K11 LLD 3.1 and 4). Codes that
@@ -86,6 +86,17 @@ errors:
     admin_message: >
       Somebody else has decided the referral, its time ran out, or the declaration was withdrawn.
       Nothing was changed now.
+    alert: none
+  - code: conflict.execution_running
+    status: 409
+    title: Still at work
+    retryable: true
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      The same request came before, and its action is on its way to the tool, so nobody knows the outcome
+      yet. Nothing is sent twice. Whoever asks again with the same key gets the outcome, after two minutes
+      at the latest. If it takes longer, K19 or the database of K11 does not answer.
     alert: none
   - code: conflict.execution_state
     status: 409

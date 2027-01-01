@@ -144,14 +144,15 @@ func TestPrepareMakesWhatUnitsNeed(t *testing.T) {
 		"Preparation of the installation test\n", ", program development, package "+directory+"\n",
 		"With the database server at "+s.database+"\nWith the event transport at "+server.Address+"\n\n",
 		"made       login k13_acceptor\n", "made       database k13_acceptor\n",
-		"right      stream k13\n", "right      "+place, "Made: 2. Right: 2. Different: 0.\n")
+		"right      rights on the event transport\n", "right      stream k13\n", "right      "+place,
+		"Made: 2. Right: 3. Different: 0.\n")
 
 	if err := server.Connect(t, setup).DeleteStream(t.Context(), "k13"); err != nil {
 		t.Fatal(err)
 	}
 	contains(t, s.prepare(pass, options...),
 		"right      login k13_acceptor\n", "right      database k13_acceptor\n",
-		"made       stream k13\n", "made       "+place, "Made: 2. Right: 2. Different: 0.\n")
+		"made       stream k13\n", "made       "+place, "Made: 2. Right: 3. Different: 0.\n")
 
 	contains(t, s.prepare(fail, append(options, "-retention", "2h")...),
 		"different  stream k13\n", "MaxAge is 168h0m0s, not 2h0m0s", "right      "+place, "left as it is")
@@ -177,7 +178,8 @@ func TestPrepareNeedsTheCredentialOnlyWhenTheServersAnswer(t *testing.T) {
 
 	s.database, s.events = database, s.silent()
 	contains(t, s.prepare(notDone, options...), "made       login k13_checkpoint\n",
-		"made       database k13_checkpoint\n", "mycelvion-installer: the event transport: ",
+		"made       database k13_checkpoint\n", "unknown    rights on the event transport\n",
+		"Made: 2. Right: 0. Different: 0. Unknown: 1.\n", "mycelvion-installer: the event transport: ",
 		"the next start needs a new credential")
 	contains(t, s.prepare(notDone, options...), "the program has no certificate: ")
 }
@@ -189,11 +191,27 @@ func TestPrepareGoesOnWithTheCertificateOfBefore(t *testing.T) {
 	}, s.servers("k13-checkpoint", s.silent())...)
 	for _, state := range []string{"made", "right"} {
 		said := s.prepare(notDone, options...)
-		contains(t, said, state+"  ", " login k13_checkpoint\n", "mycelvion-installer: the event transport: ")
+		contains(t, said, state+"  ", " login k13_checkpoint\n", "unknown    rights on the event transport\n",
+			"mycelvion-installer: the event transport: ")
 		if strings.Contains(said, "credential") {
 			t.Errorf("with a file for the certificate:\n%s", said)
 		}
 	}
+}
+
+// The server has the rights of the release before, because nobody has sent it the signal.
+func TestPrepareSaysThatTheServerHasOtherRights(t *testing.T) {
+	s, directory := newStage(t), release(t, "k13-acceptor")
+	before, err := installation.Load(os.DirFS(release(t, "k13-checkpoint")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := eventstest.Start(t, s.Installation, before.Events()...)
+	options := append([]string{
+		"-package", directory, "-stream-bytes", strconv.FormatInt(eventstest.Limits().Bytes, 10),
+	}, s.servers("k13-acceptor", server.Address)...)
+	contains(t, s.prepare(fail, options...), "different  rights on the event transport\n",
+		"give it to the server and send the signal HUP\n", "Made: 2. Right: 2. Different: 1.\n")
 }
 
 // A login that no unit needs, and the right of another one to come into the database of a unit.

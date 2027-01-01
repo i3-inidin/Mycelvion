@@ -122,11 +122,15 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 		return nil, err
 	}
 	late := base.Telemetry.Gauge("data-requests.delayed", "{request}", telemetry.Kind, telemetry.Provider)
+	entries := reader(base, kernel, service, chosen.CheckpointsAddress)
 	made.requests = &postgres.Requests{
 		Records: records, Holders: registry(), Keys: rings.New(service),
 		Objects: objects.New(kernel.Client(objects.Provider(chosen.ObjectsAddress)), api.Catalogue),
-		Proofs:  proofs(base, kernel, service, chosen.CheckpointsAddress),
-		Sources: sources,
+		Proofs: proof.Maker{
+			Chain: entries, Keys: service.DualSigner(proof.Purpose), Installation: base.Name.Installation,
+			NotAsked: holders.NotAsked(),
+		},
+		Sources: sources, Beginning: entries, Log: base.Log,
 		Measure: func(kind requests.Kind, holder string, count int) {
 			late.Set(float64(count), string(kind), holder)
 		},
@@ -151,15 +155,12 @@ func sheet(kernel *trust.Kernel, chosen config.Config, records postgres.Records)
 	return &postgres.Facts{Records: records, Setup: setup.New(rules, models, chosen.Contact)}, nil
 }
 
-// proofs returns the maker of the proof packages, with the evidence chain that has to prove them.
-func proofs(base *unit.Base, kernel *trust.Kernel, service *keys.Service, checkpoints string) proof.Maker {
-	return proof.Maker{
-		Chain: &chain.Chain{
-			Entries:     kernel.Client(evidence.Provider(base.Settings.Address("K13_ADDRESS"))),
-			Checkpoints: kernel.Client(chain.Provider(checkpoints)),
-			Keys:        service, Catalogue: api.Catalogue, Installation: base.Name.Installation,
-		},
-		Keys: service.DualSigner(proof.Purpose), Installation: base.Name.Installation, NotAsked: holders.NotAsked(),
+// reader returns the evidence chain, which proves the entries in the proof packages and says when it began.
+func reader(base *unit.Base, kernel *trust.Kernel, service *keys.Service, checkpoints string) *chain.Chain {
+	return &chain.Chain{
+		Entries:     kernel.Client(evidence.Provider(base.Settings.Address("K13_ADDRESS"))),
+		Checkpoints: kernel.Client(chain.Provider(checkpoints)),
+		Keys:        service, Catalogue: api.Catalogue, Installation: base.Name.Installation,
 	}
 }
 

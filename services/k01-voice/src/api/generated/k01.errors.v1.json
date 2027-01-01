@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k01-errors.yaml by tools/contracts/generate.py",
  "contract": "k01.errors.v1",
- "version": "0.10.0",
+ "version": "0.11.0",
  "consumers": [
   "all"
  ],
@@ -94,7 +94,7 @@
    "title": "The halt has changed since it was looked at",
    "reaction": "person",
    "person_message": "changed_meanwhile",
-   "admin_message": "As in K14: the page showed a halt with another revision, e.g. because it has come back from its observation since. This request has changed nothing. The page reads the halt again and shows why it came back before the person releases it.",
+   "admin_message": "As in K14: the page showed a halt with another revision, e.g. because it has come back from its observation, or because somebody has agreed to its release or that consent has run out. This request has changed nothing. The page reads the halt again and shows what is new, and the person decides anew.",
    "alert": "none"
   },
   {

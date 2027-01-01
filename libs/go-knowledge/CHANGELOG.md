@@ -28,6 +28,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `records` finds what belongs to a person and the proofs of what was erased for a request, and takes part in a transaction that a library has begun (`Within`).
 - Statements are entries of both indexes, found by their knowledge space; new work (`Publish`) puts them there, and one that has ended leaves them. An index that an earlier version has created learns the new member of its entries.
 - `records` keeps whether the choice of models has changed, and gives work that no model was allowed to do its turn then. `Pending` counts that work apart.
+- `records` says how much work is left for one area and what was given up there, and orders such work again. Work that was given up for an earlier revision of an item goes with the order for the next one.
 - `Statement.TrustOf`: a statement of a model is only as trustworthy as the least trusted of its sources. `Mark` has what that needs.
 - `Standing` and `records.Standings`: whether objects and statements can still be cited.
 - `Selection` and `records.NewestStatements`: the IDs of the statements of an area from the newest on, page by page.
@@ -45,6 +46,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - An answer of a program that is too large counts as a wrong answer, not as a missing program.
 - The store for originals that Mycelvion brings along needs no access key in the settings.
 - `deletion.Service.Delete` takes a `Cause` instead of a reason and a request.
+- Both indexes name the objects that they hold something of (`Objects`), and `records` finds those among them that belong to nothing and orders their removal.
 
 ### Fixed
 

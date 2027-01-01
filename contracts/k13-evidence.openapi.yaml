@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.10.0
+  version: 0.11.0
   description: >
     Writing, reading and verifying the evidence chain (K13 LLD). Every call except those for proofs
     requires the mandatory context from the interface catalogue. Two units answer this contract (K13
@@ -233,6 +233,30 @@ paths:
           content:
             application/json:
               schema: { $ref: "k13-evidence.schemas.yaml#/$defs/TreeHead" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/beginning:
+    get:
+      tags: [Read]
+      operationId: getBeginning
+      x-mycelvion-consumers: [k17]
+      security:
+        - mtls: []
+      summary: When the evidence chain of this installation began
+      description: >
+        When the evidence chain of this installation began: the time of the first entry of its first
+        epoch. K13 makes the rings of people by the year in which it stores an entry, so there is none of
+        an earlier year, and an erasure need not name one (K17 LLD 3.4). Not found when a loss has left
+        nothing of the first epoch: then nobody knows, and a later time must not be taken for it.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: The beginning
+          content:
+            application/json:
+              schema: { $ref: "k13-evidence.schemas.yaml#/$defs/Beginning" }
+        "404": { $ref: "#/components/responses/Invalid" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/proofs/inclusion:
     get:

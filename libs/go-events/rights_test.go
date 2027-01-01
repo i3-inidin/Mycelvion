@@ -6,9 +6,11 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json/v2"
+	"errors"
 	"testing"
 	"time"
 
+	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
@@ -85,6 +87,26 @@ func TestAWorkloadHasOnlyTheRightsOfItsContracts(t *testing.T) {
 		"delete a stream": func(ctx context.Context) error { return follower.DeleteStream(ctx, "k13") },
 	})
 	if stored := server.Stored(t, "k13") + server.Stored(t, "k14"); stored != 0 {
+		t.Errorf("%d events are stored", stored)
+	}
+}
+
+// The server sends an answer with its own rights. An order to the server must not be a subject for answers.
+func TestAnAnswerIsNoOrderToTheServer(t *testing.T) {
+	server := eventstest.Start(t, servicetest.New(t), acceptor, halt)
+	publisher := server.Connect(t, "k13-acceptor").Conn()
+	for _, order := range []string{"$JS.API.STREAM.DELETE.k13", "$JS.API.STREAM.PURGE.k13"} {
+		if err := publisher.PublishRequest(state, order, []byte("{}")); err != nil {
+			t.Fatal(err)
+		}
+		if err := publisher.Flush(); err != nil {
+			t.Fatal(err)
+		}
+		if err := publisher.LastError(); !errors.Is(err, nats.ErrPermissionViolation) {
+			t.Errorf("for an answer to %s the server says %v", order, err)
+		}
+	}
+	if stored := server.Stored(t, "k13"); stored != 0 {
 		t.Errorf("%d events are stored", stored)
 	}
 }

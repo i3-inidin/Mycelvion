@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.14.0"
+  version: "0.16.0"
   description: >
     Declarations (H1), decisions (H2), approvals, executions (H4), observer findings (H5) and the
     rulebook (K11 LLD). Agents call with the step token of their plan step (audience k11, DPoP with the
@@ -40,7 +40,8 @@ paths:
         target has to be the declared one. A denial is an answer (result deny) and ends the step; only
         K07 learns the reason, never an agent (K11 LLD 3.1); after a referral the agent declares
         again once a person has confirmed (K11 LLD 3.4). A halt or a lost dependency is an error and leaves
-        the step open. The same Idempotency-Key gets the same answer.
+        the step open; so does an action that its adapter could not send (invalid.parameters,
+        unavailable.not_built, unavailable.target). The same Idempotency-Key gets the same answer.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -61,6 +62,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/Unprocessable" }
+        "501": { $ref: "#/components/responses/NotBuilt" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/declarations/{declaration}:
     get:
@@ -190,7 +192,8 @@ paths:
       description: >
         Execute a declared action with its action token (H4). Everything is checked before a token is
         consumed, so a faulty request burns nothing; afterwards nothing is ever sent twice. An answer
-        that is lost gives the state unresolved, never done or failed.
+        that is lost gives the state unresolved, never done or failed. The same request with the same key
+        gets the same outcome; while the first one is still at work, it gets conflict.execution_running.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -232,6 +235,7 @@ paths:
       summary: An execution, for its principal, its agent and the people who answer for the tool
       description: >
         An execution with its state, for its principal, its agent and the people who answer for the tool.
+        As long as the action is on its way, its state is unresolved and evidence is missing.
         Unresolved ones are resolved per the tool's outcome guarantee (K11 LLD 2.4).
       parameters:
         - $ref: "#/components/parameters/Execution"
@@ -314,7 +318,9 @@ components:
       description: Invalid request
       content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }
     Unprocessable:
-      description: The parameters do not fit the action type, or a rule document does not pass its checks
+      description: >
+        The parameters do not fit the action type, or no request to the tool can hold them, or a rule
+        document does not pass its checks
       content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }
     Unsendable:
       description: >

@@ -42,6 +42,26 @@ test("the person learns of the end two minutes before, and can go on", async (t)
   assert.equal(heard.length, 4);
 });
 
+test("a person learns within a minute what is halted, and only once", async (t) => {
+  const { k01, watch } = begin(t, 30 * MINUTE);
+  let changes = 0;
+  watch.halted.follow(() => {
+    changes += 1;
+  });
+  const halt = { scope: "area", area: "estonia", effect: "stop", since: new Date(0) } as const;
+  k01.halted = [halt];
+  await pass(t, MINUTE + SECOND);
+  assert.deepEqual(watch.halted.now(), [halt]);
+  k01.halted = [{ ...halt, since: new Date(500) }];
+  await pass(t, 3 * MINUTE);
+  assert.equal(changes, 1);
+  k01.halted = [{ ...halt, effect: "read_only" }];
+  await pass(t, MINUTE);
+  assert.equal(watch.halted.now()[0]?.effect, "read_only");
+  watch.stop();
+  assert.deepEqual(watch.halted.now(), []);
+});
+
 test("while K01 goes on with a session, nothing else ends it", async (t) => {
   const { heard, k01, watch } = begin(t, 5 * MINUTE);
   k01.slowness = 12 * SECOND;
@@ -232,6 +252,51 @@ test("news of another tab leave the area open until K01 has named it", async (t)
   assert.equal(watch.area.state.now(), "unknown");
   await setImmediate();
   assert.equal(watch.area.state.now(), "known");
+});
+
+test("after a refusal the page stays although the person is in another area", async (t) => {
+  const { heard, k01, watch } = begin(t, 30 * MINUTE);
+  const refusal = troubleOf("not_allowed");
+  assert.equal(await watch.explain(refusal), refusal);
+  k01.area = "latvia";
+  const { text } = await watch.explain(troubleOf("paused"));
+  assert.equal(text, "paused");
+  assert.equal(watch.elsewhere.now(), undefined);
+  const told = await watch.explain(refusal);
+  assert.deepEqual([told.text, told.reference], ["other_area", refusal.reference]);
+  await pass(t, 3 * MINUTE);
+  assert.equal(heard.length, 0);
+  assert.deepEqual([watch.elsewhere.now(), watch.area.isKnown()], ["latvia", false]);
+  const trouble = await watch.changeArea(() => {
+    k01.area = "estonia";
+    return Promise.resolve(k01.session);
+  });
+  await pass(t, SECOND);
+  assert.deepEqual([trouble, watch.elsewhere.now()], [undefined, undefined]);
+  assert.ok(watch.area.isKnown() && !heard.includes("changed"));
+  // From then on another area is what it always is: the application begins anew for it.
+  k01.area = "latvia";
+  await pass(t, 2 * MINUTE);
+  assert.equal(heard.at(-1), "changed");
+});
+
+test("the person can go on in the other area, or go back in vain", async (t) => {
+  const { heard, k01, watch } = begin(t, 30 * MINUTE);
+  k01.area = "latvia";
+  await watch.explain(troubleOf("check_input"));
+  const refused = await watch.changeArea(() => Promise.reject(troubleOf("try_again_later")));
+  await pass(t, MINUTE);
+  assert.deepEqual([refused?.text, watch.elsewhere.now()], ["try_again_later", "latvia"]);
+  assert.ok(!heard.includes("changed"));
+  watch.goOnElsewhere();
+  assert.deepEqual([heard.at(-1), watch.elsewhere.now()], ["changed", undefined]);
+});
+
+test("without an answer about the area a refusal stays a refusal", async (t) => {
+  const { k01, watch } = begin(t, 30 * MINUTE);
+  k01.failing = { text: "try_again_later" };
+  const refusal = troubleOf("not_allowed");
+  assert.equal(await watch.explain(refusal), refusal);
 });
 
 test("a session of somebody else is no session that goes on", async (t) => {

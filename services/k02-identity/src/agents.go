@@ -12,27 +12,29 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/registry"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/agents"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/delegations"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/tokens"
 )
 
 // openAgents connects the rules for agents with K03 and K04. Both need the tokens of K02 before they are
 // ready, so K02 is ready without them (I-23); only the changes that need their answer halt.
-func openAgents(base *unit.Base, made *parts, issuer *tokens.Issuer) (*agents.Agents, error) {
+func openAgents(
+	base *unit.Base, made *parts, issuer *tokens.Issuer,
+) (*agents.Agents, *delegations.Delegations, error) {
 	// With fewer connections, K03 could wait for an answer of K02 while K02 waits for K03.
 	base.Settings.Number("DATABASE_CONNECTIONS", postgres.LeastConnections, postgres.LeastConnections, 200)
 	k03 := decision.Provider(base.Settings.Address("K03_ADDRESS"))
 	k04 := registry.Provider(base.Settings.Address("K04_ADDRESS"))
 	own, err := access.NewTokens(issuer, base.Catalogue)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	catalogues := catalogue.NewFollower(calls(base, k03, nil), base.Catalogue, base.Log)
 	base.Go("catalogues", catalogues.Run)
 	base.Health.AddNotice("catalogues", catalogues.Current)
-	decisions := decision.NewClient(calls(base, k03, own), base.Catalogue)
-	return agents.New(
-		access.New(decisions, catalogues), registry.New(calls(base, k04, nil), base.Catalogue),
-		made.agents, made.rules), nil
+	rights := access.New(decision.NewClient(calls(base, k03, own), base.Catalogue), catalogues)
+	known := agents.New(rights, registry.New(calls(base, k04, nil), base.Catalogue), made.agents, made.rules)
+	return known, delegations.New(rights, made.agents, made.delegations, made.rules, made.telling), nil
 }
 
 // calls returns a client for another component. Only calls for a person need a source of tokens.
