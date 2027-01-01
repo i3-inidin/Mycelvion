@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k14-errors.yaml by tools/contracts/generate.py",
  "contract": "k14.errors.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
   "all"
  ],
@@ -30,7 +30,7 @@
    "status": 409,
    "title": "A second person is needed",
    "reaction": "abort",
-   "person_message": "not_allowed",
+   "person_message": "another_person",
    "admin_message": "A halt of the installation and its release need two different people. The first one cannot confirm themselves.",
    "alert": "none"
   },

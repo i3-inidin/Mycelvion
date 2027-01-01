@@ -32,9 +32,10 @@ func (q Question) masked(ctx context.Context, finder masking.Finder) (Question, 
 	return masked, mask, err
 }
 
-// rewritten returns the question with every text changed that somebody has written: messages, arguments of
-// proposals, and what the tools and the form of the answer say in words. The names of tools and of
-// what they take belong to a program and stay.
+// rewritten returns the question with every text changed that somebody has written: messages, passages,
+// arguments of proposals, and what the tools and the form of the answer say in words. The names of tools and of
+// what they take belong to a program and stay. So do the IDs of passages and the lines around them: a model
+// names an ID, and only a mark that is the same twice shows where a passage ends.
 func (q Question) rewritten(change func(text string) string) (_ Question, err error) {
 	q.Messages = slices.Clone(q.Messages)
 	for index := range q.Messages {
@@ -43,6 +44,10 @@ func (q Question) rewritten(change func(text string) string) (_ Question, err er
 		if message.ToolCalls, err = proposed(message.ToolCalls, change); err != nil {
 			return Question{}, err
 		}
+	}
+	q.passages = slices.Clone(q.passages)
+	for index := range q.passages {
+		q.passages[index].Text = change(q.passages[index].Text)
 	}
 	q.Tools = slices.Clone(q.Tools)
 	for index := range q.Tools {
