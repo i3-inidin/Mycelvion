@@ -58,7 +58,7 @@ func TestTheApplicationOpensForEverybodyAlsoDuringAHalt(t *testing.T) {
 	entrance.halt()
 	entrance.anotherBrowser()
 	before := len(entrance.kernel.Chain.Entries(""))
-	for _, path := range []string{"/", conversation, "/messages"} {
+	for _, path := range []string{"/", conversation, "/messages", "/halts"} {
 		response, text := entrance.asPerson(path)
 		if response.StatusCode != http.StatusOK || text != applicationPage {
 			t.Errorf("%s: status %d, %s", path, response.StatusCode, text)
