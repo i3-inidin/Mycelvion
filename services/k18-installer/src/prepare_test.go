@@ -25,17 +25,22 @@ const (
 )
 
 // release writes the part of a package that says what the units need: one unit that publishes, and another
-// one that follows it.
+// one that follows it. A package has contracts of services and of libraries, and the program refuses one in
+// which either is missing.
 func release(t *testing.T) string {
 	t.Helper()
-	const contract = "services/k13-acceptor/src/api/generated/k13.events.v1.json"
+	const (
+		contract = "services/k13-acceptor/src/api/generated/k13.events.v1.json"
+		library  = "libs/go-trust/evidence/generated/k13.event-types.v1.json"
+		rules    = "contracts/k03-policies/default.cedar"
+	)
 	files := fstest.MapFS{
 		"services/k13-acceptor/unit.json": {Data: []byte(`{"unit": "k13-acceptor", "workload": "k13-acceptor",
 			"provides": [], "calls": [], "publishes": "k13.events.v1"}`)},
 		"services/k14-halt/unit.json": {Data: []byte(`{"unit": "k14-halt", "workload": "k14", "provides": [],
 			"calls": [], "follows": [{"contract": "k13.events.v1", "subject": "mycelvion.k13.checkpoints"}]}`)},
 	}
-	for _, name := range []string{contract, "contracts/k03-policies/default.cedar"} {
+	for _, name := range []string{contract, library, rules} {
 		text, err := fs.ReadFile(os.DirFS(repository), name)
 		if err != nil {
 			t.Fatal(err)
