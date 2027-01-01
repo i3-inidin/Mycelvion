@@ -126,6 +126,7 @@ func begin(t *testing.T, more map[string]string) *stage {
 func order(change members) members {
 	made := members{
 		"test_run": wire.NewID(), "case": "first", "repetition": 1, "model": "large-3", "purpose": "act-on-behalf",
+		"tools":    []members{},
 		"autonomy": "assist", "input": members{"kind": "message", "text": "What is new?"},
 		"manifest": members{
 			"description": "Answers questions", "instructions": "Answer.", "models": []string{"large-3", "small-1"},

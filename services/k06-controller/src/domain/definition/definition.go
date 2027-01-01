@@ -28,6 +28,9 @@ type Agent struct {
 	// Models are those with which the agent is tested, and DataClasses those that it may touch.
 	Models      []string `json:"models"`
 	DataClasses []string `json:"data_classes"`
+	// Tools and ActionTypes are what it can read and act with. The tools have no version.
+	Tools       []string `json:"tools"`
+	ActionTypes []string `json:"action_types"`
 	// RuleOfTwo are the marks that a session of it may have (I-07).
 	RuleOfTwo []string `json:"rule_of_two"`
 	// MaxRuntime and MaxSteps are limits of one session; 0 when the manifest does not say them.

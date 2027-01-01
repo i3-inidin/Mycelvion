@@ -480,14 +480,17 @@
      "description",
      "protocol",
      "endpoint",
-     "tool_class",
-     "action_types",
-     "outcome"
+     "tool_class"
     ],
     "additionalProperties": false,
     "properties": {
      "description": {
-      "$ref": "#/$defs/k04-manifest.Description"
+      "description": "Agents read it, so that every change of it needs a new admission (K04 LLD 2.2)",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k04-manifest.Description"
+       }
+      ]
      },
      "protocol": {
       "type": "string",
@@ -526,12 +529,41 @@
        }
       ]
      },
+     "reads": {
+      "description": "What an agent can read with it. An agent gets exactly this text, in tests and in operation, and never what the server of the tool says about itself at that moment\n",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+       "$ref": "#/$defs/k04-manifest.ReadingOperation"
+      }
+     },
      "outcome": {
       "$ref": "#/$defs/k04-manifest.Outcome"
      },
      "about_people": {
       "$ref": "#/$defs/k04-manifest.AboutPeople"
      }
+    },
+    "anyOf": [
+     {
+      "required": [
+       "action_types"
+      ]
+     },
+     {
+      "required": [
+       "reads"
+      ]
+     }
+    ],
+    "dependentRequired": {
+     "action_types": [
+      "outcome"
+     ],
+     "outcome": [
+      "action_types"
+     ]
     },
     "allOf": [
      {
@@ -583,6 +615,51 @@
       }
      }
     ]
+   },
+   "k04-manifest.ReadingOperation": {
+    "description": "One thing that an agent can look up with a tool. It changes nothing in the target; whatever does is an action type. K04 refuses a manifest in which two have the same name, and says which\n",
+    "type": "object",
+    "required": [
+     "name",
+     "description",
+     "parameters"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "$ref": "#/$defs/k04-manifest.ReadingName"
+     },
+     "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+     },
+     "parameters": {
+      "description": "JSON Schema (2020-12) of the arguments of a call, complete in itself. Every $ref begins with #/, and it has no $schema, $id, $anchor, $dynamicRef, $dynamicAnchor, $recursiveRef or $vocabulary: whoever takes it over from an MCP server takes them out. K04 refuses a manifest with another schema, with more than 8 KiB for one, or with more than 64 KiB for all reading operations, each as canonical JSON, and names the operation\n",
+      "type": "object",
+      "required": [
+       "type",
+       "properties",
+       "additionalProperties"
+      ],
+      "properties": {
+       "type": {
+        "const": "object"
+       },
+       "properties": {
+        "type": "object"
+       },
+       "additionalProperties": {
+        "const": false
+       }
+      }
+     }
+    }
+   },
+   "k04-manifest.ReadingName": {
+    "description": "The name under which the tool itself has it, e.g. that of a tool of an MCP server",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9_.-]{1,128}$"
    },
    "k04-manifest.Outcome": {
     "description": "What K11 may conclude when the answer of the target is lost (ADR-0034, K11 LLD 2.4)",

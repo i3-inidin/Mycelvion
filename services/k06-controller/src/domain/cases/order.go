@@ -34,6 +34,8 @@ type Order struct {
 	// Manifest is the definition that is tested, and Model the one of its models that answers.
 	Manifest jsontext.Value `json:"manifest"`
 	Model    string         `json:"model"`
+	// Tools are those of the definition as they are admitted. The agent reads these texts and no others.
+	Tools []Tool `json:"tools"`
 	// Purpose is the one of the agent, for which the rules of K11 judge its actions.
 	Purpose  string    `json:"purpose"`
 	Autonomy string    `json:"autonomy"`
@@ -79,7 +81,7 @@ func (o Order) agent() (definition.Agent, error) {
 	case o.Input.Kind == byTrigger && len(o.Replies) > 0:
 		return definition.Agent{}, fmt.Errorf("%w: nobody is there to reply when a trigger starts it", ErrOrder)
 	}
-	return agent, nil
+	return agent, fit(agent, o.Tools)
 }
 
 // voice says whose words the input has.
