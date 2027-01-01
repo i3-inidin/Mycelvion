@@ -220,7 +220,7 @@ function released(halt: Halt, person: string, consent: Consent): Halt | string {
   if (halt.scope === "installation" && approvals.length < 2) {
     const until = inTime(TEN_MINUTES);
     const release = { approvals, confirm_until: until, observation_minutes: minutes };
-    return { ...essenceOf(halt), release };
+    return { ...changed(halt), release };
   }
   return {
     ...changed(halt),

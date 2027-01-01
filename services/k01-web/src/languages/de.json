@@ -416,7 +416,7 @@
     "open": "Diesen Stopp beenden",
     "comes_back": "Nach seinem Ende steht der Stopp eine Weile unter Beobachtung. So lange bleiben Aktionen angehalten, und ein neuer Stopp für dasselbe oder eine Auffälligkeit dort bringt den ganzen Stopp zurück.",
     "all_comes_back": "Nach seinem Ende steht der Stopp eine Weile unter Beobachtung. So lange bleiben Aktionen angehalten, und jeder neue Stopp und jede Auffälligkeit bringt den ganzen Stopp zurück.",
-    "first_of_two": "Dafür sind zwei Personen nötig. Nachdem Sie zugestimmt haben, hat eine zweite Person zehn Minuten Zeit, auch zuzustimmen. So lange bleibt der Stopp in Kraft. Ist diese Seite schon etwas älter, sehen Sie bitte vorher neu nach: Inzwischen kann jemand zugestimmt haben.",
+    "first_of_two": "Dafür sind zwei Personen nötig. Nachdem Sie zugestimmt haben, hat eine zweite Person zehn Minuten Zeit, auch zuzustimmen. So lange bleibt der Stopp in Kraft.",
     "second_of_two": "Jemand hat schon zugestimmt. Bitte lesen Sie den Grund, bevor Sie auch zustimmen. Von beiden Beobachtungen zählt die längere.",
     "why": "Warum kann er enden?",
     "why_hint": "{shortest} bis {longest} Zeichen. Alle, die diesen Stopp sehen dürfen, können das lesen. Bitte nennen Sie deshalb keine Personen.",

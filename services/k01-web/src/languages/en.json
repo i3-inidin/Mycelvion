@@ -416,7 +416,7 @@
     "open": "End this halt",
     "comes_back": "After its end the halt is under observation for a while. Actions stay stopped until that is over, and a new halt of the same or an anomaly there brings the whole halt back.",
     "all_comes_back": "After its end the halt is under observation for a while. Actions stay stopped until that is over, and any new halt or any anomaly brings the whole halt back.",
-    "first_of_two": "It takes two people. After you have agreed, a second person has ten minutes to agree too. Until then the halt stays in force. If this page is a while old, please look again first: somebody can have agreed meanwhile.",
+    "first_of_two": "It takes two people. After you have agreed, a second person has ten minutes to agree too. Until then the halt stays in force.",
     "second_of_two": "Somebody has already agreed. Please read why before you agree too. The longer observation of the two counts.",
     "why": "Why can it end?",
     "why_hint": "{shortest} to {longest} characters. Everybody who may see this halt can read it, so please name no people.",
