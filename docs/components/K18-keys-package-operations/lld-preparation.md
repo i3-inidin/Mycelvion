@@ -44,7 +44,19 @@ A person of customer IT starts `mycelvion-installer transport` before the server
 
 ---
 
-## 3. Deviations
+## 3. Who gets tokens for whom
+
+K02 gives a component access tokens only for the components that its configuration lists (`audiences` in `k02.configuration.v1`, [K02 LLD 5.4 and 7.3](../K02-identity/lld.md)), and does not start without this list. A person of customer IT starts `mycelvion-installer audiences` when they write that configuration, and again before every update.
+
+- **Why a command:** the list follows from what the units call and from which of these calls the contracts let somebody be behind. So it is different in every release, and nobody has anything to decide. A missing entry stops the work of people with the error `invalid_target`; one that is too much lets whoever has taken over a component get further than this component has to.
+- **Without a document** it writes the list as JSON, a line for each component, so that a review shows what a release changes. It is the member `audiences` of the configuration.
+- **With the configuration of K02** it says for each component `right` or `different`, and names every component for which a token is missing or not needed by any unit of this release. First it checks the whole document against the contract in the package, and ends with the error when K02 would not start with it. It changes nothing in it.
+- **It asks nobody:** it needs no certificate and no running unit, and says nothing about what a running K02 has read. K02 reads its configuration when it starts.
+- **Both releases at the same time:** until the last unit of the release before is gone, the configuration needs the entries of both. What is called not needed only because of them stays until then.
+
+---
+
+## 4. Deviations
 
 | Design | Code | Reason |
 |---|---|---|
