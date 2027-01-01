@@ -151,7 +151,8 @@ Slack follows the Teams adapter pattern (Slack app, sign-in via the customer IDM
 | My data | Request access, erasure, rectification or objection; read what each component has, and the proof; see, add, change and delete personal memory | K17, K12 |
 | Reports and incidents | Report what an agent or a tool has done, or that something is wrong with a component of the platform; for those who answer for it: incidents, their acknowledgement and end, new tests for an agent, and what has to be done until when | K21 |
 | Explanations | Why was something denied? Only via K17 (own case) or for reviewers | K03 |
-| Administration | Policy sets, catalogues, sources, routing rules, budgets, halts, for authorised roles | K03, K09, K10, K16, K14 |
+| Halts | See, order, confirm and release them, for whoever may (part 4, 3.3); it works when everything else is halted | K14 |
+| Administration | Policy sets, catalogues, sources, routing rules, budgets, for authorised roles | K03, K09, K10, K16 |
 
 Administration functions show only what the person may do; every action still goes through the owning component's checks.
 

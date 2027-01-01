@@ -5,10 +5,12 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -120,7 +122,18 @@ func (s *Sessions) Identity(ctx context.Context, value string) (string, error) {
 		return "", err
 	}
 	identity, err := s.box.Open(ctx, sealed, sealedAt(id))
+	if keyHalted(err) {
+		return "", fmt.Errorf("%w: %w", session.ErrOver, err)
+	}
 	return string(identity), err
+}
+
+// keyHalted reports whether the key that seals the sessions is halted itself. K18 opens them during every other halt
+// (k18.key-rules.v1). Somebody may have got hold of the key then, so what it has sealed counts no more, and the
+// person signs in anew.
+func keyHalted(err error) bool {
+	received, answered := client.Received(err)
+	return answered && received.Code == "k18.halted.halt"
 }
 
 // Move implements session.Store.

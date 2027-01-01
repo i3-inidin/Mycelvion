@@ -61,7 +61,8 @@ impl Facade {
     }
 
     /// Creates the version after the newest one, which takes over at a time. There is one next
-    /// version for all, so whoever comes second gets the same.
+    /// version for all, so whoever comes second gets the same. What they have created in the key
+    /// store themselves stays there, and nobody ever uses it.
     pub(super) async fn succeed(
         &self,
         newest: &KeyVersion,
@@ -73,14 +74,15 @@ impl Facade {
             return Err(stopped(newest, now));
         }
         let last = &newest.reference;
-        let next = last.version().unwrap_or_default() + 1;
-        let next = self.unused(last.key(), next).await?;
+        let number = last.version().unwrap_or_default();
+        let next = self.after(last.key(), number).await?;
         record.keys = vec![last.clone(), next.clone()];
         self.write(record, Outcome::Requested).await?;
-        let created = match self.add(next, newest.kind, active_from).await {
+        let created = match self.add(next, number, newest.kind, active_from).await {
             Err(Refusal::Exists(_)) => self.newest(last.key()).await?,
             created => created?,
         };
+        record.keys = vec![last.clone(), created.reference.clone()];
         self.write(record, Outcome::Ok).await?;
         Ok(created)
     }

@@ -98,6 +98,9 @@ func (j *Journal) Ready(ctx context.Context) error {
 // waiting is a record in the outbox, with the run it belongs to. A record about nobody has no person at
 // all, because an empty pseudonym cannot be read again.
 type waiting struct {
+	// Version is that of the type when the entry was made; it is sent with the same one (K13 LLD 2.2). One from
+	// before K02 kept it has none and goes out with that of today.
+	Version int            `json:"version"`
 	Purpose string         `json:"purpose"`
 	Run     wire.ID        `json:"run"`
 	Trace   callctx.Trace  `json:"trace"`
@@ -123,7 +126,7 @@ func (j *Journal) Put(ctx context.Context, tx pgx.Tx, record Record) error {
 	if !inRun {
 		return errors.New("a change belongs to a run")
 	}
-	fields, err := check(record)
+	fields, version, err := check(record)
 	if err != nil {
 		return err
 	}
@@ -135,7 +138,7 @@ func (j *Journal) Put(ctx context.Context, tx pgx.Tx, record Record) error {
 		return err
 	}
 	content, err := json.Marshal(waiting{
-		Purpose: call.Purpose, Run: call.Run, Trace: call.Trace,
+		Version: version, Purpose: call.Purpose, Run: call.Run, Trace: call.Trace,
 		Type: record.Type, Person: record.Person, Fields: fields, Events: next,
 	})
 	if err != nil {
@@ -195,20 +198,20 @@ func (j *Journal) announce(
 	return nil
 }
 
-// check returns the fields of a record's entry when they match the catalogue of evidence types.
-func check(record Record) (jsontext.Value, error) {
+// check returns the fields of a record's entry when they match the catalogue of evidence types, and the version
+// of the type that they fit.
+func check(record Record) (fields jsontext.Value, version int, err error) {
 	kind, known := evidence.Types.EvidenceType(record.Type)
 	if !known {
-		return nil, fmt.Errorf("no evidence type %q", record.Type)
+		return nil, 0, fmt.Errorf("no evidence type %q", record.Type)
 	}
-	fields, err := json.Marshal(record.Fields, json.Deterministic(true))
-	if err != nil {
-		return nil, fmt.Errorf("fields of %s: %w", record.Type, err)
+	if fields, err = json.Marshal(record.Fields, json.Deterministic(true)); err != nil {
+		return nil, 0, fmt.Errorf("fields of %s: %w", record.Type, err)
 	}
 	if err := kind.CheckFields(fields); err != nil {
-		return nil, fmt.Errorf("fields of %s: %w", record.Type, err)
+		return nil, 0, fmt.Errorf("fields of %s: %w", record.Type, err)
 	}
-	return fields, nil
+	return fields, kind.Version, nil
 }
 
 // event returns the event with the reference of its entry.
@@ -230,7 +233,8 @@ func (j *Journal) prove(ctx context.Context, tx pgx.Tx, message outbox.Message) 
 	ctx, cancel := callctx.With(ctx, callctx.Call{Purpose: entry.Purpose, Run: entry.Run, Trace: entry.Trace})
 	defer cancel()
 	proof, err := j.chain.Write(ctx, evidence.Entry{
-		Type: entry.Type, Key: string(message.ID), Fields: entry.Fields, Principal: entry.Person,
+		Type: entry.Type, Version: entry.Version, Key: string(message.ID), Fields: entry.Fields,
+		Principal: entry.Person,
 	})
 	if err != nil {
 		return err

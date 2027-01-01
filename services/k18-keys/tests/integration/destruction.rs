@@ -95,7 +95,9 @@ async fn an_erased_ring_opens_nothing_and_can_be_created_again() {
         bench.open(&wrapped).await.unwrap();
         lost.push(wrapped);
         let erased = destroy(&bench, erasure()).await.unwrap();
-        assert_eq!(erased.content.versions, [number]);
+        // The end of its data holds for all versions of the ring.
+        let versions: Vec<u32> = (1..=number).collect();
+        assert_eq!(erased.content.versions, versions);
         check_proof(&bench, &erased).await;
         for wrapped in &lost {
             let gone = code(bench.open(wrapped).await);
@@ -124,7 +126,7 @@ async fn a_repeat_destroys_nothing_more() {
     assert_eq!(told(&bench), [RING]);
 
     let next = destroy(&bench, erasure()).await.unwrap();
-    assert_eq!(next.content.versions, [2]);
+    assert_eq!(next.content.versions, [1, 2]);
     assert_eq!(destroy(&bench, order()).await.unwrap(), first);
 }
 
@@ -133,13 +135,54 @@ async fn what_is_destroyed_already_has_the_certificate_of_the_last_time() {
     let bench = Bench::new(None).await;
     let never = code(destroy(&bench, erasure()).await);
     assert_eq!(never.as_deref(), Some("invalid.not_found"));
-    for _ in 0..2 {
-        create(&bench).await.unwrap();
+    for version in [FIRST, SECOND] {
+        assert_eq!(create(&bench).await.unwrap(), version);
         let last = destroy(&bench, erasure()).await.unwrap();
         // Whoever comes later has another process, and does not know that it was done.
         assert_eq!(destroy(&bench, erasure()).await.unwrap(), last);
+        // The end of the ring is also the end of its version.
+        assert_eq!(destroy(&bench, compromised(version)).await.unwrap(), last);
     }
     assert_eq!(told(&bench), [RING; 2]);
+}
+
+#[tokio::test]
+async fn a_ring_whose_versions_went_one_by_one_gets_its_certificate() {
+    let bench = Bench::new(None).await;
+    create(&bench).await.unwrap();
+    bench.halts.set(&[FIRST]);
+    bench.facade.keep_house().await.unwrap();
+    bench.halts.set(&[]);
+    for version in [FIRST, SECOND] {
+        destroy(&bench, compromised(version)).await.unwrap();
+    }
+
+    // Both are gone, but only the end of the ring says that its data ends.
+    let ended = destroy(&bench, erasure()).await.unwrap();
+    assert_eq!(ended.content.subject, Subject::parse(RING).unwrap());
+    assert_eq!(ended.content.reason, Reason::DataSubjectErasure);
+    assert_eq!(ended.content.versions, [1, 2]);
+    check_proof(&bench, &ended).await;
+    assert_eq!(destroy(&bench, erasure()).await.unwrap(), ended);
+    assert_eq!(told(&bench), [FIRST, SECOND, RING]);
+
+    // It says nothing about a version that came after it.
+    create(&bench).await.unwrap();
+    let third = FIRST.replace("@1", "@3");
+    destroy(&bench, compromised(&third)).await.unwrap();
+    let ended = destroy(&bench, erasure()).await.unwrap();
+    assert_eq!(ended.content.versions, [1, 2, 3]);
+}
+
+#[tokio::test]
+async fn a_legal_hold_also_counts_for_a_ring_whose_versions_are_gone() {
+    let bench = Bench::new(None).await;
+    create(&bench).await.unwrap();
+    destroy(&bench, compromised(FIRST)).await.unwrap();
+    bench.holds.set(&["k13"]);
+    // A backup can still have the key. After the end of the ring a restore would end its data, too.
+    let held = code(destroy(&bench, erasure()).await);
+    assert_eq!(held.as_deref(), Some("conflict.legal_hold"));
 }
 
 #[tokio::test]
@@ -292,7 +335,8 @@ async fn k17_has_a_ring_destroyed() {
         let (k13, k17) = (unit.caller("k13").await, unit.caller("k17").await);
         let holder = json!({"holder": PERSON, "year": 2026, "retention": "standard"});
         let ring = json!({"purpose": "k13.person", "ring": holder});
-        k13.post("/v1/keys", &ring).await.unwrap();
+        let created = k13.post("/v1/keys", &ring).await.unwrap();
+        let version = created["ref"].as_str().unwrap();
         let order = json!({"ring": RING, "reason": "data_subject_erasure",
             "request": Id::generate(), "hold_checked": Timestamp::now()});
         unit.privacy.holds(&["k13"]);
@@ -308,7 +352,7 @@ async fn k17_has_a_ring_destroyed() {
         let refused = k09.get(&place).await.unwrap_err();
         assert_eq!(refused, "k18.forbidden.rule");
         let fields = json!({"certificate": certificate["id"], "subject": "ring",
-            "keys": [Hash::sha256(FIRST.as_bytes())], "reason": "data_subject_erasure",
+            "keys": [Hash::sha256(version.as_bytes())], "reason": "data_subject_erasure",
             "grade": "N2", "backup_free_from": certificate["backup_free_from"]});
         let entries = unit.kernel.chain.entries("k18.key.destroyed");
         let entries: Vec<_> = entries.iter().map(|one| (&one.run, &one.fields)).collect();

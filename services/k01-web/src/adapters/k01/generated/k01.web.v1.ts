@@ -1,5 +1,5 @@
 // @generated from contracts/common.yaml contracts/k01-web.openapi.yaml by tools/contracts/generate.py
-// The types of k01.web.v1, version 0.13.0.
+// The types of k01.web.v1, version 0.14.0.
 
 /** What goes into every operation and what comes back. */
 export interface Operations {
@@ -174,8 +174,32 @@ export interface Session {
    * browser can be wrong.
    */
   readonly now: Timestamp;
+  /**
+   * What stands still for the person at the moment, so that the application can say how far it
+   * reaches; empty when nothing does. It says neither who has ordered a halt nor why: listHalts of
+   * k01.api.v1 does, for those who may order or release it. Halts of single agents, tools and other
+   * parts are not here; whoever uses one learns it then.
+   */
+  readonly halted: ReadonlyArray<Standstill>;
   /** Value for the header Mycelvion-CSRF */
   readonly csrf: string;
+}
+
+export interface Standstill {
+  /**
+   * installation: everything. area: one of the areas of the person, perhaps not the one in which
+   * they are. unknown: K01 does not know what is halted, and treats everything as halted.
+   */
+  readonly scope: "installation" | "area" | "unknown";
+  /** Only with the scope area */
+  readonly area?: Area;
+  /**
+   * stop: everything there. read_only: only actions, and what takes part in them; reading and
+   * asking go on.
+   */
+  readonly effect: "stop" | "read_only";
+  /** When it was ordered; not with the scope unknown */
+  readonly since?: Timestamp;
 }
 
 /** RFC 3339 in UTC with milliseconds. */

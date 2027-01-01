@@ -2,7 +2,7 @@
 
 use mycelvion_wire::Id;
 
-use super::{Extent, Listed, Repeat, Returned, hash, joined};
+use super::{Extent, Listed, Repeat, Returned, hash};
 use crate::api::RULES;
 use crate::domain::destruction::{Reason, Subject};
 use crate::domain::keys::reference;
@@ -69,30 +69,6 @@ fn nobody_can_have_another_key_destroyed() {
     }
     let version = repeat(RING, Extent::Key, DataSubjectErasure);
     assert_eq!(version, None, "data ends only with its whole ring");
-}
-
-#[test]
-fn one_order_destroys_all_versions_with_the_same_certificate() {
-    let listed = Listed {
-        certificate: Id::generate(),
-        extent: Extent::Ring,
-        reason: Reason::DataSubjectErasure,
-    };
-    let returned = |key: &str, number, is_locked| Returned {
-        listed: listed.clone(),
-        versions: vec![reference(key, number).unwrap()],
-        is_locked,
-    };
-    let all = vec![
-        returned(RING, 2, true),
-        returned(SIGNING_RING, 1, true),
-        returned(RING, 1, false),
-    ];
-    let joined = joined(all);
-    assert_eq!(joined.len(), 2);
-    let versions = [1, 2].map(|number| reference(RING, number).unwrap());
-    assert_eq!(joined[0].versions, versions);
-    assert!(!joined[0].is_locked && joined[1].is_locked);
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! A database that was put back does not bring keys back that are destroyed (K18 LLD 6.2).
 
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use k18_keys::adapters::evidence::EvidenceChain;
@@ -95,6 +96,27 @@ async fn the_number_of_a_destroyed_version_is_not_used_again() {
     }
     let bench = bench.put_back().await;
     assert_eq!(create(&bench).await.unwrap(), third());
+}
+
+#[tokio::test]
+async fn the_number_of_a_lost_version_is_not_used_again() {
+    let bench = Bench::new(None).await;
+    bench.back_up().await;
+    let numbers = |bench: &Bench, now| bench.numbers.store(now, Ordering::Relaxed);
+    numbers(&bench, 100);
+    let lost = create(&bench).await.unwrap();
+    assert_eq!(lost, FIRST.replace("@1", "@100"));
+
+    // Neither the database nor the evidence chain can say that there was such a version.
+    let bench = bench.put_back().await;
+    numbers(&bench, 101);
+    assert_eq!(create(&bench).await.unwrap(), FIRST.replace("@1", "@101"));
+    // A clock that is behind does not matter as long as the table knows the last one.
+    numbers(&bench, 50);
+    bench.halts.set(&[&FIRST.replace("@1", "@101")]);
+    bench.facade.keep_house().await.unwrap();
+    let next = wrap(&bench).await.unwrap().key;
+    assert_eq!(next.as_str(), FIRST.replace("@1", "@102"));
 }
 
 #[tokio::test]
@@ -315,6 +337,37 @@ async fn a_database_that_is_put_back_under_the_unit_is_noticed() {
 }
 
 #[tokio::test]
+async fn a_restore_is_noticed_although_the_numbers_cannot_be_read() {
+    let bench = Bench::new(None).await;
+    create(&bench).await.unwrap();
+    let wrapped = wrap(&bench).await.unwrap();
+    bench.back_up().await;
+    destroy(&bench, erasure()).await.unwrap();
+
+    bench.database.put_back().await;
+    // The highest number belongs to something that is no key.
+    let broken = "INSERT INTO keys (key, version, purpose, algorithm, store, store_id, created,
+            active_from, follows)
+        VALUES ('no key', 2000000000, 'none', 'A256GCM', 'none', 'none', now(), now(), 0)";
+    bench.change(broken).await;
+    *bench.evidence.is_away.lock().unwrap() = true;
+    until(async || {
+        let compared = code(bench.facade.compare().await);
+        let opened = code(bench.open(&wrapped).await);
+        compared.as_deref() == Some("halted.provider")
+            && opened.as_deref() == Some("halted.evidence")
+    })
+    .await;
+
+    // The comparison goes on without it, and nothing is said that nobody knows.
+    *bench.evidence.is_away.lock().unwrap() = false;
+    bench.facade.compare().await.unwrap();
+    assert_eq!(bench.facade.early_number(), None);
+    let refused = code(bench.open(&wrapped).await);
+    assert_eq!(refused.as_deref(), Some("forbidden.state"));
+}
+
+#[tokio::test]
 async fn an_old_entry_counts_when_the_database_has_its_certificate() {
     let bench = Bench::new(None).await;
     create(&bench).await.unwrap();
@@ -357,7 +410,8 @@ async fn a_destruction_that_was_only_begun_ends_with_its_proof_again() {
     // The evidence chain takes both, and each of them only once.
     let kernel = LocalKernel::start().await.unwrap();
     let chain = EvidenceChain::new(writer(&kernel, "k18").await);
-    let places = [&first, &second, &second].map(|each| chain.destroyed(each));
+    let versions = first.content.keys().unwrap();
+    let places = [&first, &second, &second].map(|each| chain.destroyed(each, &versions));
     let [first, second, repeated] = places;
     let first = first.await.unwrap();
     let second = second.await.unwrap();

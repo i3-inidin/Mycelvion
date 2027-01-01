@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.11.0"
+  version: "0.12.0"
   description: >
     Data requests of people with the confirmations of all holders and proof packages, legal holds, AI fact
     sheet, records of processing and pilot mode (K17 LLD). People use the purpose audit, holders of
@@ -68,7 +68,11 @@ paths:
       description: >
         Open a request. The holders of personal data learn of it at once and act, so an erasure cannot be
         taken back. Only the data protection officer can name somebody else, a person in the area whom K02
-        knows (k17.invalid.person). A second request of the same kind while one is open is k17.conflict.open.
+        knows and has not erased (k17.invalid.person). If K17 lacks an erasure of the area that the evidence
+        chain has, they can also name somebody whom K02 has erased, for an erasure only (K17 LLD 3.6). That is
+        so after a restore of the database of K17, and after an opening that failed when its entry was written
+        already. An erasure for somebody else is k17.halted.comparison until K17 has compared its database with
+        the evidence chain. A second request of the same kind while one is open is k17.conflict.open.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
