@@ -157,15 +157,24 @@ impl KeyVersion {
     ///
     /// Returns [`Refusal`] when the recorded key is not one of its algorithm.
     pub fn verification_key(&self, now: Timestamp) -> Result<Option<PublicKey>, Refusal> {
+        match self.state(now) {
+            State::Active => self.public(),
+            State::VerifyOnly => Ok(self.public()?.map(PublicKey::verify_only)),
+            State::Locked | State::Destroyed => Ok(None),
+        }
+    }
+
+    /// Returns the public key whatever its state is, or `None` when the version does not sign.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Refusal`] when the recorded key is not one of its algorithm.
+    pub fn public(&self) -> Result<Option<PublicKey>, Refusal> {
         let (Kind::Signing(algorithm), Some(raw)) = (self.kind, &self.public_key) else {
             return Ok(None);
         };
-        let key = || PublicKey::new(algorithm, Some(self.reference.as_str()), raw);
-        match self.state(now) {
-            State::Active => key().map(Some),
-            State::VerifyOnly => key().map(|key| Some(key.verify_only())),
-            State::Locked | State::Destroyed => Ok(None),
-        }
+        let key = PublicKey::new(algorithm, Some(self.reference.as_str()), raw);
+        key.map(Some)
     }
 }
 

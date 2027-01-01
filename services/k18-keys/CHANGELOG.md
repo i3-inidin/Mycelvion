@@ -13,12 +13,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- The verification keys of a purpose whose first keys were not made yet did not exist (`invalid.not_found`), so a unit that asked within the first seconds of an installation ended. Now the purpose is halted (`halted.store`) until K18 has made them.
 - A purpose whose only key was locked at the start, for example after a restore, was refused for up to 30 seconds more although it had a new key. The instance that creates the key now lets it work within seconds.
 - A key store that is not the one of the database, for example a new one, or one whose storage is not put back yet, says of every key that there is none. Destructions counted as executed then, although the keys could come back. A ring that was created there was gone again with that store. Now the keys of the journal have to work right before anything is destroyed or created.
 - At the first start the keys of the journal come first, because they show which key store it is. An empty database beside a key store that has keys of another one took them over as new, also those that were locked for good. Now nothing is created then.
 
 ### Added
 
+- The operations `getLockedKeys` and `confirmSignatures`: the component of a purpose learns which versions are locked, and whether K18 has made a signature. The key rule has to say `confirm`; for now only that of `k13.checkpoint` does. The first start with this version builds an index over the journal of the last 30 days. Nothing is signed until it is there, which takes longer the longer the journal is.
 - After a restore of the database, destroyed keys stay destroyed: every instance compares the table of keys with the evidence chain, at its start and every minute. Before the first comparison, keys that can end do not work, unless K13 does not answer and the database was in use within the last five minutes. The number of a destroyed version is never used again. A destruction that the backup had only begun is done again and proven with a second entry. Only entries of this unit count, and only about keys that K18 destroys by its rules. A wrapping key that was destroyed for `compromise` is only locked, and the notice `decision` asks a person. Update K13 first.
 - A signing key that was locked because of a halt stays locked after a restore: the lock is an entry in the evidence chain. All purposes that sign, except `k01.edge-tls`, `k13.checkpoint` and `k18.journal`, now wait for the first comparison, too. The entrance `k01.edge-tls` works before it, because the key store shows its algorithms with any key that exists.
 - Every unit of the platform may read verification keys, as the interface catalogue says.
