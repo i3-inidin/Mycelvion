@@ -2,7 +2,10 @@
 
 package contract
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 const note = `{
 	"type": "object", "required": ["lines"], "additionalProperties": false,
@@ -36,6 +39,32 @@ func TestAFormChecksATextAndItsParts(t *testing.T) {
 	}
 	if err := line.Check("line", []byte(`"longer"`)); err == nil {
 		t.Error("a part takes what it must not take")
+	}
+}
+
+func TestAFormOfSomebodyElseStaysInItsText(t *testing.T) {
+	for text, fault := range map[string]string{
+		note: "",
+		`{"$defs": {"id": {"type": "integer"}}, "properties": {"id": {"$ref": "#/$defs/id"}}}`: "",
+		`{"properties": {"$ref": {"type": "string"}, "$id": {"type": "string"}}}`:              "",
+		`{"properties": {"id": {"$ref": "file:///etc/hostname"}}}`:                             "$ref may only lead",
+		`{"anyOf": [{"$ref": "other.json#/a"}]}`:                                               "$ref may only lead",
+		`{"$ref": "https://json-schema.org/draft/2020-12/schema"}`:                             "$ref may only lead",
+		`{"$id": "https://example.org/a", "type": "object"}`:                                   "has no $id",
+		`{"$dynamicRef": "other.json"}`:                                                        "has no $dynamicRef",
+		`{"$defs": {}, "$ref": "#/$defs/address"}`:                                             "compile form",
+		`{"type": "thing"}`: "compile form",
+		`{"type": "object"`: "read form",
+	} {
+		form, err := ReadForm([]byte(text))
+		switch {
+		case fault == "" && err != nil:
+			t.Errorf("%s: %v", text, err)
+		case fault == "" && string(form.Schema()) != text:
+			t.Errorf("%s has become %s", text, form.Schema())
+		case fault != "" && (err == nil || !strings.Contains(err.Error(), fault)):
+			t.Errorf("%s: %v, not %s", text, err, fault)
+		}
 	}
 }
 

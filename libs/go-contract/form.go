@@ -5,7 +5,9 @@ package contract
 import (
 	"bytes"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -24,6 +26,51 @@ func MustForm(text string) *Form {
 		panic(err)
 	}
 	return form
+}
+
+// outward are the keywords with which a schema names itself or another document.
+var outward = []string{"$schema", "$id", "$anchor", "$dynamicRef", "$dynamicAnchor", "$recursiveRef", "$vocabulary"}
+
+// ReadForm reads the schema of a form that somebody else has written, e.g. the parameters of a tool. Everything it
+// means has to be in the text itself: a reference to another document is refused, because reading that one would
+// open a file or an address which the author of the schema has chosen.
+func ReadForm(text []byte) (*Form, error) {
+	document, err := jsonschema.UnmarshalJSON(bytes.NewReader(text))
+	if err != nil {
+		return nil, fmt.Errorf("read form: %w", err)
+	}
+	if err := inside(document); err != nil {
+		return nil, err
+	}
+	return readForm(string(text), "")
+}
+
+// inside returns an error if a schema leads out of its own text. A member of this name whose value is no text is
+// the description of a field with that name.
+func inside(part any) error {
+	switch found := part.(type) {
+	case []any:
+		for _, each := range found {
+			if err := inside(each); err != nil {
+				return err
+			}
+		}
+	case map[string]any:
+		for _, name := range outward {
+			if _, names := found[name].(string); names {
+				return fmt.Errorf("a schema of its own has no %s", name)
+			}
+		}
+		if to, refers := found["$ref"].(string); refers && !strings.HasPrefix(to, "#/") {
+			return errors.New("$ref may only lead to a part of the same schema, as in #/$defs/address")
+		}
+		for _, each := range found {
+			if err := inside(each); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // readForm reads a schema and compiles the part a JSON pointer leads to.

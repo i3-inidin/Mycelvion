@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Checks of parameters, requests, answers and events that name the faulty fields.
 - Consumers per operation, the events of streams, and the types of the evidence chain with their writers and fields.
 - Consumers of events.
+- `ReadForm`: the schema of a form that comes from outside, such as the parameters of a tool. A reference to another document is refused, so that nobody can make a unit read a file or an address.
 - Package `sample`: messages that match a contract, for tests.
 - Exact types of the evidence chain: their writers are names of units, and no other unit of the component may write them.
 
