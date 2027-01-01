@@ -151,6 +151,10 @@ async fn a_ring_is_created_once() {
 
         let ring = json!({"holder": PERSON, "year": 2026, "retention": "standard"});
         let create = json!({"purpose": "k13.person", "ring": ring});
+        let mut fraction = create.clone();
+        fraction["ring"]["year"] = json!(2026.0);
+        let refused = k13.post("/v1/keys", &fraction).await.unwrap_err();
+        assert_eq!(refused, "k18.invalid.request");
         let created = k13.post("/v1/keys", &create).await.unwrap();
         let again = k13.post("/v1/keys", &create).await.unwrap_err();
         assert_eq!(again, "k18.conflict.exists");
