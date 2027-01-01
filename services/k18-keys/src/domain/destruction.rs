@@ -60,6 +60,20 @@ impl Subject {
         }
     }
 
+    /// Returns what a certificate has to be about to prove the end of this: the same, and for a
+    /// version of a ring also the whole ring.
+    #[must_use]
+    pub fn proven_by(&self) -> Vec<Self> {
+        let ring = match self {
+            Self::Ring(_) => None,
+            Self::Key(version) => version.key().split_once('/'),
+        };
+        let ring = ring.and_then(|(purpose, name)| Ring::of_key(purpose, name).ok());
+        let mut subjects = vec![self.clone()];
+        subjects.extend(ring.map(Self::Ring));
+        subjects
+    }
+
     /// Reports whether a version of this key is meant.
     #[must_use]
     pub fn covers(&self, version: &KeyRef) -> bool {
@@ -221,10 +235,11 @@ pub trait Destructions: Send + Sync {
         request: &'a Id,
     ) -> Pending<'a, Result<Option<Destruction>, Refusal>>;
 
-    /// Finds the newest destruction of a ring or a key, whoever has asked for it.
+    /// Finds the newest destruction of one of these that names a version, whoever has asked for it.
     fn newest<'a>(
         &'a self,
-        subject: &'a Subject,
+        subjects: &'a [Subject],
+        version: &'a KeyRef,
     ) -> Pending<'a, Result<Option<Destruction>, Refusal>>;
 
     /// Adds a destruction and locks its versions at the same moment, unless its process has asked

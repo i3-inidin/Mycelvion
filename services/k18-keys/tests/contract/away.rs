@@ -209,7 +209,11 @@ impl Destructions for Away {
         no_database()
     }
 
-    fn newest<'a>(&'a self, _: &'a Subject) -> Pending<'a, Result<Option<Destruction>, Refusal>> {
+    fn newest<'a>(
+        &'a self,
+        _: &'a [Subject],
+        _: &'a KeyRef,
+    ) -> Pending<'a, Result<Option<Destruction>, Refusal>> {
         no_database()
     }
 

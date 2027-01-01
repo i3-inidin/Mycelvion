@@ -49,7 +49,8 @@ impl DestroyOrder {
 impl Facade {
     /// Destroys a ring, or one version of its key. From the answer on nobody can use it. The
     /// certificate says how far it is; what does not work now is done later by the instance that
-    /// keeps house. When nothing is left to destroy, it is the certificate of the last time.
+    /// keeps house. When nothing is left to destroy, it is the certificate that ended it, or a new
+    /// one for a ring whose versions went one by one.
     ///
     /// # Errors
     ///
@@ -83,10 +84,10 @@ impl Facade {
         let left = self.table.left(&subject.key()).await?.into_iter();
         let left = left.map(|version| version.reference);
         record.keys = left.filter(|version| subject.covers(version)).collect();
-        if record.keys.is_empty() {
-            // Somebody else has had it destroyed, or a restore has lost who it was.
-            let newest = self.destructions.newest(subject).await?;
-            return newest.ok_or_else(|| Refusal::Unknown(subject.to_string()));
+        if record.keys.is_empty()
+            && let Some(known) = self.ended(subject, record).await?
+        {
+            return Ok(known);
         }
         if let (true, Subject::Ring(ring)) = (order.reason.ends_data(), subject) {
             self.check_holds(call, ring).await?;
@@ -98,6 +99,28 @@ impl Facade {
             Err(refusal) if !matches!(refusal, Refusal::Journal(_)) => self.known(&id).await,
             done => done,
         }
+    }
+
+    /// Finds the certificate of something of which nothing is left: somebody else has had it
+    /// destroyed, or a restore has lost who it was. The versions of a ring can also have gone one
+    /// by one, after a compromise. None of their certificates says that the data of the ring ends,
+    /// so the record then names all of them for one that does.
+    async fn ended(
+        &self,
+        subject: &Subject,
+        record: &mut Record,
+    ) -> Result<Option<Destruction>, Refusal> {
+        let mut versions = self.table.all(&subject.key()).await?;
+        versions.retain(|version| subject.covers(version));
+        let Some(last) = versions.last() else {
+            return Err(Refusal::Unknown(subject.to_string()));
+        };
+        let subjects = subject.proven_by();
+        let known = self.destructions.newest(&subjects, last).await?;
+        if known.is_none() {
+            record.keys = versions;
+        }
+        Ok(known)
     }
 
     /// Asks K17 whether a legal hold keeps the data of a ring (K17 LLD 3.1). Without an answer the

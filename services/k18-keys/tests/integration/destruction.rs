@@ -133,13 +133,54 @@ async fn what_is_destroyed_already_has_the_certificate_of_the_last_time() {
     let bench = Bench::new(None).await;
     let never = code(destroy(&bench, erasure()).await);
     assert_eq!(never.as_deref(), Some("invalid.not_found"));
-    for _ in 0..2 {
-        create(&bench).await.unwrap();
+    for version in [FIRST, SECOND] {
+        assert_eq!(create(&bench).await.unwrap(), version);
         let last = destroy(&bench, erasure()).await.unwrap();
         // Whoever comes later has another process, and does not know that it was done.
         assert_eq!(destroy(&bench, erasure()).await.unwrap(), last);
+        // The end of the ring is also the end of its version.
+        assert_eq!(destroy(&bench, compromised(version)).await.unwrap(), last);
     }
     assert_eq!(told(&bench), [RING; 2]);
+}
+
+#[tokio::test]
+async fn a_ring_whose_versions_went_one_by_one_gets_its_certificate() {
+    let bench = Bench::new(None).await;
+    create(&bench).await.unwrap();
+    bench.halts.set(&[FIRST]);
+    bench.facade.keep_house().await.unwrap();
+    bench.halts.set(&[]);
+    for version in [FIRST, SECOND] {
+        destroy(&bench, compromised(version)).await.unwrap();
+    }
+
+    // Both are gone, but only the end of the ring says that its data ends.
+    let ended = destroy(&bench, erasure()).await.unwrap();
+    assert_eq!(ended.content.subject, Subject::parse(RING).unwrap());
+    assert_eq!(ended.content.reason, Reason::DataSubjectErasure);
+    assert_eq!(ended.content.versions, [1, 2]);
+    check_proof(&bench, &ended).await;
+    assert_eq!(destroy(&bench, erasure()).await.unwrap(), ended);
+    assert_eq!(told(&bench), [FIRST, SECOND, RING]);
+
+    // It says nothing about a version that came after it.
+    create(&bench).await.unwrap();
+    let third = FIRST.replace("@1", "@3");
+    destroy(&bench, compromised(&third)).await.unwrap();
+    let ended = destroy(&bench, erasure()).await.unwrap();
+    assert_eq!(ended.content.versions, [1, 2, 3]);
+}
+
+#[tokio::test]
+async fn a_legal_hold_also_counts_for_a_ring_whose_versions_are_gone() {
+    let bench = Bench::new(None).await;
+    create(&bench).await.unwrap();
+    destroy(&bench, compromised(FIRST)).await.unwrap();
+    bench.holds.set(&["k13"]);
+    // A backup can still have the key. After the end of the ring a restore would end its data, too.
+    let held = code(destroy(&bench, erasure()).await);
+    assert_eq!(held.as_deref(), Some("conflict.legal_hold"));
 }
 
 #[tokio::test]

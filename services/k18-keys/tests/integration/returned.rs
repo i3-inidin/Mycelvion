@@ -139,6 +139,24 @@ async fn an_erasure_counts_more_than_the_compromise_before_it() {
 }
 
 #[tokio::test]
+async fn the_end_of_a_ring_counts_although_nothing_of_it_was_left() {
+    let bench = Bench::new(None).await;
+    create(&bench).await.unwrap();
+    bench.back_up().await;
+    destroy(&bench, compromised(FIRST)).await.unwrap();
+    let ended = destroy(&bench, erasure()).await.unwrap();
+
+    // The certificate of the version alone would only lock it.
+    let bench = bench.put_back().await;
+    assert_eq!(bench.facade.undecided(), None);
+    finish(&bench).await;
+    let again = certified(&bench).await;
+    assert_eq!(again.content.request, ended.content.id);
+    assert_eq!(again.content.versions, [1]);
+    check_proof(&bench, &again).await;
+}
+
+#[tokio::test]
 async fn a_version_that_the_list_learns_of_later_is_destroyed_too() {
     let bench = Bench::new(None).await;
     create(&bench).await.unwrap();
