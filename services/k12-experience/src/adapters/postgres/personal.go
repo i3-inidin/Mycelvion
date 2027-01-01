@@ -22,6 +22,7 @@ ON CONFLICT ON CONSTRAINT entry_once DO NOTHING`
 	countEntries = "SELECT count(*) FROM personal.entry WHERE person = $1"
 	changeEntry  = "UPDATE personal.entry SET sealed = $3 WHERE person = $1 AND id = $2"
 	deleteEntry  = "DELETE FROM personal.entry WHERE person = $1 AND id = $2"
+	deleteLost   = "DELETE FROM personal.store WHERE person = $1 AND key = $2"
 )
 
 // Personal returns the store of a person, and false when they have none.
@@ -87,6 +88,12 @@ func (s *Store) ChangeEntry(
 // DeleteEntry deletes an entry; false means that the person has no such entry.
 func (s *Store) DeleteEntry(ctx context.Context, person wire.Pseudonym, id wire.ID) (bool, error) {
 	return s.changes(ctx, deleteEntry, string(person), string(id))
+}
+
+// DeleteLost deletes the store of a person whose key nobody can use any more.
+func (s *Store) DeleteLost(ctx context.Context, person wire.Pseudonym, key wire.KeyRef) error {
+	_, err := s.changes(ctx, deleteLost, string(person), string(key))
+	return err
 }
 
 // changes runs a statement on one row and tells whether it has changed something.

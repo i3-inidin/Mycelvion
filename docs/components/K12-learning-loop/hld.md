@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.2 (interfaces 4) |
+| **Status** | Draft |
 | **Build stage** | 1 (L1 record, personal memory); 2–4 (L2–L6) |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K12, 3.4, 4.1–4.3, I-09, I-10, I-11, I-12, I-13, I-14; [ADR-0008](../../decisions/ADR-0008.md), [ADR-0010](../../decisions/ADR-0010.md); analysis 4.6 (Mnemosarch patterns for K12); [K09 LLD](../K09-knowledge-layer/lld.md), [K18 LLD](../K18-keys-package-operations/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -38,7 +38,7 @@ K12 lets the platform get better from use **without learning about people and wi
 | Used | Statements (publish) | `k09.retrieval.v1`, later via K11 |
 | Used | User-bound keys | `k18.key-service.v1` |
 | Used | Data requests, legal holds | `k17.events.v1`, `k17.privacy.v1` |
-| Used | People who have left | `k02.events.v1` |
+| Used | People who have left | `k02.events.v1`, `k02.identity.v1` (`getFacts`) |
 | Used | Evidence | `k13.evidence.v1` |
 | Used | Decisions | `k03.decision.v1` |
 

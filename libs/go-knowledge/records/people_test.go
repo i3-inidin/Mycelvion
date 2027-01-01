@@ -3,6 +3,7 @@
 package records_test
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
@@ -69,6 +70,32 @@ func TestWhatBelongsToAPersonIsFound(t *testing.T) {
 	if held, err = database.HoldOwned(t.Context(), "p-nobody", 10); err != nil || len(held) != 0 {
 		t.Errorf("nobody has %v, %v", held, err)
 	}
+}
+
+// The erasure of an object takes what others have, too: K17 has to know whom it concerns.
+func TestWhoseDataGoesWithAnObject(t *testing.T) {
+	database, first, second := spaced(t)
+	say(t, database, second)
+	stale := knowledge.NewRights(nil, nil, "")
+	stale.Stale = true
+	turn(t, database, first, stale)
+	turn(t, database, second, knowledge.NewRights(nil, []wire.Pseudonym{reader}, other))
+	check := func(wanted map[wire.ID][]wire.Pseudonym) {
+		t.Helper()
+		found, err := database.Concerned(t.Context(), []wire.ID{first, second, wire.NewID()})
+		if err != nil || !maps.EqualFunc(found, wanted, slices.Equal[[]wire.Pseudonym]) {
+			t.Errorf("concerned are %v, %v, not %v", found, err, wanted)
+		}
+	}
+	check(map[wire.ID][]wire.Pseudonym{first: {reader}, second: {reader, other}})
+	// Now nobody owns the first one, and whoever may read it is not concerned. The second one is gone.
+	turn(t, database, first, knowledge.NewRights(nil, []wire.Pseudonym{reader}, ""))
+	if err := database.Delete(t.Context(), knowledge.Deletion{
+		Sequence: 1, Object: second, Reason: knowledge.Erasure, Time: wire.Now().Time, Evidence: proof(20),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	check(map[wire.ID][]wire.Pseudonym{first: {}})
 }
 
 func TestTheProofsOfAnErasureEndWithTheLastOne(t *testing.T) {

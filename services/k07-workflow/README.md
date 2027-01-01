@@ -13,7 +13,7 @@ People register definitions, which are checked here and kept and admitted in K04
 | `k07.workflow.v1` | 0.5 | provided |
 | `k07.events.v1` | 0.2 | published |
 | `k07.definition.v1` | 0.2 | read: what a definition may say |
-| `k04.registry.v1` | 0.10 | called: entries, versions and admissions of definitions |
+| `k04.registry.v1` | 0.11 | called: entries, versions and admissions of definitions |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
@@ -37,7 +37,7 @@ Only the settings of every unit ([go-service](../../libs/go-service/README.md)),
 
 Health as in every unit. One log line per request, without content.
 
-K04 has to take workflows: `MYCELVION_K04_KINDS` must name the kind `workflow`. Otherwise registering one ends with `k07.invalid.request`, with the words of K04. Its default is `agent,model`, and neither the test stand nor the package sets it yet. Without K03 or K04 both operations answer `k07.halted.provider`.
+K04 has to take workflows: `MYCELVION_K04_KINDS` must name the kind `workflow`. Otherwise registering one ends with `k07.invalid.request`, with the words of K04. Its default is `agent,model`, the test stand sets it (`tools/stand`), and the package does not yet. Without K03 or K04 both operations answer `k07.halted.provider`.
 
 An admitted workflow that does not pass the checks of K07 can only have come into K04 past it. Nobody is offered it, and the log says once why (`an admitted workflow does not pass the checks`), with entry, version and places. The author registers a corrected version.
 

@@ -28,6 +28,7 @@ const (
 	mailbox                 = "smtp:mailbox/self"
 	invoices                = "smtp:mailbox/invoices"
 	toBen                   = `{"to": ["ben@example.org"], "subject": "Lunch", "body": "At noon?"}`
+	ticket                  = `{"system": "helpdesk", "title": "VPN", "description": "It does not connect."}`
 )
 
 // catalogues are those of K03 in these tests.
@@ -35,6 +36,13 @@ const catalogues = `{"version": "1",
   "purposes": [{"id": "office.mail", "data_classes": ["public", "internal", "confidential"], "agents_allowed": true}],
   "data_classes": [{"id": "public", "rank": 0}, {"id": "internal", "rank": 1}, {"id": "confidential", "rank": 2}],
   "label_mapping": {"default_without_label": "internal"}}`
+
+// The entries of K03 and K16 about their answers, and that of K03 when K19 has asked it.
+var (
+	saidByK03 = wire.EvidenceRef{Sequence: 7}
+	saidByK16 = wire.EvidenceRef{Sequence: 8}
+	saidToK19 = wire.EvidenceRef{Sequence: 9}
+)
 
 // world answers for everybody.
 type world struct {
@@ -75,15 +83,7 @@ func newWorld(t *testing.T, rules ...*rulebook.Rule) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
-	connected, err := installation.New([]string{"example.org"},
-		[]installation.Tool{{ID: "mail-gateway", Adapter: "k11-adapter-smtp"}},
-		[]installation.Target{
-			{Name: mailbox, Tool: "mail-gateway", Kind: "mailbox", DataClass: "internal"},
-			{Name: invoices, Tool: "mail-gateway", Kind: "mailbox", Area: "finance", DataClass: "secret"},
-		})
-	if err != nil {
-		t.Fatal(err)
-	}
+	connected := connect(t, true)
 	made := &world{
 		t: t, failures: map[string]error{}, allowed: true, fits: true, book: book,
 		admission: installation.Admission{
@@ -97,6 +97,21 @@ func newWorld(t *testing.T, rules ...*rulebook.Rule) *world {
 		Records: made, Log: slog.New(slog.DiscardHandler), Now: func() time.Time { return noon },
 	}
 	return made
+}
+
+// connect returns an installation with two mailboxes and an adapter that learns whose a mail is, or does not.
+func connect(t *testing.T, learns bool) *installation.Installation {
+	t.Helper()
+	connected, err := installation.New([]string{"example.org"},
+		[]installation.Tool{{ID: "mail-gateway", Adapter: "k11-adapter-smtp", LearnsPerson: learns}},
+		[]installation.Target{
+			{Name: mailbox, Tool: "mail-gateway", Kind: "mailbox", DataClass: "internal"},
+			{Name: invoices, Tool: "mail-gateway", Kind: "mailbox", Area: "finance", DataClass: "secret"},
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return connected
 }
 
 // token returns the step token of the agent for the first attempt of step 3.
@@ -158,7 +173,9 @@ func (w *world) Decide(_ context.Context, question decision.Question) (decision.
 	if w.allowed {
 		result = "allow"
 	}
-	decided := decision.Decision{ID: wire.NewID(), Result: result, PolicyVersion: "7", Rules: []string{"baseline-1"}}
+	decided := decision.Decision{
+		ID: wire.NewID(), Result: result, PolicyVersion: "7", Rules: []string{"baseline-1"}, Evidence: saidByK03,
+	}
 	return decided, w.ask("k03")
 }
 
@@ -168,9 +185,9 @@ func (w *world) Reserve(_ context.Context, needs declaration.Needs) (declaration
 		return declaration.Room{}, err
 	}
 	if !w.fits {
-		return declaration.Room{Short: []string{"mail.per-agent-day"}}, nil
+		return declaration.Room{Short: []string{"mail.per-agent-day"}, Evidence: saidByK16}, nil
 	}
-	return declaration.Room{Reservation: wire.NewID()}, nil
+	return declaration.Room{Reservation: wire.NewID(), Evidence: saidByK16}, nil
 }
 
 func (w *world) Release(ctx context.Context, _ wire.ID) {

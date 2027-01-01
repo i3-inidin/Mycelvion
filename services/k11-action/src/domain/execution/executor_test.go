@@ -57,6 +57,10 @@ func TestTheAdapterGetsWhatWasDeclared(t *testing.T) {
 	if sent.Correlation != w.declared.Token.ID || sent.Key != string(w.declared.Attempt.Plan)+"/3" {
 		t.Errorf("the tool knows the action as %s and %s", sent.Correlation, sent.Key)
 	}
+	if asked := w.planned; asked.Way != sent.Way || asked.Way.Version != "1.4.0" || asked.Target != mailbox ||
+		asked.Resource != sent.Resource || string(asked.Parameters) != string(sent.Parameters) {
+		t.Errorf("the adapter was asked about %+v before", asked)
+	}
 }
 
 func TestOnlyWhoChecksThemGetsTokenAndReceipt(t *testing.T) {
@@ -73,7 +77,7 @@ func TestOnlyWhoChecksThemGetsTokenAndReceipt(t *testing.T) {
 			w := newWorld(t)
 			w.admission.Manifest.Class, w.admission.Manifest.Guarded = each.class, each.guarded
 			if !each.guarded {
-				w.executor.Installation = connected(t)
+				w.executor.Installation = connected(t, true)
 			}
 			if _, err := w.execute(w.order()); err != nil {
 				t.Fatal(err)
@@ -88,10 +92,12 @@ func TestOnlyWhoChecksThemGetsTokenAndReceipt(t *testing.T) {
 	}
 }
 
-// connected returns an installation in which no guardian stands before the mail gateway.
-func connected(t *testing.T) *installation.Installation {
+// connected returns an installation in which no guardian stands before the mail gateway, and whose adapter learns
+// for whom a mail is, or does not.
+func connected(t *testing.T, learns bool) *installation.Installation {
 	t.Helper()
-	made, err := installation.New(nil, []installation.Tool{{ID: "mail-gateway", Adapter: "k11-adapter-smtp"}},
+	made, err := installation.New(nil,
+		[]installation.Tool{{ID: "mail-gateway", Adapter: "k11-adapter-smtp", LearnsPerson: learns}},
 		[]installation.Target{{Name: mailbox, Tool: "mail-gateway", DataClass: "internal"}})
 	if err != nil {
 		t.Fatal(err)
@@ -173,6 +179,43 @@ func TestARequestThatIsNotForThisDeclarationIsRefused(t *testing.T) {
 				t.Errorf("asked %q", w.asked)
 			}
 		})
+	}
+}
+
+// K03 lets people act on what is theirs. An adapter that does not learn whose the target is could take another one.
+func TestAnOwnTargetWhoseOwnerTheToolDoesNotLearnIsNotReached(t *testing.T) {
+	w := newWorld(t)
+	w.admission.Manifest.Guarded, w.executor.Installation = false, connected(t, false)
+	_, err := w.execute(w.order())
+	if !errors.Is(err, declaration.ErrDenied) || !strings.HasSuffix(err.Error(), "owner_unknown") {
+		t.Errorf("the answer is %v", err)
+	}
+	if !slices.Equal(w.asked, before[:4]) {
+		t.Errorf("asked %q", w.asked)
+	}
+}
+
+// K03 lets everybody open a ticket in their own name only. Even one that was allowed is not sent without it.
+func TestATicketWhoseRequesterTheToolDoesNotLearnIsNotSent(t *testing.T) {
+	const action = "ticket.create"
+	w := newWorld(t)
+	kind, _ := w.executor.Types.Type(action)
+	ticket, err := kind.Normalise(
+		[]byte(`{"system": "helpdesk", "title": "VPN", "description": "It does not connect."}`), mailbox)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.declared.Action, w.declared.Params = action, ticket.Hash()
+	w.pass.Action, w.pass.Params = action, ticket.Hash()
+	w.admission.ActionTypes, w.admission.Manifest.ActionTypes = []string{action}, []string{action}
+	order := w.order()
+	order.Parameters = ticket.JSON()
+	_, err = w.execute(order)
+	if !errors.Is(err, declaration.ErrDenied) || !strings.HasSuffix(err.Error(), "requester_unknown") {
+		t.Errorf("the answer is %v", err)
+	}
+	if !slices.Equal(w.asked, before[:4]) {
+		t.Errorf("asked %q", w.asked)
 	}
 }
 

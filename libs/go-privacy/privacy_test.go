@@ -27,9 +27,10 @@ func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
 type stage struct {
 	*privacytest.Simulation
 
-	kernel *trusttest.Kernel
-	k17    *privacytest.K17
-	unit   *trusttest.Unit
+	kernel   *trusttest.Kernel
+	k17      *privacytest.K17
+	unit     *trusttest.Unit
+	settings map[string]string
 }
 
 func start(t *testing.T) *stage {
@@ -49,6 +50,7 @@ func play(t *testing.T, simulation *privacytest.Simulation) *stage {
 	maps.Copy(settings, carrier.Settings())
 	maps.Copy(settings, made.k17.Settings())
 	settings["TELEMETRY_INTERVAL"] = "1s"
+	made.settings = settings
 	made.unit = made.kernel.Start(made.Component(), settings)
 	made.unit.Address()
 	return made
@@ -84,6 +86,21 @@ func TestARefusedRequestIsDropped(t *testing.T) {
 	}
 	if !made.Has(t, person) {
 		t.Error("the component carries out what the controller has refused")
+	}
+}
+
+// A request that K17 does not know any more can have been refused as well as not. So nothing is erased, and the health
+// report says that it waits.
+func TestNothingIsErasedForARequestThatK17DoesNotKnow(t *testing.T) {
+	made, person := start(t), privacytest.Somebody()
+	made.Give(t, person)
+	made.k17.OpenUnknown(t, privacy.Erasure, person)
+	privacytest.AwaitNotice(t, made.unit.Report, true)
+	if said := made.k17.Confirmed(t, made.k17.Open(t, privacy.Access, person), 1); said.Result != "done" {
+		t.Errorf("after the unknown erasure there is %q", said.Result)
+	}
+	if !made.Has(t, person) {
+		t.Error("the component erases for a request that K17 does not know")
 	}
 }
 

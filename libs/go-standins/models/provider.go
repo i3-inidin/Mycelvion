@@ -39,18 +39,31 @@ type Question struct {
 	Body   string
 }
 
+// Skill writes the document that a call wants in the form of a schema. It gets the text of every message and
+// says whether it knows how to answer.
+type Skill func(messages []string, schema map[string]any) (document string, knows bool)
+
 // Provider is the handler. Left gets the name of a model that waits when its caller has gone.
 type Provider struct {
 	Left chan string
 
 	mu        sync.Mutex
 	accepts   string
+	skills    map[string]Skill
 	questions []Question
 }
 
 // New returns a provider that takes one credential, or without one every call.
 func New(accepts string) *Provider {
-	return &Provider{Left: make(chan string, 16), accepts: accepts}
+	return &Provider{Left: make(chan string, 16), accepts: accepts, skills: map[string]Skill{}}
+}
+
+// Teach gives a model a skill. What the skill does not know, and what other models are asked, still gets the
+// smallest document.
+func (p *Provider) Teach(model string, skill Skill) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.skills[model] = skill
 }
 
 // Accept replaces the credential.
@@ -177,7 +190,7 @@ func (p *Provider) speak(w http.ResponseWriter, r *http.Request, asked call, voi
 	voice.begin(asked.words())
 	answer := "You said: " + asked.text()
 	if asked.schema != nil {
-		answer = documentFor(asked.schema)
+		answer = p.document(asked)
 	}
 	proposes := asked.model == CallsTool && asked.tool != ""
 	if proposes {
@@ -199,6 +212,19 @@ func (p *Provider) speak(w http.ResponseWriter, r *http.Request, asked call, voi
 		}
 	}
 	voice.end(proposes, asked.words(), len(strings.Fields(answer)))
+}
+
+// document returns the document that a call wants.
+func (p *Provider) document(asked call) string {
+	p.mu.Lock()
+	skill := p.skills[asked.model]
+	p.mu.Unlock()
+	if skill != nil {
+		if document, knows := skill(asked.messages, asked.schema); knows {
+			return document
+		}
+	}
+	return documentFor(asked.schema)
 }
 
 // wait lasts until the caller has gone.

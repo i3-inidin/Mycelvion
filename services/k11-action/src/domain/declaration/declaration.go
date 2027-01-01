@@ -37,6 +37,18 @@ var (
 	ErrDenied = errors.New("the action is not allowed any more")
 )
 
+// DeniedError is an ErrDenied with the entry in which K03 says so.
+type DeniedError struct {
+	Access wire.EvidenceRef
+	Cause  error
+}
+
+// Error implements error.
+func (d *DeniedError) Error() string { return ErrDenied.Error() + ": " + d.Cause.Error() }
+
+// Unwrap returns the meaning and the cause.
+func (d *DeniedError) Unwrap() []error { return []error{ErrDenied, d.Cause} }
+
 // State is where a declaration is in its life.
 type State string
 
@@ -64,7 +76,8 @@ const (
 	StepRules      Step = "rulebook"
 )
 
-// Reason says what is wrong with a declaration by itself. The agent never learns it.
+// Reason says what is wrong with a declaration by itself (DenialReason in k11.action.v1). The agent never learns
+// it.
 type Reason string
 
 // The reasons of a denial at StepValidation.
@@ -78,6 +91,8 @@ const (
 	ActionNotAdmitted Reason = "action_not_admitted"
 	AutonomyTooHigh   Reason = "autonomy_too_high"
 	GuardianUnknown   Reason = "guardian_unknown"
+	RequesterUnknown  Reason = "requester_unknown"
+	OwnerUnknown      Reason = "owner_unknown"
 )
 
 // Wish is what somebody declares.
@@ -167,6 +182,10 @@ type Decision struct {
 	Rules    []string
 	Rulebook string
 	Facts    wire.Hash
+	// Access and Limits are the entries in which K03 and K16 say what they have answered. They go into the
+	// entry of the decision, and K11 does not store them.
+	Access wire.EvidenceRef
+	Limits wire.EvidenceRef
 	// Referral waits for a person after a Refer. After an Allow it is the one a person has confirmed.
 	Referral wire.ID
 	// Evidence is the entry of the decision, and StepEvidence the one that ends the attempt.

@@ -19,13 +19,15 @@
 # continues       halt: goes on during a halt, because it is needed to see, prove or end one (K14 LLD
 #                 3.9). evidence: goes on when K13 has not taken over the journal for 15 minutes.
 #                 Nothing is destroyed in either case
+# confirm         K18 lists locked versions of these keys and says whether it has made a signature. Only
+#                 for signatures that have to count after their key was locked
 # on_request      exists only when its component has created it
 #
 # k18.backup gets its callers together with the unit of K18 that uses it (LLD 6.2); until then nobody
 # can use it.
 contract: k18.key-rules.v1
 x-mycelvion-consumers: [k18]
-version: 0.6.0
+version: 0.9.0
 rules:
   - purpose: k01.edge-tls
     algorithms: [ES256]
@@ -40,6 +42,8 @@ rules:
     unwrap: [k01]
     rotation_days: 365
     max_per_second: 1000
+    # Seals the sessions of people. Without them nobody gets a token with which K14 ends a halt.
+    continues: [halt]
   - purpose: k02.access-token
     algorithms: [ML-DSA-65]
     sign: [k02]
@@ -149,6 +153,7 @@ rules:
     rotation_days: 90
     max_per_second: 50
     continues: [halt, evidence]
+    confirm: true
   - purpose: k13.data
     wrap: [k13]
     unwrap: [k13]

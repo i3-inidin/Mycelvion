@@ -18,11 +18,11 @@ import (
 // The statements about sessions.
 const (
 	addSession = `INSERT INTO session (value_hash, id, person, areas, area, signed_in,
-  identity_key, identity_wrapped, identity, run, ends, used, idle_seconds)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now() - make_interval(secs => $12), $13)`
+  identity_key, identity_wrapped, identity, run, ends, used, idle_seconds, connection)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now() - make_interval(secs => $12), $13, $14)`
 	// goesOn is for a session whose time is not over. Everything about that goes by the clock of the database.
 	goesOn      = "ends > now() AND used > now() - make_interval(secs => idle_seconds)"
-	findSession = `SELECT id, person, areas, area, signed_in, used, ends, run, idle_seconds, now()
+	findSession = `SELECT id, person, areas, area, signed_in, used, ends, run, idle_seconds, connection, now()
 FROM session WHERE value_hash = $1 AND ` + goesOn
 	// renewSession takes both values from the newest token: answers of K02 can overtake each other.
 	renewSession = `UPDATE session SET used = greatest(used, now() - make_interval(secs => $2)),
@@ -32,8 +32,11 @@ WHERE value_hash = $1`
 	moveSession       = "UPDATE session SET area = $2 WHERE value_hash = $1"
 	removeSession     = "DELETE FROM session WHERE value_hash = $1"
 	closeSession      = "DELETE FROM session WHERE value_hash = $1 RETURNING id, run, ends"
-	endSession        = "DELETE FROM session WHERE id = $1 RETURNING id, run, ends"
-	expireSessions    = `DELETE FROM session WHERE id IN (
+	// closeIfOver waits for a change of the session that is under way, and looks at what that has left.
+	closeIfOver    = "DELETE FROM session WHERE value_hash = $1 AND NOT (" + goesOn + ") RETURNING id, run, ends"
+	isThere        = "SELECT EXISTS (SELECT FROM session WHERE value_hash = $1)"
+	endSession     = "DELETE FROM session WHERE id = $1 RETURNING id, run, ends"
+	expireSessions = `DELETE FROM session WHERE id IN (
   SELECT id FROM session WHERE NOT (` + goesOn + `)
   LIMIT 100 FOR UPDATE SKIP LOCKED)
 RETURNING id, run, ends`
@@ -67,7 +70,7 @@ func (s *Sessions) Add(ctx context.Context, value string, begun *session.Session
 		_, err := tx.Exec(ctx, addSession, hashed(value), string(begun.ID), string(begun.Person),
 			begun.Areas, string(begun.Area), begun.SignedIn,
 			string(sealed.Key), sealed.Wrapped, sealed.Data, string(begun.Run), begun.Ends,
-			time.Since(begun.Used).Seconds(), int(begun.Idle.Seconds()))
+			time.Since(begun.Used).Seconds(), int(begun.Idle.Seconds()), begun.Connection)
 		return err
 	})
 }
@@ -79,7 +82,7 @@ func (s *Sessions) Find(ctx context.Context, value string) (*session.Session, er
 	err := s.store.Read(ctx, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, findSession, hashed(value)).Scan(
 			&found.ID, &found.Person, &found.Areas, &found.Area, &found.SignedIn,
-			&found.Used, &found.Ends, &found.Run, &idle, &found.Now)
+			&found.Used, &found.Ends, &found.Run, &idle, &found.Connection, &found.Now)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -140,6 +143,19 @@ func (s *Sessions) End(ctx context.Context, id wire.ID, how session.End) error {
 func (s *Sessions) Close(ctx context.Context, value string) error {
 	_, err := s.end(ctx, session.Expired, closeSession, hashed(value))
 	return err
+}
+
+// CloseIfOver implements session.Store. For a transaction it is the same time from its begin to its end, so a
+// session that is still there after the statement goes on.
+func (s *Sessions) CloseIfOver(ctx context.Context, value string) (still bool, err error) {
+	err = s.store.Write(ctx, func(tx pgx.Tx) error {
+		ended, err := s.endIn(ctx, tx, session.Expired, closeIfOver, hashed(value))
+		if err != nil || ended > 0 {
+			return err
+		}
+		return tx.QueryRow(ctx, isThere, hashed(value)).Scan(&still)
+	})
+	return still, err
 }
 
 // Expire implements session.Store.

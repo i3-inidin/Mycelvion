@@ -20,7 +20,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `local_installation::run_while`, which runs a unit while a test looks at it. When the unit ends early, the test shows the reason of the unit.
 - `local_installation::Reserved`, an address that nobody else gets before the unit under test listens there.
 - `local_installation`, with which tests let components call each other over real connections. Several installations can share an authority.
-- `local_container`, with which tests run a program that is not ours, such as a database.
+- `local_container`, with which tests run a program that is not ours, such as a database, also on a way that ends without a word (`Container::join`).
 
 ### Changed
 

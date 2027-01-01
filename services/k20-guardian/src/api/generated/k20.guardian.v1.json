@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k20-guardian.openapi.yaml by tools/contracts/generate.py",
  "contract": "k20.guardian.v1",
- "version": "0.5.0",
+ "version": "0.5.1",
  "consumers": [
   "k04",
   "k07",

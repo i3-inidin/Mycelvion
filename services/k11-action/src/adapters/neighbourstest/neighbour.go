@@ -65,7 +65,12 @@ func (n *neighbour) told(does server.Handlers) server.Handlers {
 	for operation, handler := range does {
 		made[operation] = func(ctx context.Context, request *server.Request) (*server.Answer, error) {
 			failure, delay := n.note(operation)
-			if failure != "" {
+			switch failure {
+			case "":
+			case "forbidden.denied":
+				// A denial of K03 is passed on with its entry.
+				return nil, n.catalogue.New(failure, problem.WithEvidence(proof))
+			default:
 				return nil, n.catalogue.New(failure)
 			}
 			answer, err := handler(ctx, request)

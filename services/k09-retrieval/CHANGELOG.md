@@ -22,6 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Questions find statements as well, with their status, validity, relations and the second person who has decided about them. `min_status` leaves out what is worth less, and `getPassage` returns a cited statement with the status that it has now.
 - Whether objects and statements can still be cited, for holders of answers and entries that rest on them.
 - The list of statements: the newest first, or those with some words. Neither its pages nor its time tell that something is left out.
+- K17 learns whose data an erasure takes (`listAffected`), and every deletion that it orders names the entry about its decision.
 
 ### Changed
 

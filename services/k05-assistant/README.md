@@ -32,7 +32,6 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 | `src/adapters/announcements` | Events for K12 and K15, through the outbox |
 | `src/adapters/reports` | Measurements, and a log line for what did not work |
 | `src/adapters/requests` | What K17 asks for people: conversations for an access request, and erasure |
-| `src/adapters/schedule` | Work that no request asks for |
 | `src/api` | The operations of the contract |
 | `tests/standin` | Stand-ins for the components that K05 asks, for tests only |
 
@@ -84,12 +83,13 @@ Health as in every unit; `GET /v1/health` tells K15 whether the instance that an
 | `answers.duration` (`question_class`, `outcome`), `answers.first_claim` (`question_class`) | Time until the answer, and until its first checked claim; the class is `unknown` for a question that did not get a plan |
 | `answers.steps` (`kind`, `question_class`) | Time of `planning`, `retrieval`, `composition` and `verification`; the last one is the time that the checks take after the draft is complete |
 | `answers.late` (`kind`, `question_class`) | Answers that took longer than the targets of ADR-0040, `first_claim` or `complete` |
-| `claims.dropped` (`kind`) | Claims of a draft that do not count: `invented`, `unsupported`, `partial`, `outranked` |
+| `claims.dropped` (`kind`) | Claims of a draft that do not count: `invented`, `unsupported`, `partial`, `outranked`, `disclaimed` (the draft says itself that the passages do not answer the question) |
 | `answers.abstained` (`kind`) | Abstentions by their reason |
 | `answers.impossible` (`kind`, `code`) | Questions without an answer because something did not work: what was missing, and the error code of its cause |
 | `preferences.unread` (`code`) | Answers without the preferences of their person, by the error code of the cause |
 | `instructions.handled` (`kind`) | What people want to be remembered, by what came of it: `stored`, `full`, `failed`, `not_here`, `unclear` |
 | `questions.waiting` | Questions in line |
+| `questions.lost` | Questions whose instance has died and that the unit has ended with `k05.internal.lost`. Two instances can both count the same question; the evidence chain has one end |
 | `conversations.ended` | Ended conversations whose content is still there; legal holds count too |
 | `data-requests.waiting` (`kind`), `data-requests.confirmed` (`kind`, `outcome`) | Requests of people that K17 waits for, and what it was told |
 
@@ -110,7 +110,10 @@ Health as in every unit; `GET /v1/health` tells K15 whether the instance that an
 | Notice `sources unknown to K09` | Kept answers cite originals or statements that K09 does not know. The unit holds back what rests on them and says so in the answer; nothing is lost | Was K09 restored or started with an empty database? Restore a backup that has what is missing. Reading the sources again does not help, because every original gets a new ID then; what is held back stays so until its conversation ends. The next comparison gives back what K09 knows again |
 | Notice `data requests` | What K17 asks for people waits: K17 or K13 does not answer, or there is a halt; the notice has the reason | Look at the component in it; the unit tries again by itself |
 | Log line `the database had conversations that have ended` | A restored database had conversations that were deleted later; they are gone again | Nothing |
-| Log line `questions had no end, because their instance has died` | An instance of the unit has ended without its usual stop while it answered, e.g. for lack of memory. Nobody got these answers; the evidence chain now says so with `k05.internal.lost` | Look at why the instance has ended |
+| Notice `lost questions` | Questions whose instance has died have no end in the evidence chain for now; answers go on. K13 or the database does not answer, or the chain has a question or an end that another unit has written: then the notice says `this unit may not write the type` and names the entry | Look at the component in the notice; the unit tries again every 5 minutes. A foreign entry is a security incident and does not end by itself: [what to do](../k13-acceptor/README.md#operations) |
+| Log line `a question that seemed to have no end has one` | An instance was very slow, or the clock of K13 was set back | Nothing, unless it comes again and again: then look at the clock of K13 |
+| Notice `lost questions` with `the clock of the database has gone back` | The clock was ahead before, or is behind now. The unit reads the questions of the last day again at its next look, so none stays without its end | Nothing after a correction: the notice ends with the next look, within 5 minutes. If it comes again, look at the clock |
+| Counter `questions.lost` and log line `a question had no end, because its instance has died` | An instance of the unit has ended without its usual stop while it answered, e.g. for lack of memory. Nobody got these answers; the evidence chain now says so with `k05.internal.lost`, in the run that the line names | Look at why the instance has ended |
 
 ## Security notes
 

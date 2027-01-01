@@ -10,7 +10,7 @@ It is no part of the key service: that one starts before K13 and K02 and never s
 
 | Contract | Version | Role |
 |---|---|---|
-| `k18.secrets.v1` | 0.4 | provided |
+| `k18.secrets.v1` | 0.5 | provided |
 | `k18.events.v1` | 0.6 | published: `k18.secret.changed`, which tells the holder to read again |
 | `k13.evidence.v1` | 0.6 | called: writes the entries `k18.secret` and finds them again |
 | `k03.decision.v1` | 0.6 | called: `secret.manage` on `<owner>/<name>` for everything that people do |
@@ -41,7 +41,8 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 - The notice `credentials that expire` names the ones that end within 14 days or have ended. Get a new one from the system outside and store it; holders have it within seconds, and the one before stays readable for the overlap.
 - The notice `events of the secrets` says since when events wait because the event transport does not take them. The change itself is in effect, and holders learn it at the latest after `CACHE_TIME`.
 - **After a leak:** destroy the version here, and make the credential worthless at the system outside. Only that ends it for whoever has a copy, and a destroyed value is still in the older backups of the database, sealed.
-- **After a restore of the database:** the first comparison destroys again what the evidence chain calls destroyed, over all of its epochs. If the chain has lost entries too, for example because both come from the same backup, nobody can repeat those: look in K01 at the versions that can be read, and destroy again what has to be gone. Values that were stored after the copy are lost; store them again.
+- **After a restore of the database:** the first comparison destroys again what the evidence chain calls destroyed, over all of its epochs. If the chain has lost entries too, for example because both come from the same backup, nobody can repeat those: look in K01 at the versions that can be read as soon as the halt is released (during it the unit refuses that), and destroy again what has to be gone. Values that were stored after the copy are lost; store them again.
+- **`k18.conflict.changed_meanwhile`** means that somebody else has changed the secret since the person looked at it. Nothing was stored. Look at the secret again. Without `based_on` in the request the last value wins.
 - **After an error** a destruction may still take effect, as soon as the next comparison finds its entry. Read the versions before you repeat it, also after a loss in the evidence chain.
 - Without the key service or the evidence chain nobody reads or changes a value (`k18.halted.keys`, `k18.halted.evidence`). The unit keeps a data key that it has opened for up to five minutes, so reading can go on for that long without the key service.
 - Several instances can run. A change of a secret waits for those who are reading it, on all instances.
@@ -54,4 +55,6 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 - No answer to a person, no line of the log, no entry and no event has a value.
 - A value is sealed for its owner, its name and its version, a reason for its hash in the evidence chain. What somebody moves in the database cannot be opened there.
 - No older value takes the place of a destroyed one.
+- A value that somebody has also put into the name or the reason is refused before anything keeps either. No error and no line of the log repeats what was in a field.
+- Who may manage no secrets gets the same refusal for a list whether there are any or not.
 - Nothing happens during a halt: whoever holds a credential does not work then.

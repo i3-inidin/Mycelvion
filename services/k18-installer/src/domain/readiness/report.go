@@ -12,8 +12,12 @@ import (
 
 // Item is an item of the installation guide with everything that was found out about it.
 type Item struct {
-	ID       ID
-	Title    string
+	ID    ID
+	Title string
+	// Steps are those of the installation guide that belong to the item; a prerequisite has none.
+	Steps []int
+	// ToDo is what somebody has to do so that the item passes. It is empty when it has passed.
+	ToDo     string
 	Findings []Finding
 }
 
@@ -73,12 +77,15 @@ func Check(ctx context.Context, looks ...Look) []Item {
 	underWay.Wait()
 	items := make([]Item, len(guide))
 	for index, each := range guide {
-		item := Item{ID: each.id, Title: each.title}
+		item := Item{ID: each.id, Title: each.title, Steps: each.steps}
 		for _, one := range all {
 			item.Findings = append(item.Findings, one[each.id]...)
 		}
 		if len(item.Findings) == 0 {
 			item.Findings = []Finding{Unseen("", each.unseen, nil)}
+		}
+		if item.Result() != Pass {
+			item.ToDo = each.toDo
 		}
 		items[index] = item
 	}

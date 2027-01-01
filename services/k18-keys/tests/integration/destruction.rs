@@ -5,21 +5,21 @@ use k18_keys::domain::destruction::{Destruction, Reason, Subject};
 use k18_keys::domain::facade::{CreateOrder, DestroyOrder, WrapOrder, Wrapped};
 use k18_keys::domain::rings::Ring;
 use mycelvion_jose_pq::PublicKey;
-use mycelvion_wire::{Id, Timestamp};
+use mycelvion_wire::{Hash, Id, Timestamp};
 use serde_json::json;
 
 use crate::bench::{BACKUPS, Bench, call, code};
 use crate::postgres::TestDatabase;
 use crate::running::watch;
 
-const PERSON: &str = "p-01h2xcejqtf2nbrexx3vqjhp41";
+pub const PERSON: &str = "p-01h2xcejqtf2nbrexx3vqjhp41";
 const EXTERNAL: &str = "x-01h2xcejqtf2nbrexx3vqjhp41";
-const RING: &str = "k13.person/p-01h2xcejqtf2nbrexx3vqjhp41/2026/standard";
-const FIRST: &str = "k13.person/p-01h2xcejqtf2nbrexx3vqjhp41-2026-standard@1";
-const SECOND: &str = "k13.person/p-01h2xcejqtf2nbrexx3vqjhp41-2026-standard@2";
+pub const RING: &str = "k13.person/p-01h2xcejqtf2nbrexx3vqjhp41/2026/standard";
+pub const FIRST: &str = "k13.person/p-01h2xcejqtf2nbrexx3vqjhp41-2026-standard@1";
+pub const SECOND: &str = "k13.person/p-01h2xcejqtf2nbrexx3vqjhp41-2026-standard@2";
 
 /// Lets K13 create the ring.
-async fn create(bench: &Bench) -> Result<String, Refusal> {
+pub async fn create(bench: &Bench) -> Result<String, Refusal> {
     let order = CreateOrder {
         purpose: "k13.person".to_owned(),
         ring: Some(Ring::parse(RING).unwrap()),
@@ -29,7 +29,7 @@ async fn create(bench: &Bench) -> Result<String, Refusal> {
 }
 
 /// Lets K13 wrap a new data key with the ring.
-async fn wrap(bench: &Bench) -> Result<Wrapped, Refusal> {
+pub async fn wrap(bench: &Bench) -> Result<Wrapped, Refusal> {
     let order = WrapOrder {
         purpose: "k13.person".to_owned(),
         ring: Some(Ring::parse(RING).unwrap()),
@@ -40,7 +40,7 @@ async fn wrap(bench: &Bench) -> Result<Wrapped, Refusal> {
 }
 
 /// Returns the order to erase the ring.
-fn erasure() -> DestroyOrder {
+pub fn erasure() -> DestroyOrder {
     DestroyOrder {
         subject: Subject::parse(RING).unwrap(),
         reason: Reason::DataSubjectErasure,
@@ -50,7 +50,7 @@ fn erasure() -> DestroyOrder {
 }
 
 /// Returns the order to destroy something that somebody else may know.
-fn compromised(subject: &str) -> DestroyOrder {
+pub fn compromised(subject: &str) -> DestroyOrder {
     DestroyOrder {
         subject: Subject::parse(subject).unwrap(),
         reason: Reason::Compromise,
@@ -60,12 +60,12 @@ fn compromised(subject: &str) -> DestroyOrder {
 }
 
 /// Lets K17 have something destroyed.
-async fn destroy(bench: &Bench, order: DestroyOrder) -> Result<Destruction, Refusal> {
+pub async fn destroy(bench: &Bench, order: DestroyOrder) -> Result<Destruction, Refusal> {
     bench.facade.destroy(&call("k17"), order).await
 }
 
 /// Checks that a destruction is done and proven.
-async fn check_proof(bench: &Bench, destruction: &Destruction) {
+pub async fn check_proof(bench: &Bench, destruction: &Destruction) {
     let content = &destruction.content;
     assert_eq!(content.state(Timestamp::now()), "executed");
     let end = content.executed.map(|time| time.after(BACKUPS));
@@ -99,7 +99,7 @@ async fn an_erased_ring_opens_nothing_and_can_be_created_again() {
         check_proof(&bench, &erased).await;
         for wrapped in &lost {
             let gone = code(bench.open(wrapped).await);
-            assert_eq!(gone.as_deref(), Some("forbidden.state"));
+            assert_eq!(gone.as_deref(), Some("forbidden.destroyed"));
         }
         let missing = code(wrap(&bench).await);
         assert_eq!(missing.as_deref(), Some("invalid.not_found"));
@@ -242,7 +242,7 @@ async fn one_version_goes_after_a_compromise() {
     bench.halts.set(&[]);
     bench.open(&new).await.unwrap();
     let opened = code(bench.open(&old).await);
-    assert_eq!(opened.as_deref(), Some("forbidden.state"));
+    assert_eq!(opened.as_deref(), Some("forbidden.destroyed"));
 }
 
 #[tokio::test]
@@ -294,8 +294,9 @@ async fn k17_has_a_ring_destroyed() {
         let k09 = unit.caller("k09").await;
         let refused = k09.get(&place).await.unwrap_err();
         assert_eq!(refused, "k18.forbidden.rule");
-        let fields = json!({"certificate": certificate["id"], "grade": "N2",
-            "backup_free_from": certificate["backup_free_from"]});
+        let fields = json!({"certificate": certificate["id"], "subject": "ring",
+            "keys": [Hash::sha256(FIRST.as_bytes())], "reason": "data_subject_erasure",
+            "grade": "N2", "backup_free_from": certificate["backup_free_from"]});
         let entries = unit.kernel.chain.entries("k18.key.destroyed");
         let entries: Vec<_> = entries.iter().map(|one| (&one.run, &one.fields)).collect();
         assert_eq!(entries, [(&k17.run.to_string(), &fields)]);

@@ -11,6 +11,8 @@ import (
 )
 
 func TestTheAnswerOfK02DecidesHowASignInEnds(t *testing.T) {
+	halted := signin.Return{Error: "temporarily_unavailable", Class: "halted"}
+	unclear := signin.Return{Error: "temporarily_unavailable", Class: "internal"}
 	for name, each := range map[string]struct {
 		came    signin.Return
 		fresh   bool
@@ -24,7 +26,11 @@ func TestTheAnswerOfK02DecidesHowASignInEnds(t *testing.T) {
 		"a refusal":       {signin.Return{Error: "access_denied"}, false, signin.ErrRefused, ""},
 		"too old":         {signin.Return{Error: "login_required"}, false, nil, "https://k02"},
 		"too old again":   {signin.Return{Error: "login_required"}, true, signin.ErrRefused, ""},
-		"K02 is halted":   {signin.Return{Error: "temporarily_unavailable"}, false, signin.ErrAway, ""},
+		"K02 is away":     {signin.Return{Error: "temporarily_unavailable"}, false, signin.ErrAway, ""},
+		"K02 is halted":   {halted, false, signin.ErrHalted, ""},
+		"another class":   {unclear, false, signin.ErrAway, ""},
+		"no halt at all":  {signin.Return{Error: "access_denied", Class: "halted"}, false, signin.ErrRefused, ""},
+		"a broken IDM":    {signin.Return{Error: "server_error"}, false, signin.ErrUnusable, ""},
 		"an unknown word": {signin.Return{Error: "some_error"}, false, signin.ErrStale, ""},
 	} {
 		k02, kept, begun := &provider{}, attempts{}, &sessions{}
@@ -53,11 +59,17 @@ func TestTheAnswerOfK02DecidesHowASignInEnds(t *testing.T) {
 func TestASessionBeginsInTheNameOfThePerson(t *testing.T) {
 	k02, kept, begun := &provider{}, attempts{}, &sessions{}
 	run := wire.NewID()
-	kept[[2]string{"state", "browser"}] = signin.Attempt{Proof: signin.Proof{Nonce: "once"}, Run: run}
+	kept[[2]string{"state", "browser"}] = signin.Attempt{
+		Wish: signin.Wish{Connection: "partners"}, Proof: signin.Proof{Nonce: "once"}, Run: run,
+	}
 	came := signin.Return{State: "state", Issuer: "https://k02", Code: "the code"}
 	service := newService(k02, kept, begun)
-	if _, err := service.Finish(servicetest.Run(t), came, "browser"); err != nil {
+	first, err := service.Finish(servicetest.Run(t), came, "browser")
+	if err != nil {
 		t.Fatal(err)
+	}
+	if first.Connection != "partners" || begun.begun[0].Connection != "partners" {
+		t.Errorf("the connection is %q, that of the session %q", first.Connection, begun.begun[0].Connection)
 	}
 	if begun.begun[0].Run != run || begun.names[0] != person || k02.call.Run != run {
 		t.Errorf("the session is %+v, its entry is in the name of %q", begun.begun[0], begun.names[0])

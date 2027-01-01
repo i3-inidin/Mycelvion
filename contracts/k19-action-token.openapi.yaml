@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.4.0"
+  version: "0.4.1"
   description: >
     Issue, consume and revoke action tokens (K19 LLD). K11 issues with the access token of the agent's
     step (audience k19): principal, agent, delegation, area and plan step come from it, and what the
@@ -213,7 +213,7 @@ paths:
                   type: string
                   enum: [installation, area, agent, task, action_type, tool]
                 target:
-                  description: What the halt applies to; a tool without a version means every version
+                  description: What the halt applies to; a tool is named without its version and means every version
                   $ref: "k14-halt.schemas.yaml#/$defs/Target"
                 reason:
                   type: string

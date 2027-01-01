@@ -1,5 +1,5 @@
-// @generated from contracts/common.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py
-// The types of k01.api.v1, version 0.12.0.
+// @generated from contracts/common.yaml contracts/k01-api.agents.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py
+// The types of k01.api.v1, version 0.14.0.
 
 /** What goes into every operation and what comes back. */
 export interface Operations {
@@ -1065,8 +1065,11 @@ export interface Execution {
   readonly started?: Timestamp;
   /** Outcome guarantee of the tool from its K04 manifest (ADR-0034, K11 LLD 2.4) */
   readonly guarantee?: "idempotent" | "verifiable" | "unverifiable";
-  /** Who resolved an unresolved execution: the target's answer, the observer (H5) or a person */
-  readonly resolved_by?: "target" | "observer" | "person";
+  /**
+   * Who resolved an unresolved execution: the target's answer, the observer (H5), the guardian that
+   * has sent nothing (state blocked) or a person
+   */
+  readonly resolved_by?: "target" | "observer" | "guardian" | "person";
   /** Reason code of the guardian's block (k20.guardian.v1 Verdict), if state is blocked */
   readonly block_reason?: string;
   readonly receipt?: SignatureSet;
@@ -1075,7 +1078,7 @@ export interface Execution {
   readonly evidence?: EvidenceRef;
 }
 
-/** A person's resolution of an unresolved execution of an unverifiable tool (ADR-0034) */
+/** A person's resolution of an unresolved execution (ADR-0034, K11 LLD 4) */
 export interface ExecutionResolution {
   readonly outcome: "done" | "not_executed" | "unknown";
   /** Where the person checked, as a code (no free text); not_checkable only with unknown */
@@ -1183,6 +1186,7 @@ export interface HolderPart {
   /** Those objects; only for the data protection officer */
   readonly objects?: ReadonlyArray<Id>;
   readonly note?: string;
+  readonly repetition?: Repetition;
 }
 
 /** UUIDv7 per RFC 9562. */
@@ -1598,6 +1602,22 @@ export interface Remembered {
   readonly entry?: Id;
 }
 
+/**
+ * The last time that the holder had to carry out an erasure again, because its database did not
+ * know it any more, usually after a restore from a backup. It says what holds now; the state of the
+ * part stays as it was
+ */
+export interface Repetition {
+  /** When the holder learned of it */
+  readonly at: Timestamp;
+  /**
+   * As in Confirmation; refused_legal_hold means that the data is there again as long as the hold
+   * lasts
+   */
+  readonly result: "done" | "nothing_held" | "partial" | "refused_legal_hold";
+  readonly note?: string;
+}
+
 export type ReportNew = ({
   /** component: a part of the platform itself, e.g. k22 when its key may be in wrong hands */
   readonly subject_kind: "agent" | "tool" | "component";
@@ -1648,6 +1668,7 @@ export interface Request {
 export interface RequestDecided {
   readonly decision: "settle" | "reject";
   readonly holder?: Component;
+  /** Empty when K17 knows the decision only from the evidence chain, which never has the words */
   readonly justification: string;
   readonly at: Timestamp;
 }

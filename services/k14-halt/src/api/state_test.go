@@ -62,7 +62,7 @@ func serve(t *testing.T) (*node, *client.Client) {
 	t.Helper()
 	t.Parallel()
 	played := &node{changed: make(chan struct{})}
-	played.set(7, "mail/send", nil)
+	played.set(7, "mail-gateway", nil)
 	installation := servicetest.New(t)
 	handler, err := server.New(server.Settings{
 		Catalogue: Catalogue, Provided: []server.Provided{New(played, nil).Provided()}, Verifier: &callctx.Verifier{},
@@ -97,7 +97,7 @@ func TestState(t *testing.T) {
 			t.Errorf("whoever knows %s gets %+v, %v", known, answer, err)
 		}
 	}
-	played.set(8, "mail/send", errors.New("no majority"))
+	played.set(8, "mail-gateway", errors.New("no majority"))
 	_, _, err = ask("")
 	if received, refused := client.Received(err); !refused || received.Code != "k14.halted.no_majority" {
 		t.Errorf("without a majority: %v", err)
@@ -114,10 +114,10 @@ func TestStream(t *testing.T) {
 		names = append(names, name)
 		switch len(names) {
 		case 1:
-			played.set(8, "crm/update", nil)
+			played.set(8, "crm-gateway", nil)
 		case 3:
 			ended = time.Now()
-			played.set(9, "crm/update", errors.New("no majority"))
+			played.set(9, "crm-gateway", errors.New("no majority"))
 		}
 		return nil
 	}
@@ -153,7 +153,7 @@ func TestSendOn(t *testing.T) {
 	if second, err := ask(); err != nil || second != first {
 		t.Errorf("a caller comes over %s and then over %s, %v", first, second, err)
 	}
-	played.set(8, "mail/send", errors.New("no majority"))
+	played.set(8, "mail-gateway", errors.New("no majority"))
 	if last, err := ask(); err == nil || last != first {
 		t.Errorf("without a majority over %s: %v", last, err)
 	}
@@ -172,9 +172,9 @@ func TestFollower(t *testing.T) {
 		return follower.Current() == nil &&
 			follower.CheckUse(callctx.NewCall("answer"), halt.Use{Scope: halt.Tool, Target: tool}) != nil
 	}
-	within(t, 5*time.Second, "the first state", func() bool { return halted("mail/send") })
-	played.set(8, "crm/update", nil)
-	within(t, 2*time.Second, "the change", func() bool { return halted("crm/update") && !halted("mail/send") })
+	within(t, 5*time.Second, "the first state", func() bool { return halted("mail-gateway") })
+	played.set(8, "crm-gateway", nil)
+	within(t, 2*time.Second, "the change", func() bool { return halted("crm-gateway") && !halted("mail-gateway") })
 }
 
 // within waits until something holds.

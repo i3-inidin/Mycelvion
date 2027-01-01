@@ -11,7 +11,6 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
-	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 )
@@ -28,16 +27,17 @@ func (p *Provider) Renew(ctx context.Context, identity string, area wire.Area) (
 		Access string `json:"access_token"`
 		Idle   int    `json:"session_idle"`
 	}
+	asked := time.Now()
 	err := p.endpoint.Ask(ctx, p.key, url.Values{
 		"grant_type": {"urn:ietf:params:oauth:grant-type:token-exchange"}, "audience": {p.verifier.Audience},
 		"subject_token": {identity}, "subject_token_type": {"urn:ietf:params:oauth:token-type:id_token"},
 		"area": {string(area)},
 	}, &given)
-	if tokens.Refusal(err) == "invalid_grant" {
-		return nil, fmt.Errorf("k02 gives no token: %w", session.ErrOver)
+	if isDenial(err) {
+		return nil, fmt.Errorf("k02 gives no token: %w: %w", session.ErrOver, p.denied(err))
 	}
 	if err != nil {
-		return nil, unanswered(p.refused(err), tokens.Refusal(err))
+		return nil, unanswered(p.refused(ctx, asked, err))
 	}
 	token, err := p.verifier.VerifyText(ctx, given.Access)
 	if errors.Is(err, callctx.ErrRevoked) {
@@ -55,15 +55,11 @@ func (p *Provider) Renew(ctx context.Context, identity string, area wire.Area) (
 }
 
 // unanswered adds session.ErrAway to a failure that says nothing about the session: K02 could not be reached,
-// or has given one of the reasons with which it says that it cannot answer now (RFC 6749, 4.1.2.1). With
-// every other reason it has answered.
-func unanswered(failure error, reason string) error {
+// or says that it cannot answer now. When K02 refuses K01, it has answered.
+func unanswered(failure error) error {
 	found, isProblem := problem.As(failure)
 	isAway := isProblem && (found.Class == problem.Unavailable || found.Class == problem.Halted)
-	if reason != "" {
-		isAway = reason == "temporarily_unavailable" || reason == "server_error"
-	}
-	if isAway {
+	if isAway && !found.HasReason("unavailable.configuration") {
 		return fmt.Errorf("%w: %w", session.ErrAway, failure)
 	}
 	return failure

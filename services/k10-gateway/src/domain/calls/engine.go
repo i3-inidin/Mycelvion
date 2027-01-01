@@ -50,6 +50,8 @@ type Engine struct {
 type task interface {
 	// mask makes the version without personal data, for the models that must not have any.
 	mask(ctx context.Context, finder masking.Finder) error
+	// sent returns the hash of what a model gets: the masked version if it needs that.
+	sent(candidate routing.Candidate) (wire.Hash, error)
 	// work lets a model do the task, with the masked version if it needs that. It calls heard with every
 	// part of the answer that comes before its end.
 	work(ctx context.Context, candidate routing.Candidate, heard func()) (used, error)
@@ -112,6 +114,10 @@ type run struct {
 	// ceiling is the cost that a budget has refused; only cheaper models can follow.
 	ceiling float64
 	held    *reservation
+	// sent is the entry that a provider gets the call, and open has what is known of its end. The ends of the
+	// attempts are in entries.
+	sent    *wire.EvidenceRef
+	open    Entry
 	entries []Entry
 	// last is why the last model gave no answer; another one could.
 	last *problem.Problem
@@ -139,8 +145,8 @@ func (e *Engine) start(plan *Plan) *run {
 	}
 }
 
-// begin gets everything ready for a call to a model, or returns the reason why the model cannot take
-// it now.
+// begin gets everything ready for a call to a model and proves it, or returns the reason why the model
+// cannot take it now.
 func (r *run) begin(ctx context.Context, candidate routing.Candidate) (*health.Attempt, string, error) {
 	if candidate.Cost >= r.ceiling {
 		return nil, byBudget, nil
@@ -150,6 +156,9 @@ func (r *run) begin(ctx context.Context, candidate routing.Candidate) (*health.A
 		return nil, byHealth, nil
 	}
 	reason, err := r.prepare(ctx, candidate)
+	if reason == "" && err == nil {
+		err = r.announce(ctx, candidate)
+	}
 	if reason != "" || err != nil {
 		attempt.End(health.Nothing, 0)
 		return nil, reason, err
@@ -220,55 +229,6 @@ func (r *run) missing() string {
 		return "forbidden.budget"
 	}
 	return "unavailable.providers"
-}
-
-// refuse ends a call that no provider has got.
-func (r *run) refuse(ctx context.Context, reason string) error {
-	entry := r.entry()
-	entry.Result, entry.Reason = refused, reason
-	r.entries, r.failure = append(r.entries, entry), r.Problems.New(reason)
-	_, err := r.finish(ctx)
-	return err
-}
-
-// finish gives back what is reserved and not needed, and proves all attempts together. That has to be
-// done however the call ended.
-func (r *run) finish(ctx context.Context) (*Done, error) {
-	ctx, end := afterwards(ctx)
-	defer end()
-	if r.held != nil {
-		r.Budgets.Release(ctx, r.held.id)
-	}
-	step := r.call.Step.End(r.failure)
-	if len(r.entries) == 0 && step == nil {
-		return nil, r.failure
-	}
-	left := names(r.left)
-	for index := range r.entries {
-		r.entries[index].LeftOut = left
-	}
-	proofs, err := r.Chain.Prove(ctx, r.entries, step)
-	if err != nil {
-		return nil, err
-	}
-	// The caller gets the entry about the last model, or that about the step if no model was asked.
-	proof := proofs[max(len(r.entries), 1)-1]
-	if r.failure != nil {
-		// The problem can be that of a halt, which all calls share.
-		failure := *r.failure
-		failure.Evidence = &proof
-		return nil, &failure
-	}
-	r.done.Evidence = proof
-	return r.done, nil
-}
-
-// entry returns an entry with what is the same for all attempts of the call.
-func (r *run) entry() Entry {
-	return Entry{
-		Task: r.call.Task, DataClass: r.call.DataClass, Rules: r.route.Rules, Prompt: r.call.Prompt,
-		Fallbacks: len(r.entries),
-	}
 }
 
 // why returns the problem behind an error. What has ended the context counts before what somebody made

@@ -11,6 +11,7 @@ Documentation lives next to what it describes and changes in the same pull reque
 ## 4.1 Design documents
 
 - Behaviour that changes the contract, the data model, a sequence or a decision **MUST** update the LLD in the same pull request. A decision with consequences beyond one component gets an ADR.
+- The head of a design document **MUST NOT** have a draft number or a list of changes; git keeps both. Two changes of the same document would meet in that line every time.
 - Diagrams are Mermaid in Markdown, so they can be reviewed as text.
 - Every LLD has a "Deviations" section once code exists, listing where the code knowingly differs from the design and why.
 

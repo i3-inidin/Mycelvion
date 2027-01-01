@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k14-halt.openapi.yaml contracts/k14-halt.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k11-action.schemas.yaml contracts/k14-halt.openapi.yaml contracts/k14-halt.schemas.yaml by tools/contracts/generate.py",
  "contract": "k14.halt.v1",
- "version": "0.6.0",
+ "version": "0.7.0",
  "consumers": [
   "k01",
   "k01-front",
@@ -110,6 +110,12 @@
      "schema": "op.listHalts.parameter.Mycelvion-Run"
     },
     {
+     "name": "before",
+     "in": "query",
+     "required": false,
+     "schema": "op.listHalts.parameter.before"
+    },
+    {
      "name": "state",
      "in": "query",
      "required": false,
@@ -132,6 +138,9 @@
     },
     "403": {
      "application/problem+json": "op.listHalts.403"
+    },
+    "404": {
+     "application/problem+json": "op.listHalts.404"
     },
     "503": {
      "application/problem+json": "op.listHalts.503"
@@ -201,6 +210,50 @@
    }
   },
   {
+   "id": "listHaltScopes",
+   "method": "GET",
+   "path": "/v1/halt-scopes",
+   "summary": "What the person may halt and release",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listHaltScopes.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listHaltScopes.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listHaltScopes.200"
+    },
+    "400": {
+     "application/problem+json": "op.listHaltScopes.400"
+    },
+    "403": {
+     "application/problem+json": "op.listHaltScopes.403"
+    },
+    "503": {
+     "application/problem+json": "op.listHaltScopes.503"
+    }
+   }
+  },
+  {
    "id": "getHalt",
    "method": "GET",
    "path": "/v1/halts/{halt}",
@@ -244,6 +297,9 @@
     },
     "403": {
      "application/problem+json": "op.getHalt.403"
+    },
+    "404": {
+     "application/problem+json": "op.getHalt.404"
     },
     "503": {
      "application/problem+json": "op.getHalt.503"
@@ -294,6 +350,9 @@
     },
     "403": {
      "application/problem+json": "op.confirmHalt.403"
+    },
+    "404": {
+     "application/problem+json": "op.confirmHalt.404"
     },
     "409": {
      "application/problem+json": "op.confirmHalt.409"
@@ -352,6 +411,9 @@
     },
     "403": {
      "application/problem+json": "op.releaseHalt.403"
+    },
+    "404": {
+     "application/problem+json": "op.releaseHalt.404"
     },
     "409": {
      "application/problem+json": "op.releaseHalt.409"
@@ -971,6 +1033,9 @@
    "op.listHalts.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.listHalts.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.listHalts.503": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -978,6 +1043,9 @@
     "type": "string"
    },
    "op.listHalts.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listHalts.parameter.before": {
     "$ref": "#/$defs/common.Id"
    },
    "op.listHalts.parameter.state": {
@@ -997,7 +1065,7 @@
     "default": 100
    },
    "k14-halt.HaltOrder": {
-    "description": "Without an access token only K21 orders, by rule, and only for an agent, a tool or an action type.\n",
+    "description": "Without an access token only K21 orders, by rule, and only for an agent, a tool or an action type. A target whose form cannot be one of its scope is refused, because its halt would stop nothing. For a task it is the run, not the ID of the task or the session, which has the same form.\n",
     "type": "object",
     "required": [
      "scope",
@@ -1006,17 +1074,7 @@
     ],
     "properties": {
      "scope": {
-      "type": "string",
-      "enum": [
-       "installation",
-       "area",
-       "agent",
-       "tool",
-       "action_type",
-       "task",
-       "token",
-       "key"
-      ]
+      "$ref": "#/$defs/k14-halt.OrderableScope"
      },
      "target": {
       "$ref": "#/$defs/k14-halt.Target"
@@ -1093,10 +1151,24 @@
      {
       "properties": {
        "scope": {
-        "enum": [
-         "tool",
-         "action_type"
-        ]
+        "const": "tool"
+       },
+       "target": {
+        "$ref": "#/$defs/k14-halt.Tool"
+       },
+       "review_ref": false
+      },
+      "required": [
+       "target"
+      ]
+     },
+     {
+      "properties": {
+       "scope": {
+        "const": "action_type"
+       },
+       "target": {
+        "$ref": "#/$defs/k11-action.ActionType"
        },
        "review_ref": false
       },
@@ -1137,10 +1209,37 @@
      }
     ]
    },
+   "k14-halt.OrderableScope": {
+    "description": "A scope that people can halt",
+    "type": "string",
+    "enum": [
+     "installation",
+     "area",
+     "agent",
+     "tool",
+     "action_type",
+     "task",
+     "token",
+     "key"
+    ]
+   },
    "common.Area": {
     "description": "ID of an area within the installation (I-15).",
     "type": "string",
     "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "k14-halt.Tool": {
+    "description": "ID of a tool, in the form that K11, K20 and K04 use: the subject of its entry in K04, e.g. erp-payments. A halt names a tool without its version and covers all of them. The ID of the entry is refused: a halt with it in place of the ID of the tool would stop nothing.\n",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+    "not": {
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "k11-action.ActionType": {
+    "description": "Action type from k11.action-types.v1 or from an admitted package",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$"
    },
    "common.KeyRef": {
     "description": "Reference to a key, never the key itself. Form <purpose>/<key>@<version>.",
@@ -1176,6 +1275,55 @@
     "minLength": 1,
     "maxLength": 128
    },
+   "k14-halt.HaltScopes": {
+    "description": "What a person may do. The scope area means only the area in which they are.",
+    "type": "object",
+    "required": [
+     "decided",
+     "order",
+     "release"
+    ],
+    "properties": {
+     "decided": {
+      "description": "Whether K03 has decided this. If not, the scopes to halt come from remembered roles, and nobody can release anything at the moment.\n",
+      "type": "boolean"
+     },
+     "order": {
+      "description": "What they may halt; they may also confirm a halt of the installation if it is here",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k14-halt.OrderableScope"
+      }
+     },
+     "release": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k14-halt.OrderableScope"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.listHaltScopes.200": {
+    "$ref": "#/$defs/k14-halt.HaltScopes"
+   },
+   "op.listHaltScopes.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHaltScopes.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHaltScopes.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHaltScopes.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listHaltScopes.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
    "op.getHalt.200": {
     "$ref": "#/$defs/k14-halt.Halt"
    },
@@ -1183,6 +1331,9 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.getHalt.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getHalt.404": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getHalt.503": {
@@ -1206,6 +1357,9 @@
    "op.confirmHalt.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.confirmHalt.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.confirmHalt.409": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -1221,7 +1375,8 @@
    "op.confirmHalt.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
-   "op.releaseHalt.request": {
+   "k14-halt.HaltRelease": {
+    "description": "What a person says when they release a halt.",
     "type": "object",
     "required": [
      "justification"
@@ -1242,6 +1397,9 @@
     },
     "additionalProperties": false
    },
+   "op.releaseHalt.request": {
+    "$ref": "#/$defs/k14-halt.HaltRelease"
+   },
    "op.releaseHalt.200": {
     "$ref": "#/$defs/k14-halt.Halt"
    },
@@ -1249,6 +1407,9 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.releaseHalt.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.releaseHalt.404": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.releaseHalt.409": {

@@ -66,8 +66,10 @@ type State struct {
 
 // Entry is what the evidence chain gets to know about a change.
 type Entry struct {
-	Type   string
-	Fields any
+	Type string
+	// Version is that of the type when the register has taken the entry, which can wait there. Before, it is zero.
+	Version int
+	Fields  any
 }
 
 // Register keeps the time stamps beside the checkpoints. The entries that come with a change are written

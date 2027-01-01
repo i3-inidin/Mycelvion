@@ -12,7 +12,8 @@ Built so far: run records of the components, the feedback of a person about the 
 |---|---|---|
 | `k12.experience.v1` | 0.6 | provided: `recordRun`, `addFeedback`, `recall`, `listMyMemory`, `addInstruction`, `changeMyEntry`, `deleteMyEntry`, `runsReport`, `exportRuns` |
 | `k12.events.v1` | 0.2 | published |
-| `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
+| `k02.identity.v1` | 0.27 | called: `getFacts`, once a week for everybody with a personal store, and before the store of somebody who has left is destroyed; tokens through [go-trust](../../libs/go-trust/README.md) |
+| `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k09.retrieval.v1` | 0.14 | called: `listDeletions` |
 | `k02.events.v1` | 0.3 | followed: people who have left, and who is back |
 | `k09.events.v1` | 0.3 | followed: deleted originals and invalidated statements |
@@ -32,6 +33,7 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `MYCELVION_K12_FACTS_ADDRESS` | `K02_ADDRESS` | Address of K02's directory, if the installation runs it apart |
 | `MYCELVION_K12_K09_ADDRESS` | – | Address of K09, whose deletion log the unit reads |
 | `MYCELVION_K12_K17_ADDRESS` | – | Address of K17, which has the requests of people and the legal holds |
 | `MYCELVION_K12_REPORT_PEOPLE` | 5 | How many people have to be behind a figure in a report; at least 5, at most 1,000 |
@@ -46,6 +48,7 @@ Health as in every unit. One log line per request, without content. Notices in t
 | `events` | The event transport does not answer, or a deletion could not be handled. It waits and is tried again |
 | `data requests` | A request of a person could not be carried out or confirmed. It waits and is tried again |
 | `retention` | For two days the unit could not delete what it may not keep any longer, normally every night at 2:00 UTC. The log says why |
+| `unknown people` | K02 does not know that many people who have a personal store, or does not say clearly whether they have left. See below |
 | `deletions` | For two days the unit could not compare its records with the deletion log of K09, normally every night at 2:00 UTC |
 
 What the callers get when something is missing:
@@ -56,8 +59,16 @@ What the callers get when something is missing:
 | K03 | Nobody gets into a personal store: `k12.halted.provider`. Recording goes on |
 | K18 | The first record of an area or of a person in a year, and a correction, are refused, and personal stores stay closed: `k12.halted.keys`. A recall names every level that it could not look up. A person can still delete an entry, and all other runs are recorded |
 | K09 | Nothing for callers. Deletions wait |
+| K02 | No personal store of somebody who has left is destroyed |
 | K17 | Nothing for callers. Nothing personal is deleted, because nobody can say whether a legal hold keeps it |
 | Database | Every operation answers `k12.unavailable.provider` |
+
+After a restore of its database and that of K02, start this unit only when K02 has finished its first complete comparison with the IDM. Until then K02 can call people gone who have returned since the backup, and the unit would destroy their personal stores (LLD 8).
+
+**`unknown people`:** the unit destroys nothing because K02 does not know somebody, and it asks again every night. If K02 knows them but its answer is not clear, look at the state of these people in K02. Its clock can also have been ahead when they left: then it names a time that has not come yet, and nothing is destroyed until 30 days after it. Check the clock of its database first. If that time is too far away, the data protection officer can open an erasure for the person (K17 LLD 3): it ends the store like everything else that the person has, and K02 sets a new cut-off. This is not possible for somebody whom K02 calls `erased` already; their store waits for that time. Otherwise usually K02 has an older database than this unit, because only one of them was put back from a backup.
+
+1. Find out whether that is so, and put K02 back to a state that is at least as new as that of this unit (K18 LLD 6.2). A new import from the IDM does not help: whoever K02 does not know gets a new pseudonym, and their old store stays closed for everybody.
+2. If the people are gone for good, their stores stay. Nobody can open them, but they are still personal data. No operation ends them yet (LLD 7, L12-7): tell the data protection officer.
 
 ## Security notes
 
@@ -67,6 +78,6 @@ What the callers get when something is missing:
 - **Personal store (I-13):** what a person keeps is sealed with a data key that K18 unwraps only for a request with this person's token. An administrator with the whole database cannot read it, and neither can K12 on its own. The unit keeps no unwrapped key and never logs an entry. K03 decides about every access, and its decision is the proof.
 - What K09 deletes goes from the run records as well, with the corrections people gave to these runs (I-09): with the event at once, and again with the nightly comparison. A statement that was only rejected or replaced is not deleted: its reference and the corrections stay until its source is deleted.
 - **Requests of people:** K17 fetches the run records of a person who asks for access, and only for a request that it has sent. It never gets the entries of the personal store, only their number. After an erasure the run records are numbers without person, agent, run, time and references, and nothing leads back to the person.
-- **End of retention:** run records go after 13 months, and the personal store of a person 30 days after they have left, together with their ring in K18. Before something of a person goes, K17 is asked for legal holds, and the deletion is proven.
+- **End of retention:** run records go after 13 months, and the personal store of a person 30 days after they have left, together with their ring in K18. Before something of a person goes, K17 is asked for legal holds, and the deletion is proven. Before a personal store goes, K02 has to say that its person is still gone and has been for 30 days: an event can be old, and a destroyed ring cannot be restored.
 - A report has numbers only, and none that fewer than five people are behind (I-12). A person who has different hashes in two years counts once.
 - Only the person themself can give feedback, and only about their own run. Nobody learns whether there is a run of somebody else.

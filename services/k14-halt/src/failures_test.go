@@ -33,7 +33,7 @@ func TestReach(t *testing.T) {
 	crossings := c.follow(9, false)
 	var refused, revoked []time.Duration
 	for number := range orders {
-		tool := fmt.Sprintf("tool/%d", number)
+		tool := fmt.Sprintf("tool-%d", number)
 		reached := make([]time.Duration, len(crossings)+1)
 		var waiting sync.WaitGroup
 		ordered := time.Now()
@@ -81,11 +81,11 @@ func TestInstancesLost(t *testing.T) {
 	c := newCluster(t, nil)
 	crossings := c.follow(6, false)
 	c.unharmed(crossings)
-	c.insist(anna, "mail/send")
+	c.insist(anna, "mail-gateway")
 	c.network.Cut("k03", true)
 	for _, name := range names {
 		c.network.Vanish(name)
-		c.reaches(crossings, "tool/"+name)
+		c.reaches(crossings, "tool-"+name)
 		c.stop(name)
 		c.volumes[name] = t.TempDir()
 		c.start(name, nil)
@@ -94,7 +94,7 @@ func TestInstancesLost(t *testing.T) {
 	if found := len(c.state().Halts); found != 1+len(names) {
 		t.Errorf("%d halts are left", found)
 	}
-	c.expect(bert, "orderHalt", "", wish(halts.Tool, "crm/update"), "k14.halted.provider")
+	c.expect(bert, "orderHalt", "", wish(halts.Tool, "crm-gateway"), "k14.halted.provider")
 }
 
 // Every instance is once cut off from the others, while components still reach it. It takes no order and
@@ -106,7 +106,7 @@ func TestInstanceCutOff(t *testing.T) {
 	c.unharmed(crossings)
 	for _, name := range names {
 		c.network.Cut(name, true)
-		c.reaches(crossings, "tool/"+name)
+		c.reaches(crossings, "tool-"+name)
 		c.blind(name)
 		c.network.Cut(name, false)
 		c.ready(name)
@@ -120,14 +120,14 @@ func TestMajorityLost(t *testing.T) {
 	t.Parallel()
 	c := newCluster(t, nil)
 	crossings := c.follow(6, false)
-	c.insist(anna, "mail/send")
-	c.answers(crossings, "mail/send", halted)
-	c.answers(crossings, "crm/update", "")
+	c.insist(anna, "mail-gateway")
+	c.answers(crossings, "mail-gateway", halted)
+	c.answers(crossings, "crm-gateway", "")
 	c.stop("1", "2")
 	lost := time.Now()
 	c.blind("3")
-	c.expect(anna, "orderHalt", "", wish(halts.Tool, "crm/update"), "k14.halted.no_majority")
-	c.answers(crossings, "crm/update", unknown)
+	c.expect(anna, "orderHalt", "", wish(halts.Tool, "crm-gateway"), "k14.halted.no_majority")
+	c.answers(crossings, "crm-gateway", unknown)
 	if took := time.Since(lost); took < 20*time.Second || took > 35*time.Second {
 		t.Errorf("without a majority the last crossing halts after %s", took)
 	}
@@ -136,8 +136,8 @@ func TestMajorityLost(t *testing.T) {
 		c.start(name, nil)
 	}
 	c.ready(names...)
-	c.answers(crossings, "crm/update", "")
-	c.answers(crossings, "mail/send", halted)
+	c.answers(crossings, "crm-gateway", "")
+	c.answers(crossings, "mail-gateway", halted)
 }
 
 // Without K02 components keep getting the halts, because that needs only certificates. People can halt
@@ -148,23 +148,23 @@ func TestIdentityGone(t *testing.T) {
 	c := newCluster(t, map[string]string{"EVIDENCE_SILENCE": "15s"})
 	crossings := c.follow(6, false)
 	c.unharmed(crossings)
-	c.insist(anna, "mail/send")
+	c.insist(anna, "mail-gateway")
 	c.network.Cut("k02", true)
 	gone := time.Now()
-	c.expect(anna, "orderHalt", "", wish(halts.Tool, "files/delete"), "active")
-	c.expect(bert, "orderHalt", "", wish(halts.Tool, "crm/update"), "k14.halted.provider")
+	c.expect(anna, "orderHalt", "", wish(halts.Tool, "file-gateway"), "active")
+	c.expect(bert, "orderHalt", "", wish(halts.Tool, "crm-gateway"), "k14.halted.provider")
 	time.Sleep(time.Until(gone.Add(time.Minute)))
-	c.expect(anna, "orderHalt", "", wish(halts.Tool, "crm/update"), "k14.halted.provider")
-	c.rule("crm/export")
-	c.answers(crossings, "crm/export", halted)
-	c.answers(crossings, "crm/update", "")
+	c.expect(anna, "orderHalt", "", wish(halts.Tool, "crm-gateway"), "k14.halted.provider")
+	c.rule("crm-export")
+	c.answers(crossings, "crm-export", halted)
+	c.answers(crossings, "crm-gateway", "")
 
 	c.network.Cut("k13", true)
-	c.answers(crossings, "crm/update", halted)
+	c.answers(crossings, "crm-gateway", halted)
 	c.network.Cut("k13", false)
 	c.network.Cut("k02", false)
-	c.answers(crossings, "crm/update", "")
-	c.insist(bert, "crm/update")
+	c.answers(crossings, "crm-gateway", "")
+	c.insist(bert, "crm-gateway")
 }
 
 // K14 waits for nobody: it starts while all others are away. Every component gets the halts, and K14 stops
@@ -178,14 +178,14 @@ func TestFirstOfAll(t *testing.T) {
 	}
 	c.form()
 	reading, acting := c.follow(3, false), c.follow(3, true)
-	c.answers(reading, "crm/update", halted)
+	c.answers(reading, "crm-gateway", halted)
 	for _, name := range others {
 		c.network.Cut(name, false)
 	}
-	c.answers(reading, "crm/update", "")
-	c.answers(acting, "crm/update", halted)
-	c.insist(anna, "mail/send")
-	c.answers(reading, "mail/send", halted)
+	c.answers(reading, "crm-gateway", "")
+	c.answers(acting, "crm-gateway", halted)
+	c.insist(anna, "mail-gateway")
+	c.answers(reading, "mail-gateway", halted)
 }
 
 // Without K18 only reading goes on, without K13 nothing does. People can halt all the same, also when
@@ -195,10 +195,10 @@ func TestKernelGone(t *testing.T) {
 	t.Parallel()
 	c := newCluster(t, map[string]string{"EVIDENCE_SILENCE": "15s", "KEYS_SILENCE": "15s"})
 	reading, acting := c.follow(3, false), c.follow(3, true)
-	c.insist(anna, "mail/send")
+	c.insist(anna, "mail-gateway")
 	c.network.Cut("k18", true)
-	c.answers(acting, "crm/update", halted)
-	c.answers(reading, "crm/update", "")
+	c.answers(acting, "crm-gateway", halted)
+	c.answers(reading, "crm-gateway", "")
 	c.network.Cut("k18", false)
 	c.eventually("the halt for the keys is observed", func() (bool, any) {
 		found := c.changes()
@@ -208,9 +208,9 @@ func TestKernelGone(t *testing.T) {
 	c.network.Cut("k13", true)
 	c.network.Cut("k03", true)
 	gone := time.Now()
-	c.insist(anna, "files/delete")
+	c.insist(anna, "file-gateway")
 	ordered := time.Now()
-	c.answers(reading, "crm/update", halted)
+	c.answers(reading, "crm-gateway", halted)
 	took := time.Since(gone).Round(100 * time.Millisecond)
 	if t.Logf("without K13 every crossing halts after %s", took); took > 20*time.Second {
 		t.Error("K14 should have waited for 15 s, and 3 s more at most")
@@ -218,8 +218,8 @@ func TestKernelGone(t *testing.T) {
 	time.Sleep(time.Until(ordered.Add(halts.Patience + time.Second)))
 	c.network.Cut("k03", false)
 	c.network.Cut("k13", false)
-	c.answers(reading, "crm/update", "")
-	c.answers(acting, "crm/update", halted)
+	c.answers(reading, "crm-gateway", "")
+	c.answers(acting, "crm-gateway", halted)
 	want := []string{
 		"k14.halt active " + string(anna),
 		"k14.halt active" + itself, "k14.release observation" + itself,

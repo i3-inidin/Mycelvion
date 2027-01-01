@@ -18,7 +18,11 @@ pub(crate) const CONTRACT: &[u8] = include_bytes!("generated/k02.identity.v1.jso
 
 const PURPOSE: &str = "system.revocations";
 const TIMEOUT: Duration = Duration::from_secs(5);
+/// The time between two questions while there is a current list.
 const PAUSE: Duration = Duration::from_secs(10);
+/// The same while there is none: until then no token can be checked, and whoever needs this
+/// component waits as well.
+const FIRST_PAUSE: Duration = Duration::from_secs(2);
 /// Six missed questions: after that nobody can say any more what was revoked.
 const MAX_AGE: Duration = Duration::from_mins(1);
 /// The longest life of a token with the clock skew; older cut-offs change nothing.
@@ -75,7 +79,8 @@ impl Revocations {
         }
     }
 
-    /// Reads the list every ten seconds. It never ends by itself.
+    /// Reads the list every ten seconds, and every two seconds while there is none. It never ends
+    /// by itself.
     pub async fn run(self: Arc<Self>) -> Cause {
         let mut is_failing = false;
         loop {
@@ -87,7 +92,16 @@ impl Revocations {
                 );
             }
             is_failing = outcome.is_err();
-            sleep(PAUSE).await;
+            sleep(self.pause()).await;
+        }
+    }
+
+    /// Returns the time until the next question.
+    fn pause(&self) -> Duration {
+        if self.missing().is_some() {
+            FIRST_PAUSE
+        } else {
+            PAUSE
         }
     }
 

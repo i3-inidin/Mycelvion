@@ -42,13 +42,15 @@ const (
 	NotExecuted = "not_executed"
 	// TokenExpired means that nothing was sent before the step token ended.
 	TokenExpired = "token_expired"
-	// Halted means that a halt came between the use of the action token and the tool. Nothing was sent.
+	// Halted means that a halt came between the use of the action token and the tool, or that nobody knew the
+	// state of the halts any more. Nothing was sent.
 	Halted = "halted"
 	// TargetError means that the tool has refused the action.
 	TargetError = "target_error"
 	// Timeout means that the action was sent and no answer came that says what became of it.
 	Timeout = "timeout"
-	// Internal means that K11 has stopped on the way, and that the action may have been sent.
+	// Internal means that the action may have been sent, and that K11 cannot say more: it has stopped on the
+	// way, or tool and guardian contradict each other.
 	Internal = "internal"
 )
 

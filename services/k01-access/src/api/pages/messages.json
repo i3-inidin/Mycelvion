@@ -1,4 +1,8 @@
 {
+  "another_person": {
+    "de": "Das muss jemand anderes tun. Dafür sind zwei verschiedene Personen nötig.",
+    "en": "Somebody else has to do this. It needs two different people."
+  },
   "being_looked_at": {
     "de": "In der Plattform ist ein Fehler aufgetreten. Ihre Administration kann ihn sehen.",
     "en": "There is an error in the platform. Your administrator can see it."
@@ -8,8 +12,8 @@
     "en": "This is no longer possible. Please reload the page."
   },
   "check_input": {
-    "de": "Diese Adresse ist unvollständig oder falsch. Bitte gehen Sie zurück und beginnen Sie noch einmal.",
-    "en": "This address is incomplete or wrong. Please go back and start again."
+    "de": "Diese Adresse ist unvollständig oder falsch. Bitte prüfen Sie den Link, oder fragen Sie dort nach, woher Sie ihn haben.",
+    "en": "This address is incomplete or wrong. Please check the link, or ask whoever gave it to you."
   },
   "not_allowed": {
     "de": "Das ist Ihnen nicht erlaubt. Wenn das ein Irrtum ist, kann Ihre Administration helfen.",
@@ -18,6 +22,10 @@
   "not_available_yet": {
     "de": "Dieser Teil der Plattform ist in dieser Version noch nicht enthalten.",
     "en": "This part of the platform is not included in this version yet."
+  },
+  "not_supported": {
+    "de": "Dieser Browser oder das Netz dazwischen wird nicht unterstützt. Bitte wenden Sie sich an Ihre Administration.",
+    "en": "This browser or the network in between is not supported. Please ask your administrator."
   },
   "paused": {
     "de": "Die Plattform ist angehalten. Bitte versuchen Sie es später noch einmal.",

@@ -7,8 +7,11 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"slices"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -37,20 +40,22 @@ type made struct {
 	Signature string         `json:"signature"`
 }
 
-// Signer signs with the post-quantum key of a purpose, e.g. for tokens and task plans.
+// Signer signs with the post-quantum key of a purpose that has no other, e.g. for tokens and task plans.
 func (s *Service) Signer(purpose string) jose.Signer {
-	return signer{s, purpose}
+	return signer{service: s, purpose: purpose}
 }
 
 // DualSigner signs with both keys of a purpose whose signatures are verified for years.
 func (s *Service) DualSigner(purpose string) jose.DualSigner {
-	return signer{s, purpose}
+	return signer{service: s, purpose: purpose, pair: true}
 }
 
 // signer signs for one purpose.
 type signer struct {
 	service *Service
 	purpose string
+	// pair says that the purpose has a classical and a post-quantum key.
+	pair bool
 }
 
 // SigningKey implements jose.Signer.
@@ -67,18 +72,77 @@ func (s signer) SigningKeys(ctx context.Context) (classical, postQuantum jose.Ke
 	return classical, postQuantum, err
 }
 
-// active returns the key K18 signs with, for the first of the algorithms the purpose has.
+// active returns the key K18 signs with, for the first of the algorithms the purpose has. Between the lock of a
+// key and its next version, for a few seconds, there is none (K18 LLD 4.7). A set from that time is read again, and
+// as long as K18 names no key the component halts.
+//
+// K18 does not publish a locked key, so a set never says that one is missing. A purpose that has no pair has keys of
+// one algorithm. So if another one is active there, the caller asks for the wrong algorithm, and waiting would not
+// help. Of a pair one key can be locked while the other one is active; that is a halt.
 func (s signer) active(ctx context.Context, algorithms ...jose.Algorithm) (jose.KeyInfo, error) {
+	begun := time.Now()
 	set, err := s.service.KeySet(ctx, s.purpose)
 	if err != nil {
 		return jose.KeyInfo{}, err
 	}
+	if key, found := firstActive(set, algorithms); found {
+		return key, nil
+	}
+	if set, err = s.service.KeySetSince(ctx, s.purpose, begun); err != nil {
+		return jose.KeyInfo{}, err
+	}
+	if key, found := firstActive(set, algorithms); found {
+		return key, nil
+	}
+	missing := fmt.Errorf("%s has no active key for %v", s.purpose, algorithms)
+	if !s.pair && slices.ContainsFunc(set.All(), func(key jose.PublicKey) bool { return key.Active }) {
+		return jose.KeyInfo{}, s.service.unusable(missing)
+	}
+	return jose.KeyInfo{}, s.keyless(missing)
+}
+
+// keyless is the halt of a purpose for which K18 has no key that signs.
+func (s signer) keyless(cause error) error {
+	return s.service.catalogue.New("halted.keys", problem.WithProvider("k18"), problem.WithCause(cause))
+}
+
+// firstActive returns the active key for the first of the algorithms that has one.
+func firstActive(set jose.KeySet, algorithms []jose.Algorithm) (jose.KeyInfo, bool) {
 	for _, algorithm := range algorithms {
 		if key, found := set.Active(algorithm); found {
-			return jose.KeyInfo{KeyID: key.KeyID, Algorithm: key.Algorithm}, nil
+			return jose.KeyInfo{KeyID: key.KeyID, Algorithm: key.Algorithm}, true
 		}
 	}
-	return jose.KeyInfo{}, s.service.unusable(fmt.Errorf("%s has no active key for %v", s.purpose, algorithms))
+	return jose.KeyInfo{}, false
+}
+
+// refused returns the error for a signature that K18 did not make with some keys. When K18 says that one of them
+// signs no more, the set in memory can be from before an emergency rotation. The keys are read again then, and the
+// error is jose.ErrKeyReplaced if others sign now. A key is halted as long as somebody looks into the matter, and
+// locked afterwards, so K18 gives one of two reasons. It gives the first one for every other halt as well, and
+// then the keys are the same as before. If no key has taken the place of a named one, the component halts: K18
+// refuses the key and not the component, also when the halt of the key has ended.
+func (s signer) refused(ctx context.Context, err error, named ...jose.PublicKey) error {
+	reason, answered := client.Received(err)
+	if !answered || reason.Code != "k18.halted.halt" && reason.Code != "k18.forbidden.state" {
+		return err
+	}
+	set, failure := s.service.KeySetSince(ctx, s.purpose, time.Now())
+	if failure != nil {
+		return failure
+	}
+	replaced := false
+	for _, key := range named {
+		now, found := set.Active(key.Algorithm)
+		if !found {
+			return s.keyless(fmt.Errorf("%s has no active key for %s: %w", s.purpose, key.Algorithm, err))
+		}
+		replaced = replaced || now.KeyID != key.KeyID
+	}
+	if replaced {
+		return fmt.Errorf("%w: %w", jose.ErrKeyReplaced, err)
+	}
+	return err
 }
 
 // Sign implements jose.Signer.
@@ -91,7 +155,7 @@ func (s signer) Sign(ctx context.Context, key jose.KeyInfo, message []byte) ([]b
 		Purpose: s.purpose, Key: key.KeyID, Algorithm: key.Algorithm, Mu: mu,
 	})
 	if err != nil {
-		return nil, err
+		return nil, s.refused(ctx, err, public)
 	}
 	return s.accept(public, message, signature)
 }
@@ -99,7 +163,7 @@ func (s signer) Sign(ctx context.Context, key jose.KeyInfo, message []byte) ([]b
 // ExternalSigner signs with the ES256 key of a purpose, for a system outside the platform that cannot
 // verify ML-DSA. Every use is an exception that the component registers (guideline 7.6).
 func (s *Service) ExternalSigner(purpose string) jose.Signer {
-	return externalSigner{signer{s, purpose}}
+	return externalSigner{signer{service: s, purpose: purpose}}
 }
 
 // externalSigner signs for one purpose with ES256.
@@ -120,7 +184,7 @@ func (e externalSigner) Sign(ctx context.Context, key jose.KeyInfo, message []by
 		Purpose: e.purpose, Key: key.KeyID, Algorithm: key.Algorithm, Hash: wire.SHA256(message),
 	})
 	if err != nil {
-		return nil, err
+		return nil, e.refused(ctx, err, public)
 	}
 	return e.accept(public, message, signature)
 }
@@ -152,7 +216,7 @@ func (s signer) SignBoth(
 	}
 	one, other, err := s.request(ctx, body)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, s.refused(ctx, err, first, second)
 	}
 	if classical, err = s.accept(first, request.ClassicalInput, one); err != nil {
 		return nil, nil, err
@@ -161,7 +225,8 @@ func (s signer) SignBoth(
 	return classical, postQuantum, err
 }
 
-// find returns the public key a caller has chosen.
+// find returns the public key a caller has chosen. It is gone when the set was renewed after the choice and K18
+// has locked the key; the caller then chooses again.
 func (s signer) find(ctx context.Context, key jose.KeyInfo) (jose.PublicKey, error) {
 	set, err := s.service.KeySet(ctx, s.purpose)
 	if err != nil {
@@ -169,7 +234,8 @@ func (s signer) find(ctx context.Context, key jose.KeyInfo) (jose.PublicKey, err
 	}
 	public, found := set.Find(key.KeyID)
 	if !found || public.Algorithm != key.Algorithm {
-		return jose.PublicKey{}, s.service.defect(fmt.Errorf("%s has no key %.120q", s.purpose, key.KeyID))
+		return jose.PublicKey{}, fmt.Errorf("%w: %w", jose.ErrKeyReplaced,
+			s.service.defect(fmt.Errorf("%s has no key %.120q", s.purpose, key.KeyID)))
 	}
 	return public, nil
 }

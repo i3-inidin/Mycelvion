@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.2 (rights freshness by data class, ADR-0035) |
+| **Status** | Draft |
 | **Build stage** | 1 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K09, 3.1, 3.2, I-02, I-04, I-08, I-09, I-10, I-13, I-15; [ADR-0003](../../decisions/ADR-0003.md), [ADR-0015](../../decisions/ADR-0015.md), [ADR-0016](../../decisions/ADR-0016.md); analysis 4 (Mnemosarch), 8 (Keyportis, intermediary pattern); [K02 LLD](../K02-identity/lld.md), [K03 LLD](../K03-access-decision/lld.md), [K13 LLD](../K13-evidence-chain/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -37,6 +37,7 @@ K09 is **crossing 1**: the only way knowledge enters the platform (path W) and t
 | Implemented by connector workers | Sync, live search, fetch | `k09.connector.v1` (OpenAPI) |
 | Provided | Events: original ingested and deleted, derivative invalidated, statement changed, step token refused | `k09.events.v1` (AsyncAPI) |
 | Used | Per-hit decisions | `k03.decision.v1` (gRPC batch) |
+| Used | Events about the models that K09 may use | `k10.events.v1`, `k04.events.v1` |
 | Used | Access tokens, upstream user assertions for On-Behalf-Of | `k02.access-token.v1`, `k02.identity.v1` |
 | Used | Embeddings, reranking | `k10.model.v1` (planned) |
 | Used | Data keys | `k18.key-service.v1` |
@@ -45,7 +46,7 @@ K09 is **crossing 1**: the only way knowledge enters the platform (path W) and t
 
 ## 5. Dependencies
 
-K02, K03, K13, K18, and K10 for embeddings. Consumers: K05 (assistant), K06 (agent runtime), K12 (learning loop), K17 (access and erasure).
+K02, K03, K13, K18, and K10 for embeddings; events of K10 and K04 say when a model may be allowed that was not. Consumers: K05 (assistant), K06 (agent runtime), K12 (learning loop), K17 (access and erasure).
 
 ## 6. Invariants carried by K09
 

@@ -49,6 +49,7 @@ const (
 var follows = []transport.Follow{
 	{Provider: api.Events, Subject: "mycelvion.k10.providers"},
 	{Provider: api.Events, Subject: "mycelvion.k10.models"},
+	{Provider: api.Events, Subject: "mycelvion.k10.rules"},
 }
 
 // watches are the events that K10 itself looks at.
@@ -76,6 +77,7 @@ type stage struct {
 	outlet    *outlet
 	purse     *purse
 	analyst   *analyst
+	settings  map[string]string
 
 	mu    sync.Mutex
 	heard []events.Event
@@ -120,6 +122,7 @@ func start(t *testing.T) *stage {
 	})
 	settings["K10_MASKING_ADDRESS"] = made.Program(presidio.Name, made.analyst.start(t), "k10")
 	settings["CONFIGURATION_FILE"] = configured(t, ownNumbers)
+	made.settings = settings
 	made.unit = made.Start(component(), settings)
 	made.unit.Address()
 	if _, err := unittest.Run(t, made.Installation, "k15", made.carrier.Settings(), made.follow); err != nil {

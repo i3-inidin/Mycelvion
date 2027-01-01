@@ -4,6 +4,7 @@ package api
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -30,6 +31,9 @@ func Text(report readiness.Report) string {
 		fmt.Fprintf(&text, "\n%-7s  %s  %s\n", item.Result(), item.ID, item.Title)
 		for _, finding := range item.Findings {
 			write(&text, finding)
+		}
+		if item.ToDo != "" {
+			fmt.Fprintf(&text, "  to do    %s%s\n", item.ToDo, steps(item.Steps))
 		}
 	}
 	text.WriteString("\n")
@@ -59,6 +63,18 @@ func write(text *strings.Builder, finding readiness.Finding) {
 	if finding.Cause != "" {
 		fmt.Fprintf(text, "           %s\n", finding.Cause)
 	}
+}
+
+// steps says where the installation guide describes what to do.
+func steps(numbers []int) string {
+	if len(numbers) == 0 {
+		return " (guide, section 1)"
+	}
+	texts := make([]string, len(numbers))
+	for index, number := range numbers {
+		texts[index] = strconv.Itoa(number)
+	}
+	return " (guide, step " + strings.Join(texts, ", ") + ")"
 }
 
 // names returns the names of items in one line.

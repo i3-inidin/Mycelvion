@@ -37,7 +37,7 @@ Settings of a unit with events, in addition to those of [go-service](../go-servi
 | `MYCELVION_<KNN>_EVENTS_ADDRESS` | – | `host:port` of the server |
 | `MYCELVION_<KNN>_EVENTS_SERVER` | `k18-nats` | Name in the certificate of the server |
 
-`transport.Configuration` returns the configuration of the NATS server for the units of an installation, `transport.Prepare` creates the streams and consumers. Both run with the installation and with every update, as the workload that administers the transport.
+`transport.Configuration` returns the configuration of the NATS server for the units of an installation, `transport.Prepare` makes the streams and consumers that are missing. Both run with the installation and with every update, as the workload that administers the transport. `Prepare` says for each stream and consumer whether it has made it, found it right or found it different. It changes and deletes nothing that is there: a shorter retention or a smaller stream would delete events. What is different names each setting.
 
 ## Operations
 
@@ -50,5 +50,6 @@ Settings of a unit with events, in addition to those of [go-service](../go-servi
 
 - TLS 1.3 with X25519MLKEM768 only and certificates of the installation on both sides. The server takes the workload from the certificate.
 - A workload can publish the subjects of its own contract and read its own places in the subjects it follows, nothing else. It cannot create streams or consumers: JetStream does not check the rights of whoever creates one, so a unit that could would reach every event.
+- The server takes an empty list of subjects for no limit. The configuration therefore refuses every subject to a unit that publishes nothing.
 - The server checks a certificate only when a connection starts and does not know the revocation list of K22. A revoked workload must also be taken out of the server's configuration.
 - Events carry identifiers and references, never content.

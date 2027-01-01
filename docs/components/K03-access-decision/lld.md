@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.32 (what counts after K13 has begun a new epoch, and what nobody can see then 5.4, 11, 12; an instance starts although an area has a wrong signature 5.1, 5.3, 5.4, 9, 12; who administers policy sets and who stops is the same in every area 5.1; how an area that halts comes back 5.4, 9 to 12; quality runs 4, 4.1, 5.1; administration of agents and service accounts 4, 4.1, 5.1; review role and pilot mode 4, 5.1; tasks of a workflow for a group 4, 5.1; the store and the evidence chain 5.4, 8 to 11; rules of a service account 5.2; agents: request 2, steps 3.1, scopes 3.2, autonomy 3.3, reasons 3.4, what K02 and K04 say about them 3.5, steps of a plan 3.6, listed agents and the space of a document 4.1; operator features in the rules of an area 5.1, 5.2, 8, 9; when an activation is answered 5.3; IDs and areas of rule sets and scopes 4.1; decisions that were made before 10.1; data requests, legal holds and incidents 4, 4.1, 5.1; approval of referred actions and administration of the rules of K11 4, 5.1; admission of models 3.1, 3.4, 8; shadow mode 5.2; administration of models 4.1, 5.1, of sources, knowledge spaces and costs 4, 4.1; reading registry entries, the responsible person of an entry 4; how the instances agree on the rules in force 5.3, 8, 9; names, limits and proof of policy sets 5.2; deviations of the code 13, size of a question 7; typed resource attributes 4.1, path 2.1, reasons 3.4, halt orders, reading and rejecting policy sets, purposes of components 6, errors 9; rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k03-decision.openapi.yaml`](../../../contracts/k03-decision.openapi.yaml) with [`k03-decision.schemas.yaml`](../../../contracts/k03-decision.schemas.yaml), [`k03-errors.yaml`](../../../contracts/k03-errors.yaml), [`decision.proto`](../../../contracts/proto/mycelvion/k03/v1/decision.proto), [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema), [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml), [`k03-events.asyncapi.yaml`](../../../contracts/k03-events.asyncapi.yaml); policy sets and test cases in [`contracts/k03-policies/`](../../../contracts/k03-policies/); evidence types `f.access`, `k03.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -117,7 +117,7 @@ A delegation scope (K02) has the form `<mode>:<resource>` with the modes `read`,
 | `target/<kind>` | every target of that kind in the area, also other people's |
 | `mailbox/self`, `calendar/self`, `files/self` | the principal's own mailbox, calendar or files (`Target` of that kind with `owner` = principal) |
 | `calendar/free-busy`, `directory`, `places` | the organisation-wide reads of free/busy times, the address book and rooms (`Target` kinds `calendar.free-busy`, `directory`, `places`) |
-| `ticket/self` | ticket systems of the area (`Target` kind `ticket`); K11 always sets the principal as requester |
+| `ticket/self` | ticket systems of the area (`Target` kind `ticket`); the requester is always the principal. K11 opens no ticket until it can tell the ticket system who that is (K11 LLD 10) |
 | `<kind>/self`, `<kind>/team`, `<kind>/requester` | registered by an admitted action type package for its own kinds (ADR-0023): own records; the records of the people whose manager is the principal according to K02 (ADR-0026); `disclose` only about the requester. K03 does not know whom an answer is about: K01 withholds what is about others (K02 LLD part 2, 4.2) |
 
 `agent.request` goes with every scope of the mode `disclose`. The scopes say what the request may tell the other agent, and K01 compares them with its content.
@@ -209,7 +209,7 @@ The caller sends the attributes of the entity by their name in the schema. Peopl
 | `ExternalAgent` | ID of the allow-list entry | `area`, `domain`, `state` | | K01, K02, K04 |
 | `RegistryEntry` | Entry ID | `area`, `kind`, `risk_class`, `owner` | `responsible` | K01, K04 |
 | `Feature` | `<feature>@<area>` | `area` | | K18 |
-| `Secret` | `<owner>/<name>` | `owner` (workload name) | | K18 |
+| `Secret` | `<owner>/<name>`; `<owner>/*` for all secrets of an owner | `owner` (workload name) | | K18 |
 | `HaltScope` | `<scope>` or `<scope>/<target>` | `scope` | `area` | K14 |
 | `PolicySet` | Name of the set | `area` | | K03 itself |
 | `RuleSet` | Area ID | `area` | | K11 |
@@ -326,7 +326,7 @@ An instance compares both when it starts, before it takes over rules of another 
 **After a loss people have to look.** If the store comes from the same backup as the chain, both fit together, although something is missing in both: a version that took a right away, its activation, a rejection. Then the version before decides, and a version that was rejected counts as approved and can be activated. K03 cannot see that from the store and the chain. Therefore:
 
 - Every instance writes a warning into its log, at its start and when it learns of a new epoch: area, set, version and epoch of each version in force that people have put there before the loss. That ends for a set when people put a version into force in the new epoch. A set that was lost completely is not named, because nothing knows it any more.
-- The policy administrators of every area compare the versions in force, and those that are approved, with what they know, **before two people release the halt** after the new epoch (K13 LLD 6.1). A version that is missing they propose again; one that was rejected they reject again.
+- The policy administrators of every area compare the versions in force, and those that are approved, with what they know, **at once after two people have released the halt** that follows the new epoch (K13 LLD 6.1). They cannot do it before, because nobody can look at policy sets during a halt; until they have done it, the versions of the store count ([Restore from a backup](../../operations/restore.md), step 10). A version that is missing they propose again; one that was rejected they reject again.
 
 Before K03 read all epochs, every area with a set of its own halted after a loss, also when nothing of it was lost. Whether they should halt again until people have confirmed the versions is open (L03-21).
 

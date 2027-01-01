@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.9 (the unit `k01-front` and whom it calls, 2.1; `k01-front` holds the code message credential, ADR-0033; run 07 gaps G-49 to G-52; verification methods 3.1, deviations 9, ADR-0031; code delivery 3, ADR-0030; hand-over as a K01 function and voice in part 3, ADR-0029; operator feature switches, ADR-0028; requester claim `req`, outbound contracts, duplicates and concurrency; run 02 gaps G-41 to G-44) |
+| **Status** | Draft |
 | **Part 1, part 3** | [lld.md](lld.md), [lld-voice.md](lld-voice.md) (phone agent) |
 | **Decisions** | [ADR-0027](../../decisions/ADR-0027.md) (outward-facing agents), [ADR-0025](../../decisions/ADR-0025.md) (service accounts), [ADR-0023](../../decisions/ADR-0023.md) (disclosure about the requester), [ADR-0022](../../decisions/ADR-0022.md) (inbound requests) |
 | **Contracts** | [`k01-external.openapi.yaml`](../../../contracts/k01-external.openapi.yaml), [`k01-verification.openapi.yaml`](../../../contracts/k01-verification.openapi.yaml), [`k01-app-confirm.openapi.yaml`](../../../contracts/k01-app-confirm.openapi.yaml) (implemented by the operator); `ExternalParty`, `RegisteredPartner*` in [`k02-identity.schemas.yaml`](../../../contracts/k02-identity.schemas.yaml); evidence `k01.external`, `k02.partner` |
@@ -123,5 +123,5 @@ E0 sees no order; E1 sees only the bound reference; the code never appears in th
 | L01-E1 | `k02.identity.v1` has `ExternalParty`, but no operation that creates one or raises its level | An operation of K02 for `k01-front` alone, with its certificate |
 | L01-E2 | `lookupContact`, `redeemContact` and `lookupCredentials` ask for an access token; a caller from outside has none, and the unit has none of a person | Decide with K09: the certificate of `k01-front`, or the token of the front agent's service account |
 | L01-E3 | `k16.budget.v1` has no operation for the caps of a conversation | With the limits (6) |
-| L01-E4 | The key purpose `k01.data` is that of the unit for the organisation's people as well | A key purpose of its own before the unit keeps its first binding |
+| L01-E4 | The key purpose `k01.data` is that of the unit for the organisation's people as well. K18 opens what is sealed with it during a halt too, because people need their sessions to end one (K18 LLD 4.3). With this purpose `k01-front` could open its bindings during a halt as well | A key purpose of its own before the unit keeps its first binding |
 | L01-E5 | Which websites may contain the widget (CORS) | A setting per front agent, with the web chat |

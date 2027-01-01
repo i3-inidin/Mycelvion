@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.2 (stage 4; the unit `k01-voice`, whom it calls and who may administer lines, 2.1) |
+| **Status** | Draft |
 | **Part 1, part 2** | [lld.md](lld.md), [lld-external.md](lld-external.md) (outward-facing agents, identity levels) |
 | **Decisions** | [ADR-0029](../../decisions/ADR-0029.md) (phone agent), [ADR-0027](../../decisions/ADR-0027.md) (outward-facing agents), [ADR-0028](../../decisions/ADR-0028.md) (feature switches) |
 | **Contracts** | [`k01-voice.asyncapi.yaml`](../../../contracts/k01-voice.asyncapi.yaml) (`k01.voice.v1`), [`k01-voice-lines.openapi.yaml`](../../../contracts/k01-voice-lines.openapi.yaml) (`k01.voice-lines.v1`); speech in [`k10-model.openapi.yaml`](../../../contracts/k10-model.openapi.yaml); evidence `k01.call` |

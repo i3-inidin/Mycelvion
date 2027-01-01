@@ -69,20 +69,23 @@ func TestAPersonSignsIn(t *testing.T) {
 	}
 }
 
-// Such a link would end the session or leave it open beside a new one, in another area.
-func TestAPageOfSomebodyElseBeginsNoSignIn(t *testing.T) {
+// Such a link would end the session or leave it open beside a new one, perhaps with another account. It can also
+// be in a mail ("none").
+func TestALinkOfSomebodyElseBeginsNoSignIn(t *testing.T) {
 	entrance := enter(t, nil)
 	entrance.signIn("default", "works")
 	before, entries := entrance.cookie(sessionCookie), len(entrance.kernel.Chain.Entries("k01.session"))
-	for _, site := range []string{"cross-site", "same-site"} {
+	for _, site := range []string{"cross-site", "same-site", "none"} {
 		for path, expected := range map[string]string{
 			"/sign-in": "/",
-			"/sign-in?fresh=true&return_to=/messages": "/messages",
-			"/sign-in?return_to=/sign-in":             "/",
+			"/sign-in?fresh=true&return_to=/messages":                     "/messages",
+			"/sign-in?connection=partners":                                "/?connection=partners",
+			"/sign-in?connection=partners&fresh=true&return_to=/messages": "/messages?connection=partners",
+			"/sign-in?connection=partners&return_to=/sign-in":             "/?connection=partners",
 		} {
 			response, text := entrance.send(http.MethodGet, path, "", "Sec-Fetch-Site", site)
-			if response.Request.URL.Path != expected || text != applicationPage {
-				t.Errorf("%s from %s leads to %s: %s", path, site, response.Request.URL, text)
+			if response.Request.URL.RequestURI() != expected || text != applicationPage {
+				t.Errorf("%s from %q leads to %s: %s", path, site, response.Request.URL, text)
 			}
 		}
 	}
@@ -90,13 +93,26 @@ func TestAPageOfSomebodyElseBeginsNoSignIn(t *testing.T) {
 	if entrance.cookie(sessionCookie) != before || after != entries {
 		t.Errorf("the browser has another session, or there are %d entries more", after-entries)
 	}
-	// The application itself, and a person who opens the address, for example with a bookmark.
-	for _, site := range []string{"same-origin", "none"} {
-		earlier := entrance.cookie(sessionCookie)
-		response, _ := entrance.send(http.MethodGet, "/sign-in?return_to=/messages", "", "Sec-Fetch-Site", site)
-		if response.StatusCode != http.StatusOK || entrance.cookie(sessionCookie) == earlier {
-			t.Errorf("%s begins no sign-in: status %d", site, response.StatusCode)
+	response, _ := entrance.open(http.MethodGet, "/sign-in?return_to=/messages")
+	if response.StatusCode != http.StatusOK || entrance.cookie(sessionCookie) == before {
+		t.Errorf("the application begins no sign-in: status %d", response.StatusCode)
+	}
+}
+
+// Otherwise the application and the sign-in would send the person to each other.
+func TestABrowserThatDoesNotSayWhereItComesFrom(t *testing.T) {
+	entrance := enter(t, nil)
+	entrance.signIn()
+	before := entrance.cookie(sessionCookie)
+	for _, path := range []string{"/sign-in", "/sign-in?connection=partners&fresh=true"} {
+		response, text := entrance.send(http.MethodGet, path, "")
+		if response.StatusCode != http.StatusBadRequest || response.Request.URL.Path != "/sign-in" ||
+			!strings.Contains(text, "ask your administrator") {
+			t.Errorf("%s: status %d, the page says:\n%s", path, response.StatusCode, text)
 		}
+	}
+	if entrance.cookie(sessionCookie) != before {
+		t.Error("the browser has another session")
 	}
 }
 
@@ -139,6 +155,17 @@ func TestAPersonLearnsWhyTheyAreNotSignedIn(t *testing.T) {
 	}
 }
 
+// K02 can meet the halt when the browser comes back from the IDM. K01 has not asked it anything then.
+func TestAHaltAtTheReturnFromTheIDMIsAHalt(t *testing.T) {
+	entrance := enter(t, nil)
+	entrance.kernel.Issuer.Visit(trusttest.Visitor{Halted: true})
+	response, text := entrance.open(http.MethodGet, "/sign-in")
+	if response.StatusCode != http.StatusServiceUnavailable || response.Request.URL.Path != "/signed-in" ||
+		!strings.Contains(text, "is paused") {
+		t.Errorf("status %d at %s, the page says:\n%s", response.StatusCode, response.Request.URL.Path, text)
+	}
+}
+
 func TestNobodySignsInWithoutK02(t *testing.T) {
 	entrance := enter(t, nil)
 	entrance.kernel.Issuer.Fail("temporarily_unavailable")
@@ -146,9 +173,39 @@ func TestNobodySignsInWithoutK02(t *testing.T) {
 	if response.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("status %d", response.StatusCode)
 	}
-	for _, expected := range []string{"einigen Minuten", "in a few minutes", `href="/sign-in"`} {
+	for _, expected := range []string{"angehalten", "is paused", `href=""`} {
 		if !strings.Contains(text, expected) {
 			t.Errorf("the page does not have %q:\n%s", expected, text)
+		}
+	}
+	if written := entrance.kernel.Chain.Entries(""); len(written) != 0 {
+		t.Errorf("a stranger has caused %d evidence entries", len(written))
+	}
+}
+
+// Trying again does not help: only another link does.
+func TestAWrongConnectionIsAWrongAddress(t *testing.T) {
+	entrance := enter(t, nil)
+	for path, status := range map[string]int{
+		"/sign-in?connection=partnres": http.StatusBadRequest, // K02 does not have it
+		"/sign-in?connection=Partners": http.StatusBadRequest, // no connection is called like this
+		"/?connection=//example.com":   http.StatusBadRequest,
+	} {
+		response, text := entrance.open(http.MethodGet, path)
+		if response.StatusCode != status {
+			t.Errorf("%s: status %d", path, response.StatusCode)
+		}
+		if !strings.Contains(text, "check the link") {
+			t.Errorf("%s: the page says:\n%s", path, text)
+		}
+	}
+	// A redirect address that K02 does not know is a fault of the installation, whatever the link says.
+	entrance.kernel.Issuer.Fail("invalid_request")
+	for _, path := range []string{"/sign-in", "/sign-in?connection=partners"} {
+		response, text := entrance.open(http.MethodGet, path)
+		if response.StatusCode != http.StatusServiceUnavailable ||
+			!strings.Contains(text, "Your administrator can see it") {
+			t.Errorf("%s: status %d, the page says:\n%s", path, response.StatusCode, text)
 		}
 	}
 	if written := entrance.kernel.Chain.Entries(""); len(written) != 0 {

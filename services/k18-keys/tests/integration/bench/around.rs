@@ -9,15 +9,20 @@ use k18_keys::api::ERRORS;
 use k18_keys::domain::Refusal;
 use k18_keys::domain::admission::Halts;
 use k18_keys::domain::destruction::{Destruction, LegalHolds};
+use k18_keys::domain::destruction_list::{Found, Proven, hash};
 use k18_keys::domain::evidence::Evidence;
 use k18_keys::domain::journal::{Journal, JournalRef, Record};
 use k18_keys::domain::keys::{KeyVersion, Kind};
-use k18_keys::domain::sections::Section;
+use k18_keys::domain::lock_list::Lock;
+use k18_keys::domain::sections::{Loss, Proven as Known, Section};
 use k18_keys::domain::store::{Created, Input, KeyStore};
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::{Catalogue, Problem};
-use mycelvion_wire::{EvidenceRef, Hash, KeyRef};
+use mycelvion_service::local_installation::catalogue;
+use mycelvion_wire::{EvidenceRef, Hash, Id, KeyRef, Timestamp};
 use zeroize::Zeroizing;
+
+use crate::stores::file;
 
 /// The journal of the database, as long as it takes entries.
 pub struct Limited {
@@ -48,6 +53,10 @@ impl Journal for Limited {
 /// A key store that may lack an algorithm and counts how often a key is used.
 pub struct Counted {
     store: TestStore,
+    /// Another one, which has no keys at first.
+    other: TestStore,
+    /// Set while the other one answers in its place.
+    pub is_other: Mutex<bool>,
     lacks: Option<Kind>,
     /// How often a key was used.
     pub uses: Mutex<u32>,
@@ -60,9 +69,20 @@ impl Counted {
     pub fn new(store: TestStore, lacks: Option<Kind>) -> Self {
         Self {
             store,
+            other: TestStore::open(file()).unwrap(),
+            is_other: Mutex::default(),
             lacks,
             uses: Mutex::default(),
             is_stuck: Mutex::default(),
+        }
+    }
+
+    /// Returns the store that answers now.
+    fn reached(&self) -> &TestStore {
+        if *self.is_other.lock().unwrap() {
+            &self.other
+        } else {
+            &self.store
         }
     }
 
@@ -73,11 +93,15 @@ impl Counted {
 
 impl KeyStore for Counted {
     fn name(&self) -> &'static str {
-        self.store.name()
+        self.reached().name()
     }
 
     fn check(&self) -> Pending<'_, Result<(), Refusal>> {
-        self.store.check()
+        self.reached().check()
+    }
+
+    fn has<'a>(&'a self, version: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>> {
+        self.reached().has(version)
     }
 
     fn create<'a>(
@@ -88,7 +112,7 @@ impl KeyStore for Counted {
         if self.lacks == Some(kind) {
             return Box::pin(ready(Err(Refusal::Store("it has no such keys".into()))));
         }
-        self.store.create(version, kind)
+        self.reached().create(version, kind)
     }
 
     fn sign<'a>(
@@ -97,7 +121,7 @@ impl KeyStore for Counted {
         input: &'a Input,
     ) -> Pending<'a, Result<Vec<u8>, Refusal>> {
         self.count();
-        self.store.sign(key, input)
+        self.reached().sign(key, input)
     }
 
     fn wrap<'a>(
@@ -107,7 +131,7 @@ impl KeyStore for Counted {
         context: &'a [u8],
     ) -> Pending<'a, Result<Vec<u8>, Refusal>> {
         self.count();
-        self.store.wrap(key, data_key, context)
+        self.reached().wrap(key, data_key, context)
     }
 
     fn open<'a>(
@@ -116,14 +140,14 @@ impl KeyStore for Counted {
         wrapped: &'a [u8],
         context: &'a [u8],
     ) -> Pending<'a, Result<Zeroizing<Vec<u8>>, Refusal>> {
-        self.store.open(key, wrapped, context)
+        self.reached().open(key, wrapped, context)
     }
 
     fn destroy<'a>(&'a self, key: &'a KeyVersion) -> Pending<'a, Result<(), Refusal>> {
         if *self.is_stuck.lock().unwrap() {
             return Box::pin(ready(Err(Refusal::Store("it does not answer".into()))));
         }
-        self.store.destroy(key)
+        self.reached().destroy(key)
     }
 }
 
@@ -134,11 +158,24 @@ pub struct Taken {
     pub is_away: Mutex<bool>,
     /// The sections that it has.
     pub sections: Mutex<Vec<Section>>,
+    /// The losses that it has.
+    pub lost: Mutex<Vec<Loss>>,
     /// The destructions that it has.
     pub destroyed: Mutex<Vec<Destruction>>,
+    /// The locks that it has.
+    pub locked: Mutex<Vec<Lock>>,
+    /// Since when it was asked for destructions the last time.
+    pub since: Mutex<Option<Timestamp>>,
+    /// The certificates of which it does not know what was destroyed.
+    pub nameless: Mutex<Vec<Id>>,
 }
 
 impl Taken {
+    /// Reports whether it answers, and with nothing that K18 cannot use.
+    pub fn answers(&self) -> bool {
+        !*self.is_away.lock().unwrap() && self.nameless.lock().unwrap().is_empty()
+    }
+
     /// Adds an entry and returns its place.
     fn add<T: Clone>(
         &self,
@@ -154,12 +191,70 @@ impl Taken {
         let sequence = u64::try_from(entries.len()).unwrap();
         Ok(EvidenceRef { sequence, hash })
     }
+
+    /// Returns what it has of a kind with the places, unless it is away.
+    fn list<T: Clone>(
+        &self,
+        entries: &Mutex<Vec<T>>,
+        hash: impl Fn(&T) -> Hash,
+    ) -> Result<Vec<(T, EvidenceRef)>, Refusal> {
+        if *self.is_away.lock().unwrap() {
+            return Err(Refusal::Problem(problem("halted.provider")));
+        }
+        let entries = entries.lock().unwrap();
+        let places = (1..).zip(entries.iter()).map(|(sequence, entry)| {
+            let hash = hash(entry);
+            (entry.clone(), EvidenceRef { sequence, hash })
+        });
+        Ok(places.collect())
+    }
+}
+
+/// Returns the hash that stands for a loss here.
+fn hash_of(loss: &Loss) -> Hash {
+    Hash::sha256(loss.instance.as_bytes())
 }
 
 impl Evidence for Taken {
     fn take_over<'a>(&'a self, section: &'a Section) -> Pending<'a, Result<EvidenceRef, Refusal>> {
+        let beginning = |section: &Section| {
+            let content = &section.content;
+            (content.instance.clone(), content.from)
+        };
+        let sections = self.sections.lock().unwrap().clone();
+        let same = |one: &&Section| beginning(one) == beginning(section);
+        let known = sections.iter().find(same);
+        if known.is_some_and(|one| one.id != section.id) {
+            let other = catalogue("k13").unwrap().problem("conflict.idempotency");
+            return Box::pin(ready(Err(Refusal::Problem(other))));
+        }
         let hash = section.content.last_hash.clone();
         Box::pin(ready(self.add(&self.sections, section, hash)))
+    }
+
+    fn sections(&self, since: Option<Timestamp>) -> Pending<'_, Result<Vec<Known>, Refusal>> {
+        let sections = self.list(&self.sections, |section| section.content.last_hash.clone());
+        let sections: Result<Vec<Known>, _> = sections.map(|sections| {
+            let asked = |section: &Section| since.is_none_or(|since| section.time >= since);
+            let sections = sections.into_iter().filter(|(section, _)| asked(section));
+            let known = sections.map(|(section, place)| Known {
+                content: section.content,
+                place,
+            });
+            known.collect()
+        });
+        Box::pin(ready(sections))
+    }
+
+    fn lost<'a>(&'a self, loss: &'a Loss) -> Pending<'a, Result<EvidenceRef, Refusal>> {
+        Box::pin(ready(self.add(&self.lost, loss, hash_of(loss))))
+    }
+
+    fn losses(
+        &self,
+        _: Option<Timestamp>,
+    ) -> Pending<'_, Result<Vec<(Loss, EvidenceRef)>, Refusal>> {
+        Box::pin(ready(self.list(&self.lost, hash_of)))
     }
 
     fn destroyed<'a>(
@@ -168,6 +263,37 @@ impl Evidence for Taken {
     ) -> Pending<'a, Result<EvidenceRef, Refusal>> {
         let hash = Hash::sha256(&destruction.content.statement().unwrap());
         Box::pin(ready(self.add(&self.destroyed, destruction, hash)))
+    }
+
+    fn destructions(&self, since: Option<Timestamp>) -> Pending<'_, Result<Found, Refusal>> {
+        if *self.is_away.lock().unwrap() {
+            let away = Refusal::Problem(problem("halted.provider"));
+            return Box::pin(ready(Err(away)));
+        }
+        *self.since.lock().unwrap() = since;
+        let destroyed = self.destroyed.lock().unwrap();
+        let proven = destroyed.iter().map(|one| Proven::new(&one.content));
+        let proven: Result<Vec<_>, _> = proven.collect();
+        let found = Found {
+            proven: proven.unwrap(),
+            nameless: self.nameless.lock().unwrap().clone(),
+        };
+        Box::pin(ready(Ok(found)))
+    }
+
+    fn locked<'a>(&'a self, lock: &'a Lock) -> Pending<'a, Result<EvidenceRef, Refusal>> {
+        Box::pin(ready(self.add(&self.locked, lock, hash(&lock.version))))
+    }
+
+    fn locks(&self, since: Option<Timestamp>) -> Pending<'_, Result<Vec<Hash>, Refusal>> {
+        if *self.is_away.lock().unwrap() {
+            let away = Refusal::Problem(problem("halted.provider"));
+            return Box::pin(ready(Err(away)));
+        }
+        let locked = self.locked.lock().unwrap();
+        let asked = |lock: &&Lock| since.is_none_or(|since| lock.at >= since);
+        let hashes = locked.iter().filter(asked).map(|lock| hash(&lock.version));
+        Box::pin(ready(Ok(hashes.collect())))
     }
 }
 

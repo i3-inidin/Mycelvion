@@ -19,6 +19,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -29,6 +30,8 @@ const (
 	identityType  = "JWT"
 	requestPrefix = "urn:ietf:params:oauth:request_uri:"
 	browserCookie = "__Host-k02-sign-in"
+	connection    = "staff"    // the IDM that signs everybody in
+	another       = "partners" // a further one, which does the same
 	sessionLife   = 8 * time.Hour
 	sessionIdle   = 30 * time.Minute
 )
@@ -40,6 +43,9 @@ type Visitor struct {
 	Areas []wire.Area
 	// Failure is the error with which K02 sends the browser back instead, such as access_denied.
 	Failure string
+	// Halted says that a halt stops the sign-in: the browser comes back with temporarily_unavailable and
+	// the class of the error.
+	Halted bool
 }
 
 // signIn is what K02 knows about a sign-in, from the pushed request to the end of the session.
@@ -121,6 +127,9 @@ func (i *Issuer) pushAuthorization(_ context.Context, request *server.Request) (
 	if err != nil || form.Get("client_id") != "s-"+request.Call.Caller {
 		return refuse(http.StatusUnauthorized, "invalid_client"), nil
 	}
+	if hint := form.Get("idp_hint"); hint != "" && hint != connection && hint != another {
+		return OAuth(WrongConnection()), nil
+	}
 	return server.JSON(http.StatusCreated, map[string]any{
 		"request_uri": requestPrefix + i.next(&signIn{request: form}), "expires_in": 60,
 	}), nil
@@ -138,7 +147,8 @@ func (i *Issuer) authorize(_ context.Context, request *server.Request) (*server.
 		HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode,
 	}
 	back := url.Values{"state": {i.next(begun)}, "code": {"of the IDM"}}
-	return redirect(i.Address+"/v1/callback/staff?"+back.Encode()).WithHeader("Set-Cookie", cookie.String()), nil
+	next := i.Address + "/v1/callback/" + connection + "?" + back.Encode()
+	return redirect(next).WithHeader("Set-Cookie", cookie.String()), nil
 }
 
 // callback sends the browser back to K01. It must bring the cookie of K02 and no other one.
@@ -151,9 +161,13 @@ func (i *Issuer) callback(_ context.Context, request *server.Request) (*server.A
 	begun.visitor = i.visitor
 	i.mu.Unlock()
 	back := url.Values{"state": {begun.request.Get("state")}, "iss": {i.Address}}
-	if begun.visitor.Failure != "" {
+	switch {
+	case begun.visitor.Halted:
+		back.Set("error", unavailable)
+		back.Set("error_class", string(problem.Halted))
+	case begun.visitor.Failure != "":
 		back.Set("error", begun.visitor.Failure)
-	} else {
+	default:
 		begun.at, begun.session = time.Now(), wire.NewID()
 		back.Set("code", i.next(begun))
 	}

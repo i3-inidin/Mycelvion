@@ -5,10 +5,10 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.6.4
+  version: 0.7.1
   description: >
     Single interface to keys (K18 LLD, section 4). Never releases private key material.
-    All operations except JWKS require mTLS with the caller's K22 certificate, Mycelvion-Purpose
+    All operations except the key sets require mTLS with the caller's K22 certificate, Mycelvion-Purpose
     and Mycelvion-Run. K18 decides by the certificate and the key rules (k18.key-rules.v1, ADR-0020).
     A person's access token is needed only for user-bound rings (k12.user, k02.order): its sub must be
     the ring's holder, and for k02.order its auth_time at most 5 minutes old. The rings of the evidence
@@ -306,6 +306,74 @@ paths:
                 $ref: "k18-key-service.schemas.yaml#/$defs/JwkSet"
         "400": { $ref: "#/components/responses/Invalid" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/jwks/{purpose}/locked:
+    get:
+      tags: [Verification keys]
+      operationId: getLockedKeys
+      summary: Versions of a purpose that nobody may trust any more
+      description: >
+        The versions that a halt has locked (K18 LLD 4.7), only for a purpose whose key rule says
+        `confirm`. They are in no key set, and this answer has another form, so that nobody takes one
+        of them for a key to trust. A signature by one of them counts only when confirmSignatures says
+        that K18 has made it. Only for the component that signs with the purpose. It goes on during
+        every halt, also a halt of this key, and without K13. 404 means that there is no such purpose
+        or that its rule does not say `confirm`.
+      parameters:
+        - name: purpose
+          in: path
+          required: true
+          schema:
+            $ref: "k18-key-service.schemas.yaml#/$defs/PurposeName"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: The locked versions; none is an empty list
+          content:
+            application/json:
+              schema:
+                $ref: "k18-key-service.schemas.yaml#/$defs/LockedKeys"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/signatures/confirm:
+    post:
+      tags: [Verification keys]
+      operationId: confirmSignatures
+      summary: Whether K18 has made signatures
+      description: >
+        Looks into the journal of K18 whether it has made exactly these signatures in one call. K18
+        returns a signature only after the entry with its hash is written, so `made` is certain.
+        `not_found` is no proof that somebody else has signed: the entry can be older than the journal
+        keeps it (30 days), or the database of K18 can have lost it, after a restore or when a standby
+        took over that did not have it yet. A journal that cannot be read is an error and never
+        `not_found`. K18 checks that the entry fits its own hash, not that it belongs to the chain
+        that K13 has: `made` holds against a stolen key, not against somebody who can also write into
+        the database of K18. Only for the component that signs with the purpose, and only for a purpose
+        whose key rule says `confirm`; for others 404. It signs nothing, and an answer has no entry in
+        the journal (a refusal has one), so it goes on during every halt, also a halt of the key that
+        is asked about, and without K13.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "k18-key-service.schemas.yaml#/$defs/ConfirmRequest"
+      responses:
+        "200":
+          description: What the journal says
+          content:
+            application/json:
+              schema:
+                $ref: "k18-key-service.schemas.yaml#/$defs/ConfirmResult"
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
         "503": { $ref: "#/components/responses/Halted" }
   /.well-known/jwks.json:
     get:

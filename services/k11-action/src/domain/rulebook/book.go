@@ -36,6 +36,9 @@ type Verdict struct {
 	Deciding []*Rule
 	// Failures are the rules without an answer. They deny, and somebody has to look at them.
 	Failures []Failure
+	// Open are the members of Input.Missing that a rule wanted to see. With them the result can be another
+	// one, unless it is Deny.
+	Open []Member
 }
 
 // Failure is a rule without an answer.
@@ -107,6 +110,9 @@ func versionOf(rules []*Rule) (string, error) {
 // this action (LLD 3.4). One confirmation has to cover every rule that asks for a person: when one is
 // missing, all of them ask again. An error means that there is no verdict, for example because nobody
 // waits for it any more; it is never an Allow.
+//
+// A rule that looks at something missing is not asked, whatever it would say. So Deny holds for every value of
+// what is missing, and every other result only as far as Verdict.Open allows.
 func (b *Book) Decide(ctx context.Context, input Input, confirmed []string) (Verdict, error) {
 	action, err := term(input.Action)
 	if err != nil {
@@ -116,7 +122,8 @@ func (b *Book) Decide(ctx context.Context, input Input, confirmed []string) (Ver
 	if err != nil {
 		return Verdict{}, err
 	}
-	h := &hearing{book: b, kind: input.Type, class: input.DataClass, action: action, all: all}
+	h := &hearing{book: b, kind: input.Type, class: input.DataClass, action: action, all: all, missing: input.Missing}
+	h.anyClass = slices.Contains(input.Missing, MemberDataClass)
 	denying, err := h.standing(ctx, b.denying)
 	if err != nil {
 		return Verdict{}, err
@@ -164,9 +171,13 @@ type hearing struct {
 	kind, class string
 	// action is what prohibitions see, and all what the others do.
 	action, all *ast.Term
+	missing     []Member
+	// anyClass says that the class is missing too, so a rule for some classes may be asked or not.
+	anyClass bool
 
 	spoken   []string
 	failures []Failure
+	open     []Member
 }
 
 // standing returns the rules that speak and that no exception relaxes. A rule without an answer is noted
@@ -174,6 +185,9 @@ type hearing struct {
 func (h *hearing) standing(ctx context.Context, rules []*Rule) ([]*Rule, error) {
 	var found []*Rule
 	for _, rule := range rules {
+		if h.isOpen(rule) {
+			continue
+		}
 		spoken, err := h.ask(ctx, rule)
 		if err != nil {
 			return nil, err
@@ -193,17 +207,36 @@ func (h *hearing) standing(ctx context.Context, rules []*Rule) ([]*Rule, error) 
 }
 
 // relaxed asks the exceptions to a rule. Nothing relaxes the baseline or a prohibition, whatever an
-// exception says.
+// exception says. An exception that looks at something missing may relax the rule, so the rule does not count.
 func (h *hearing) relaxed(ctx context.Context, rule *Rule) (bool, error) {
 	if rule.Tier != TierDefault || rule.Type == Prohibition {
 		return false, nil
 	}
 	for _, exception := range h.book.relaxing[rule.ID] {
+		if h.isOpen(exception) {
+			return true, nil
+		}
 		if spoken, err := h.ask(ctx, exception); err != nil || spoken {
 			return spoken, err
 		}
 	}
 	return false, nil
+}
+
+// isOpen reports whether a rule about the action looks at something missing, and notes what it is.
+func (h *hearing) isOpen(rule *Rule) bool {
+	perhaps := h.anyClass && len(rule.DataClasses) > 0 && rule.concernsType(h.kind)
+	if !perhaps && !rule.concerns(h.kind, h.class) {
+		return false
+	}
+	var found bool
+	for _, member := range h.missing {
+		if slices.Contains(rule.module.reads, member) || perhaps && member == MemberDataClass {
+			found = true
+			h.open = append(h.open, member)
+		}
+	}
+	return found
 }
 
 // ask returns whether a rule speaks. An error means that nobody waits for the answer any more.
@@ -231,7 +264,25 @@ func (h *hearing) ask(ctx context.Context, rule *Rule) (bool, error) {
 // verdict closes the hearing.
 func (h *hearing) verdict(result Result, deciding []*Rule) Verdict {
 	slices.Sort(h.spoken)
-	return Verdict{Result: result, Rules: h.spoken, Deciding: deciding, Failures: h.failures}
+	slices.Sort(h.open)
+	return Verdict{
+		Result: result, Rules: h.spoken, Deciding: deciding, Failures: h.failures, Open: slices.Compact(h.open),
+	}
+}
+
+// TooLate returns an error with the names of the rules that had not enough time, or nil. That can be a matter of
+// the load, so for an action that is not declared yet it says nothing.
+func (v Verdict) TooLate() error {
+	var slow []string
+	for _, each := range v.Failures {
+		if errors.Is(each.Err, ErrTooLong) {
+			slow = append(slow, each.Rule.Name())
+		}
+	}
+	if slow == nil {
+		return nil
+	}
+	return fmt.Errorf("%s: %w", strings.Join(slow, ", "), ErrTooLong)
 }
 
 // Unanswered returns why rules had no answer, or nil when all have answered.

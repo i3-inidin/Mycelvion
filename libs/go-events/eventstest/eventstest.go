@@ -62,13 +62,18 @@ func Start(t *testing.T, installation *servicetest.Installation, units ...transp
 		}
 	})
 	started := &Transport{Container: container, installation: installation}
-	limits := transport.Defaults()
-	limits.Bytes = room
-	stream := started.Connect(t, administrator)
-	if err := transport.Prepare(t.Context(), stream, units, limits); err != nil {
+	// The server is new, so there is nothing yet that could be different.
+	if _, err := transport.Prepare(t.Context(), started.Connect(t, administrator), units, Limits()); err != nil {
 		t.Fatal(err)
 	}
 	return started
+}
+
+// Limits returns the settings of the streams in a test.
+func Limits() transport.Limits {
+	limits := transport.Defaults()
+	limits.Bytes = room
+	return limits
 }
 
 // Settings returns the settings with which a unit reaches the transport.

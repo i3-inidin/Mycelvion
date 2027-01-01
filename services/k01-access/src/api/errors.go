@@ -7,9 +7,12 @@ import (
 	"bytes"
 	"embed"
 	"encoding/json/v2"
+	"errors"
+	"fmt"
 	"html/template"
 	"io"
 	"net/http"
+	"net/url"
 	plaintemplate "text/template"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -23,6 +26,9 @@ const (
 	pageType = "text/html; charset=utf-8"
 	textType = "text/plain; charset=utf-8"
 )
+
+// signInPath is where a sign-in begins.
+const signInPath = "/sign-in"
 
 //go:embed pages
 var pages embed.FS
@@ -68,6 +74,8 @@ type shown struct {
 	// application begins; each can be empty.
 	Run         wire.ID
 	Again, Home string
+	// Reload stands for a link to the address that is open already.
+	Reload bool
 }
 
 // rendered returns a message in a layout.
@@ -83,16 +91,64 @@ func explained(failure *problem.Problem) shown {
 	return shown{message: messages[entry.PersonMessage], Run: failure.Run}
 }
 
-// asPage is the form of errors on the way of a sign-in, with a link to begin again. Whoever was refused
-// gets the chance to come as somebody else.
-func asPage(failure *problem.Problem) *server.Answer {
-	what := explained(failure)
-	what.Again = "/sign-in"
-	if failure.Class == problem.Forbidden {
-		what.Again += "?fresh=true"
+// notBegun returns the form of errors at the begin of a sign-in. For a page of K01 its link opens the same
+// address once more, with everything that it names. If the address itself is wrong, the link leaves everything
+// out: the first connection is always there. K01 can refuse a request before begin has seen it, as when it has
+// too much to do. A click on this page comes from K01, so the link of somebody else must not go on from here: it
+// leads to the application, as begin does. Nothing helps a browser that is not supported, so it gets no link.
+func notBegun(request *http.Request) server.Form {
+	isOurs, _ := fromHere(request.Header) // a request that does not say it counts as one of somebody else
+	query := url.Values{}
+	if connection := request.URL.Query().Get("connection"); connection != "" {
+		query.Set("connection", connection)
 	}
+	return func(failure *problem.Problem) *server.Answer {
+		what, isWrong := explained(failure), failure.Class == problem.Invalid
+		switch {
+		case failure.HasReason("invalid.browser"):
+		case !isOurs && isWrong:
+			what.Home = "/"
+		case !isOurs:
+			what.Home = (&url.URL{Path: "/", RawQuery: query.Encode()}).String()
+		case isWrong:
+			what.Again = signInPath
+		default:
+			what.Reload = true
+		}
+		return &server.Answer{Status: failure.Status, MediaType: pageType, Raw: rendered(page, what)}
+	}
+}
+
+// notEnded is the form of errors when the browser comes back from K02, with a link to begin again over the
+// same connection, unless K02 has it no more. Whoever was refused gets the chance to come as somebody else.
+func notEnded(failure *problem.Problem) *server.Answer {
+	what, query := explained(failure), url.Values{}
+	if before, named := errors.AsType[*over](failure); named && !failure.HasReason("invalid.connection") {
+		query.Set("connection", before.connection)
+	}
+	if failure.Class == problem.Forbidden {
+		query.Set("fresh", "true")
+	}
+	what.Again = (&url.URL{Path: signInPath, RawQuery: query.Encode()}).String()
 	return &server.Answer{Status: failure.Status, MediaType: pageType, Raw: rendered(page, what)}
 }
+
+// over is the cause of a sign-in without a session, with the connection that it named.
+type over struct {
+	connection string
+	cause      error
+}
+
+// Error implements error. The text is for logs.
+func (o *over) Error() string {
+	if o.cause == nil {
+		return fmt.Sprintf("over the connection %q", o.connection)
+	}
+	return fmt.Sprintf("over the connection %q: %v", o.connection, o.cause)
+}
+
+// Unwrap returns the cause, or nil.
+func (o *over) Unwrap() error { return o.cause }
 
 // asText is the form of errors on the way to K02. The contract has three statuses for it, for what the
 // person can do.

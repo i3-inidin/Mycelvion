@@ -1,7 +1,7 @@
 //! Why the facade does not do what it was asked (K18 LLD 4.10). The caller learns only the code;
 //! the reason is for the journal and the log.
 
-use mycelvion_contract::{Cause, Problem};
+use mycelvion_contract::{Cause, Class, Problem};
 
 use super::journal::Outcome;
 
@@ -23,6 +23,9 @@ pub enum Refusal {
     /// The key cannot be used like this now or any more.
     #[error("{0}")]
     State(String),
+    /// The key is destroyed, so nothing that it has wrapped can ever be opened again.
+    #[error("{0} is destroyed")]
+    Destroyed(String),
     /// A component uses a purpose too often.
     #[error("{0}")]
     Rate(String),
@@ -59,6 +62,7 @@ impl Refusal {
             Self::Rule(_) => "forbidden.rule",
             Self::Halt(_) => "halted.halt",
             Self::State(_) => "forbidden.state",
+            Self::Destroyed(_) => "forbidden.destroyed",
             Self::Rate(_) => "halted.rate",
             Self::Exists(_) => "conflict.exists",
             Self::LegalHold(_) => "conflict.legal_hold",
@@ -73,6 +77,27 @@ impl Refusal {
         }
     }
 
+    /// Reports whether a component that was asked has said nothing: it did not answer, or it cannot
+    /// say anything now. A refusal, or an answer that makes no sense, is not silence.
+    #[must_use]
+    pub fn is_silence(&self) -> bool {
+        let Self::Problem(problem) = self else {
+            return false;
+        };
+        let answer = problem.received().unwrap_or(problem);
+        matches!(answer.class(), Class::Halted | Class::Unavailable)
+    }
+
+    /// Reports whether K13 has something else under the same name.
+    #[must_use]
+    pub fn is_other(&self) -> bool {
+        let Self::Problem(problem) = self else {
+            return false;
+        };
+        let answer = problem.received().unwrap_or(problem);
+        answer.has_reason("conflict.idempotency")
+    }
+
     /// Returns what the journal says about the call.
     #[must_use]
     pub fn outcome(&self) -> Outcome {
@@ -81,6 +106,7 @@ impl Refusal {
             | Self::Unknown(_)
             | Self::Rule(_)
             | Self::State(_)
+            | Self::Destroyed(_)
             | Self::Exists(_)
             | Self::LegalHold(_) => Outcome::Denied,
             Self::Halt(_)

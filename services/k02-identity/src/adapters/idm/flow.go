@@ -114,8 +114,10 @@ func (c *Connection) redeem(ctx context.Context, from *provider, verifier, code 
 		return "", bad("%w", err)
 	case read.Error == "invalid_grant":
 		return "", signin.Refuse(signin.ByIDM, errors.New("the IDM does not take the code"))
+	case read.Error == "invalid_client" || read.Error == "unauthorized_client":
+		return "", fmt.Errorf("%w: status %d, error %s", signin.ErrNotAccepted, status, read.Error)
 	}
-	// Anything else is not about the person, e.g. invalid_client when the IDM does not know K02's key.
+	// Anything else is not about the person either.
 	return "", fmt.Errorf("%w: it does not redeem a code, status %d, error %.80q", signin.ErrNoIDM, status, read.Error)
 }
 

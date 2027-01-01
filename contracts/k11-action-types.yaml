@@ -5,6 +5,12 @@
 # recipients: parameters with the addresses the action reaches; they are the keys recipient and
 #   recipient_domain of K16's limits and the recipients of the detectors.
 # amount: parameter with the amount K03 and the rules look at.
+# place: parameter that names a place at the tool, so it could name another one than the target. It is
+#   a text that every request has. The guardian compares it with what the tool calls the target
+#   (k20.configuration.v1, place of a route).
+# place_can_be_inside: true when the place can also be something inside the target, e.g. a folder of a
+#   drive. Only then can the operator switch the comparison off (place_inside of a route). Without it
+#   the place is always the target itself.
 # derived: defaults that follow from the declaration; a declared value has to be the same.
 # limits: quantities reported to K16, a number or the parameter that holds it. Every type has one at
 #   least: K16 counts every action, and K19 gives no token without a reservation.
@@ -16,7 +22,7 @@
 # Licence: AGPL-3.0-only
 contract: k11.action-types.v1
 x-mycelvion-consumers: [k03, k06, k16, k20]
-version: 0.6.0
+version: 0.7.0
 addresses:
   # Only the plain form: no display name, quoted part, comment or address of a machine, because two
   # programs could read those differently. Domains with other letters are in their ASCII form.
@@ -68,6 +74,8 @@ types:
     tool_class: B
     token_lifetime_s: 120
     content: [location, name, content]
+    place: location
+    place_can_be_inside: true
     limits:
       file.writes-per-agent-day: 1
     parameters:
@@ -111,12 +119,14 @@ types:
         location: { type: string, maxLength: 255, pattern: "^[^\\x00-\\x1f\\x7f]*$" }
       additionalProperties: false
   ticket.create:
-    # The requester is always the principal; K11 sets it, the parameters cannot name another
-    # person (K03 default.org.ticket-self, scope ticket/self).
+    # The requester is always the principal; the parameters cannot name another person (K03
+    # default.org.ticket-self, scope ticket/self). K11 opens no ticket until it can tell the
+    # ticket system who the requester is (K11 LLD 10).
     mode: write
     tool_class: B
     token_lifetime_s: 120
     content: [title, description]
+    place: system
     limits:
       ticket.per-agent-day: 1
     parameters:

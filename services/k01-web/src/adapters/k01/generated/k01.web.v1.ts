@@ -1,12 +1,12 @@
 // @generated from contracts/common.yaml contracts/k01-web.openapi.yaml by tools/contracts/generate.py
-// The types of k01.web.v1, version 0.8.0.
+// The types of k01.web.v1, version 0.13.0.
 
 /** What goes into every operation and what comes back. */
 export interface Operations {
   /** Open the web application */
   readonly openApplication: {
     readonly input: {
-      readonly [name: string]: never;
+      readonly connection?: string;
     };
     readonly answers: {
       readonly 200: string;
@@ -17,6 +17,7 @@ export interface Operations {
   readonly openConversation: {
     readonly input: {
       readonly conversation: Id;
+      readonly connection?: string;
     };
     readonly answers: {
       readonly 200: string;
@@ -26,7 +27,7 @@ export interface Operations {
   /** Open the web application with the messages of the person */
   readonly openMessages: {
     readonly input: {
-      readonly [name: string]: never;
+      readonly connection?: string;
     };
     readonly answers: {
       readonly 200: string;
@@ -62,6 +63,7 @@ export interface Operations {
       readonly iss: string;
       readonly code?: string;
       readonly error?: string;
+      readonly error_class?: string;
     };
     readonly answers: {
       readonly 303: undefined;
@@ -81,7 +83,7 @@ export interface Operations {
   /** Sign out */
   readonly signOut: {
     readonly input: {
-      readonly [name: string]: never;
+      readonly only_if_over?: boolean;
     };
     readonly answers: {
       readonly 204: undefined;
@@ -150,6 +152,12 @@ export interface Session {
   readonly area: Area;
   /** All areas of the person, in alphabetical order */
   readonly areas: ReadonlyArray<Area>;
+  /**
+   * Connection to the IDM over which the person signed in, for their next sign-in. It is not there
+   * if the sign-in named none, so that K02 took its first one, nor in a session that a version of
+   * K01 before k01.web.v1 0.11 began
+   */
+  readonly connection?: string;
   /** When the person signed in at the IDM */
   readonly signed_in: Timestamp;
   /**

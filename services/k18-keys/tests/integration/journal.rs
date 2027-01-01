@@ -1,7 +1,6 @@
 //! The journal in the database: chains without gaps, whatever happens.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use k18_keys::adapters::database::Entries;
 use k18_keys::domain::Refusal;
@@ -9,7 +8,6 @@ use k18_keys::domain::journal::{Chain, Journal, Outcome, Record, Written};
 use mycelvion_store::{Access, Session};
 use mycelvion_wire::{Hash, Id, Timestamp};
 use tokio::task::{JoinHandle, JoinSet};
-use tokio::time::sleep;
 
 use crate::postgres::TestDatabase;
 
@@ -84,62 +82,55 @@ async fn length(session: &Session, instance: &str) -> usize {
     rows.len()
 }
 
-/// Waits until so many chains are held.
-async fn held(session: &Session, chains: i64) {
-    let statement = "SELECT count(*) FROM pg_locks JOIN pg_database ON oid = database
-        WHERE locktype = 'advisory' AND datname = current_database()";
-    for _ in 0..200 {
-        let row = session.query_typed_one(statement, &[]).await.unwrap();
-        if row.get::<_, i64>(0) == chains {
-            return;
-        }
-        sleep(Duration::from_millis(50)).await;
-    }
-    panic!("there are not {chains} chains held");
-}
-
 #[tokio::test]
 async fn entries_of_many_requests_are_one_chain() {
     let (database, access) = prepared().await;
     let instance = Instance::start(&access);
+    let (name, _) = instance.write().await.unwrap();
     let mut requests = JoinSet::new();
     for _ in 0..500 {
         let entries = Arc::clone(&instance.entries);
-        requests.spawn(async move { entries.write(record()).await.unwrap().sequence });
+        requests.spawn(async move { entries.write(record()).await.unwrap() });
     }
-    let mut places = requests.join_all().await;
+    let places = requests.join_all().await;
+    assert!(places.iter().all(|place| place.instance == name));
+    let mut places: Vec<u64> = places.iter().map(|place| place.sequence).collect();
     places.sort_unstable();
-    assert!(places.into_iter().eq(1..=500), "every entry has its place");
-    assert_eq!(length(&database.open().await, "k18-1").await, 500);
+    assert!(places.into_iter().eq(2..=501), "every entry has its place");
+    assert_eq!(length(&database.open().await, &name).await, 501);
 }
 
 #[tokio::test]
-async fn every_instance_has_its_chain_and_the_next_one_goes_on() {
+async fn nobody_goes_on_with_the_chain_of_somebody_else() {
     let (database, access) = prepared().await;
     let session = database.open().await;
     let (first, second) = (Instance::start(&access), Instance::start(&access));
-    assert_eq!(first.write().await.unwrap(), ("k18-1".to_owned(), 1));
-    assert_eq!(second.write().await.unwrap(), ("k18-2".to_owned(), 1));
+    let (one, _) = first.write().await.unwrap();
+    let (other, _) = second.write().await.unwrap();
     first.end().await;
-    held(&session, 1).await;
     let third = Instance::start(&access);
-    assert_eq!(third.write().await.unwrap(), ("k18-1".to_owned(), 2));
-    assert_eq!(second.write().await.unwrap(), ("k18-2".to_owned(), 2));
-    assert_eq!(length(&session, "k18-1").await, 2);
+    let (next, place) = third.write().await.unwrap();
+    assert_eq!(place, 1);
+    assert!(one != other && other != next && next != one);
+    assert_eq!(second.write().await.unwrap(), (other, 2));
+    assert_eq!(length(&session, &one).await, 1);
 }
 
 #[tokio::test]
-async fn nothing_is_written_during_an_outage_and_the_chain_goes_on_after_it() {
+async fn nothing_is_written_during_an_outage_and_a_new_chain_begins_after_it() {
     let (database, access) = prepared().await;
     let instance = Instance::start(&access);
-    assert_eq!(instance.write().await.unwrap().1, 1);
+    let (before, place) = instance.write().await.unwrap();
+    assert_eq!(place, 1);
     database.lock_out().await;
     for _ in 0..2 {
         assert_eq!(instance.write().await.unwrap_err().code(), "halted.journal");
     }
     database.let_in().await;
-    assert_eq!(instance.write().await.unwrap(), ("k18-1".to_owned(), 2));
-    assert_eq!(length(&database.open().await, "k18-1").await, 2);
+    let (after, place) = instance.write().await.unwrap();
+    assert_eq!(place, 1);
+    assert_ne!(after, before);
+    assert_eq!(length(&database.open().await, &before).await, 1);
 }
 
 #[tokio::test]

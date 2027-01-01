@@ -94,8 +94,26 @@ func (b *Book) Halt(id wire.ID) (Halt, bool) {
 
 // Halts returns halts in a phase, or all, the newest first and at most limit of them.
 func (b *Book) Halts(phase Phase, limit int) []Halt {
+	return newest(b.Records, phase, limit)
+}
+
+// Older returns the halts in a phase, or all, that came before another one, the newest first. It also
+// says whether this other one is there; without one it returns everything.
+func (b *Book) Older(than wire.ID, phase Phase) ([]Halt, bool) {
+	end := len(b.Records)
+	if than != "" {
+		end = slices.IndexFunc(b.Records, func(record *Record) bool { return record.ID == than })
+	}
+	if end < 0 {
+		return nil, false
+	}
+	return newest(b.Records[:end], phase, end), true
+}
+
+// newest returns the last ones of some records in a phase, or in any, the newest first.
+func newest(records []*Record, phase Phase, limit int) []Halt {
 	var found []Halt
-	for _, record := range slices.Backward(b.Records) {
+	for _, record := range slices.Backward(records) {
 		if len(found) == limit {
 			break
 		}

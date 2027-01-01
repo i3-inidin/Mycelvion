@@ -7,7 +7,8 @@ import type { Locator } from "playwright-core";
 
 import type { Answer, Citation, Claim } from "../../src/adapters/k01/generated/k01.api.v1.ts";
 import type { Asked } from "../stand-in/desk.ts";
-import { problem, RUN } from "../stand-in/k01.ts";
+import { problem } from "../stand-in/answers.ts";
+import { RUN } from "../stand-in/k01.ts";
 import { assertAccessible } from "./accessibility.ts";
 import { alert, heading } from "./sight.ts";
 import { type Visit, visitSignedIn, type Wishes } from "./visit.ts";

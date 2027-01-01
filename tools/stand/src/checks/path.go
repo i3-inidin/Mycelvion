@@ -54,6 +54,11 @@ var telling = map[string][]string{
 	"k02.token.exchange": {"grant", "audience", "result"},
 	"f.access":           {"action", "decision"},
 	"k10.catalogue":      {"object", "change"},
+
+	"f.question":           {"channel"},
+	"f.model":              {"result"},
+	"f.retrieval.evidence": {"decision"},
+	"f.answer":             {"outcome"},
 }
 
 // entry is an entry of the evidence chain.
@@ -75,7 +80,8 @@ func (e entry) String() string {
 
 // Path checks the way of two people through the trust kernel. K10 is what they want something from: only
 // who is in the right group may add a provider of models. As soon as every unit says that it is ready,
-// everything of this has to succeed at the first attempt. Then knowledge goes its way, which takes longer.
+// everything of this has to succeed at the first attempt, and so has the way of a workflow. Then the area gets
+// models, knowledge goes its way, which takes longer, and questions get answers from it.
 func Path(ctx context.Context, stand *containers.Stand, units *installation.Installation) error {
 	if err := stand.Ready(ctx); err != nil {
 		return fmt.Errorf("not every unit can do its work:\n%w", err)
@@ -92,7 +98,19 @@ func Path(ctx context.Context, stand *containers.Stand, units *installation.Inst
 	last, foundErr := calls.found(ctx, run, done)
 	_, otherErr := calls.found(ctx, other, refused)
 	return errors.Join(foundErr, otherErr, calls.audited(ctx, run), calls.confirmed(ctx, last),
-		calls.knowledge(ctx))
+		calls.workflows(ctx), calls.asking(ctx))
+}
+
+// asking checks all that a question needs, one after the other. The models come first: what K09 takes in
+// without one gets its vectors only much later.
+func (c callers) asking(ctx context.Context) error {
+	if err := c.equip(ctx); err != nil {
+		return fmt.Errorf("the first models: %w", err)
+	}
+	if err := c.knowledge(ctx); err != nil {
+		return err
+	}
+	return c.answers(ctx)
 }
 
 // asked lets somebody sign in and ask for a new provider of models, all in one run, which it returns.
@@ -139,23 +157,32 @@ func expected(err error, code string) error {
 // found checks what the evidence chain has about a run, whoever wrote it, and returns the number of the
 // last entry. Every component reads its own entries.
 func (c callers) found(ctx context.Context, run wire.ID, expected []string) (int64, error) {
+	entries, err := c.recorded(ctx, run, "k02", "k03", "k10")
+	if err != nil {
+		return 0, err
+	}
+	return entries[len(entries)-1].Sequence, compared(run, entries, expected)
+}
+
+// recorded returns what some components have written about a run, in its order. There has to be something.
+func (c callers) recorded(ctx context.Context, run wire.ID, writers ...string) ([]entry, error) {
 	var entries []entry
-	for _, writer := range []string{"k02", "k03", "k10"} {
+	for _, writer := range writers {
 		calls, err := c.client(ctx, writer, evidenceContract, nil)
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
 		own, err := entriesOf(ctx, calls, run)
 		if err != nil {
-			return 0, fmt.Errorf("%s reads its entries: %w", writer, err)
+			return nil, fmt.Errorf("%s reads its entries: %w", writer, err)
 		}
 		entries = append(entries, own...)
 	}
 	if len(entries) == 0 {
-		return 0, fmt.Errorf("the evidence chain has nothing about the run %s", run)
+		return nil, fmt.Errorf("the evidence chain has nothing about the run %s", run)
 	}
 	slices.SortFunc(entries, func(a, b entry) int { return cmp.Compare(a.Sequence, b.Sequence) })
-	return entries[len(entries)-1].Sequence, compared(run, entries, expected)
+	return entries, nil
 }
 
 // audited checks that an auditor finds what happened in the area, and that nobody else does.

@@ -17,6 +17,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
@@ -58,7 +59,7 @@ func (s *stage) verifier(component string) *callctx.Verifier {
 	})
 	s.wait("the list of what was cut off", func() bool { return revocations.Current() == nil })
 	return &callctx.Verifier{
-		Issuer: s.address, Audience: component, Cutoffs: revocations, Keys: tokens.Keys(calls).KeySet,
+		Issuer: s.address, Audience: component, Cutoffs: revocations, Keys: tokens.Keys(calls).Check,
 	}
 }
 
@@ -118,6 +119,26 @@ func (s *stage) exchanges() []string {
 		}, " ")))
 	}
 	return list
+}
+
+// A component that has read the keys before takes a token by the new key at once (K18 LLD 4.7).
+func TestATokenCountsAtOnceAfterAnEmergencyRotation(t *testing.T) {
+	stage := start(t)
+	ctx, verifier := servicetest.Run(t), stage.verifier("k10")
+	call, _ := callctx.From(ctx)
+	for _, rotated := range []bool{false, true} {
+		if rotated {
+			stage.Vault.Lock(tokenPurpose, "halted.halt")
+			stage.Vault.Renew(tokenPurpose)
+		}
+		text, _, err := stage.source("k09-sharepoint").Token(ctx, call, "k10")
+		if err != nil {
+			t.Fatalf("rotated %t: %v", rotated, err)
+		}
+		if _, err := verifier.VerifyText(ctx, text); err != nil {
+			t.Errorf("rotated %t: %v", rotated, err)
+		}
+	}
 }
 
 func TestAComponentWorksOnItsOwnAccount(t *testing.T) {
@@ -205,8 +226,15 @@ func TestNoTokenLeavesWithoutSignatureOrEvidence(t *testing.T) {
 // ownAccount is the form with which a component asks for a token of its own.
 const ownAccount = "grant_type=client_credentials&audience=k10"
 
-// post sends a form to the token endpoint and returns the status and the error of OAuth.
-func (s *stage) post(transport http.RoundTripper, form, proof string) (int, string) {
+// refusal is an answer of the token endpoint that is no token.
+type refusal struct {
+	Status  int              `json:"-"`
+	Name    string           `json:"error"`
+	Problem *problem.Problem `json:"problem"`
+}
+
+// post sends a form to the token endpoint and returns its refusal.
+func (s *stage) post(transport http.RoundTripper, form, proof string) refusal {
 	s.t.Helper()
 	address := s.unit.Address() + "/v1/token"
 	request, err := http.NewRequestWithContext(s.t.Context(), http.MethodPost, address, strings.NewReader(form))
@@ -226,11 +254,25 @@ func (s *stage) post(transport http.RoundTripper, form, proof string) (int, stri
 		s.t.Fatal(err)
 	}
 	defer func() { _ = response.Body.Close() }()
-	var answer map[string]string
-	if err := json.UnmarshalRead(response.Body, &answer); err != nil || len(answer) != 1 {
-		s.t.Fatalf("answer %v, %v", answer, err)
+	answer := refusal{Status: response.StatusCode}
+	if err := json.UnmarshalRead(response.Body, &answer, json.RejectUnknownMembers(true)); err != nil {
+		s.t.Fatalf("answer %+v, %v", answer, err)
 	}
-	return response.StatusCode, answer["error"]
+	return answer
+}
+
+// shows reports whether a refusal names the reason that everybody may know, and nothing beyond it: the entry
+// in the evidence chain if K02 has decided, that the request is wrong otherwise, and nothing to a stranger.
+func (r refusal) shows(decided, known bool) bool {
+	switch {
+	case !known:
+		return r.Problem == nil
+	case r.Problem == nil:
+		return false
+	case decided:
+		return r.Problem.Code == "k02.forbidden.denied" && r.Problem.Evidence != nil && r.Problem.Detail == ""
+	}
+	return r.Problem.Class == problem.Invalid
 }
 
 func TestARefusalSaysNoMoreThanOAuthWants(t *testing.T) {
@@ -251,6 +293,10 @@ func TestARefusalSaysNoMoreThanOAuthWants(t *testing.T) {
 		reason    string
 	}{
 		{"no certificate", stranger, ownAccount, "", http.StatusUnauthorized, "invalid_client", ""},
+		{"no certificate, unknown grant", stranger, "grant_type=password&audience=k10", "",
+			http.StatusBadRequest, "invalid_request", ""},
+		{"no certificate, no audience", stranger, "grant_type=client_credentials", "",
+			http.StatusBadRequest, "invalid_request", ""},
 		{"unknown grant", k12, "grant_type=password&audience=k10", "", http.StatusBadRequest, "invalid_request", ""},
 		{"no audience", k12, "grant_type=client_credentials", "", http.StatusBadRequest, "invalid_request", ""},
 		{"bad proof", k12, ownAccount, "a.b.c", http.StatusBadRequest, "invalid_dpop_proof",
@@ -261,15 +307,34 @@ func TestARefusalSaysNoMoreThanOAuthWants(t *testing.T) {
 			"token_exchange k10 refused not_built"},
 	} {
 		before := len(stage.exchanges())
-		status, failure := stage.post(each.transport, each.form, each.proof)
-		if status != each.status || failure != each.failure {
-			t.Errorf("%s: %d %s", each.name, status, failure)
+		got := stage.post(each.transport, each.form, each.proof)
+		if got.Status != each.status || got.Name != each.failure {
+			t.Errorf("%s: %d %s", each.name, got.Status, got.Name)
+		}
+		if !got.shows(each.reason != "", each.transport != stranger) {
+			t.Errorf("%s: %+v", each.name, got.Problem)
 		}
 		recorded := stage.exchanges()[before:]
 		if each.reason == "" && len(recorded) != 0 ||
 			each.reason != "" && !slices.Equal(recorded, []string{"s-k12 " + each.reason}) {
 			t.Errorf("%s: recorded %v", each.name, recorded)
 		}
+	}
+}
+
+// Whoever asks for a token learns where a halt began, although the endpoint speaks the language of OAuth.
+func TestAHaltOfTheTokenEndpointNamesItsOrigin(t *testing.T) {
+	stage := start(t)
+	k12 := stage.Identity("k12").Transport("k02")
+	defer k12.CloseIdleConnections()
+	stage.Chain.Fail("halted.provider")
+	defer stage.Chain.Fail("")
+	got := stage.post(k12, ownAccount, "")
+	if got.Status != http.StatusServiceUnavailable || got.Name != "temporarily_unavailable" || got.Problem == nil {
+		t.Fatalf("answer %+v", got)
+	}
+	if got.Problem.Class != problem.Halted || got.Problem.First().Code != "k13.halted.provider" {
+		t.Errorf("the halt %+v began at %+v", got.Problem, got.Problem.First())
 	}
 }
 
@@ -283,8 +348,8 @@ func TestAProofIsGoodForOneToken(t *testing.T) {
 	}
 	proof := request.Header.Get(callctx.HeaderProof)
 	for _, want := range []string{"unauthorized_client", "invalid_dpop_proof"} {
-		if _, failure := stage.post(transport, ownAccount, proof); failure != want {
-			t.Errorf("got %s, expected %s", failure, want)
+		if got := stage.post(transport, ownAccount, proof); got.Name != want {
+			t.Errorf("got %s, expected %s", got.Name, want)
 		}
 	}
 }

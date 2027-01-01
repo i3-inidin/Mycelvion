@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.4 (sandboxes behind a port of the controller, K06-D1; operator features among the interfaces, ADR-0028) |
+| **Status** | Draft |
 | **Build stage** | 2 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K06, I-07, I-16; [ADR-0004](../../decisions/ADR-0004.md), [ADR-0019](../../decisions/ADR-0019.md); [K02 LLD](../K02-identity/lld.md) 5.3 and 5.5, [K03 LLD](../K03-access-decision/lld.md), [K04 LLD](../K04-registry-marketplace/lld.md), [K11 LLD](../K11-action-gateway/lld.md), [K14 LLD](../K14-kill-switch/lld.md) |
 | **LLD** | [lld.md](lld.md) |

@@ -107,6 +107,12 @@ impl Chain {
         self.kept.book().failure = reason;
     }
 
+    /// Keeps an entry that the real K13 would refuse, such as one of a unit that does not write its
+    /// type. It is for tests of what a reader does with it.
+    pub fn forge(&self, entry: Written) {
+        self.kept.book().append(String::new(), entry);
+    }
+
     /// Returns the entries of a type in their order, over all epochs.
     #[must_use]
     pub fn entries(&self, kind: &str) -> Vec<Written> {
@@ -116,6 +122,23 @@ impl Chain {
             .filter(|entry| entry.kind == kind)
             .cloned()
             .collect()
+    }
+}
+
+impl Book {
+    /// Appends an entry to the current epoch and returns its place there.
+    fn append(&mut self, name: String, entry: Written) -> usize {
+        let epoch = self.epochs.len();
+        let lines = &mut self.epochs[epoch - 1];
+        let place = lines.len();
+        lines.push(Line {
+            name,
+            time: Timestamp::now(),
+            // The real hash is that of the stored entry; here it only differs for every place.
+            leaf: Hash::sha256(format!("{epoch}/{place}").as_bytes()),
+            entry,
+        });
+        place
     }
 }
 
@@ -146,28 +169,19 @@ impl Kept {
         let name = format!("{}/{key}", entry.source);
         let mut book = self.book();
         let epoch = book.epochs.len();
-        let lines = &mut book.epochs[epoch - 1];
+        let lines = &book.epochs[epoch - 1];
         let place = lines.iter().position(|line| line.name == name);
         if place.is_some_and(|place| lines[place].entry != entry) {
             return Err(problem("conflict.idempotency"));
         }
-        let place = place.unwrap_or_else(|| {
-            let place = lines.len();
-            lines.push(Line {
-                name,
-                time: Timestamp::now(),
-                // The real hash is that of the stored entry; here it only differs for every place.
-                leaf: Hash::sha256(format!("{epoch}/{place}").as_bytes()),
-                entry,
-            });
-            place
-        });
-        let Line { leaf, time, .. } = &lines[place];
+        let place = place.unwrap_or_else(|| book.append(name, entry));
+        let Line { leaf, time, .. } = &book.epochs[epoch - 1][place];
         let accepted = json!({"sequence": place, "leaf": leaf, "time": time});
         Ok(Answer::json(StatusCode::CREATED, &accepted))
     }
 
-    /// Finds the entries of a type that the caller has written since a time, in one epoch.
+    /// Finds the entries of a type that the units of the caller's component have written since a
+    /// time, in one epoch.
     fn find(&self, request: &Request) -> Outcome {
         let problem = |code| self.catalogue.problem(code);
         let book = self.book();
@@ -185,7 +199,8 @@ impl Kept {
         let lines = lines.ok_or_else(|| problem("invalid.not_found"))?;
         let caller = request.call.caller.as_deref().unwrap_or_default();
         let is_wanted = |line: &Line| {
-            line.entry.kind == kind && line.time >= from && line.entry.source == caller
+            let is_own = number_of(&line.entry.source) == number_of(caller);
+            line.entry.kind == kind && line.time >= from && is_own
         };
         let behind = number("after").map_or(0, |after: usize| after + 1);
         let hits = lines.iter().enumerate().skip(behind);
@@ -222,7 +237,7 @@ impl Line {
             "type": entry.kind,
             "version": entry.version,
             "time": self.time,
-            "source": entry.source,
+            "source": format!("spiffe://test/{}", entry.source),
             "purpose": entry.purpose,
             "run": entry.run,
             "fields": entry.fields,
@@ -230,4 +245,9 @@ impl Line {
             "previous": Hash::sha256(b""),
         })
     }
+}
+
+/// Returns the number of the component to which a unit belongs, e.g. `k09` for `k09-ingest`.
+fn number_of(unit: &str) -> &str {
+    unit.split('-').next().unwrap_or(unit)
 }

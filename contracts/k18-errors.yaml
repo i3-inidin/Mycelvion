@@ -2,11 +2,11 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k18.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.2.1
+version: 0.4.0
 description: >
   Errors of the key service (K18 LLD 4.10). Why a use was refused is only in the journal of K18,
   under the run of the call. The last ones belong to the feature switches (K18 LLD part 2, 4.3);
-  forbidden.sign_in_age also to the secrets (part 3, 4).
+  forbidden.sign_in_age also to the secrets (part 3, 4), and conflict.changed_meanwhile only to them.
   Codes that every component has are in error-reasons.yaml.
 errors:
   - code: forbidden.rule
@@ -25,10 +25,19 @@ errors:
     reaction: abort
     person_message: not_allowed
     admin_message: >
-      The key is locked, destroyed or replaced. A locked key was halted in K14 or is suspected to be
-      known to somebody else; a new version signs instead. A component that names an old version
-      reads the verification keys again.
+      The key is locked or replaced. A locked key was halted in K14, is suspected to be known to somebody
+      else, or is about to be destroyed; a new version signs instead. A component that names an old
+      version reads the verification keys again.
     alert: warning
+  - code: forbidden.destroyed
+    status: 403
+    title: Not allowed
+    reaction: abort
+    person_message: not_allowed
+    admin_message: >
+      The key is destroyed, normally with the ring of a person. Nobody can ever open again what it has
+      wrapped, so the component gives it up. The certificate of the destruction names the reason.
+    alert: none
   - code: halted.store
     status: 503
     title: Halted
@@ -96,6 +105,16 @@ errors:
     admin_message: >
       The phrase, the warning or the person is not the one the activation was prepared with or needs;
       the detail names which. The third refusal ends the preparation.
+    alert: none
+  - code: conflict.changed_meanwhile
+    status: 409
+    title: Changed by somebody else meanwhile
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      Since the person looked at the secret, somebody else has stored a value or destroyed the one in
+      force, so the new value was not stored. The person looks at the secret again and decides anew. No
+      other action.
     alert: none
   - code: conflict.challenge_ended
     status: 409

@@ -11,6 +11,7 @@ use serde_json::json;
 use super::{Admission, Halts, Target};
 use crate::api::{ERRORS, RULES};
 use crate::domain::Refusal;
+use crate::domain::comparison::Mark;
 use crate::domain::rings::Ring;
 use crate::domain::rules::{Operation, Rules};
 
@@ -43,6 +44,8 @@ impl Halts for Switch {
 fn admission(halts: Switch) -> Admission {
     let admission = Admission::new(Rules::parse(RULES).unwrap(), Arc::new(halts));
     admission.backlog().note(None);
+    let (until, running) = (Timestamp::now(), Timestamp::now());
+    admission.comparison().note(Mark { until, running });
     admission
 }
 

@@ -1,4 +1,4 @@
-// Operations on rule documents. Nobody can propose, approve or try one yet.
+// Operations on rule documents. Nobody can propose or approve one yet.
 
 package api
 
