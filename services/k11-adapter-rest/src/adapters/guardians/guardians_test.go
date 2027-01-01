@@ -79,6 +79,17 @@ func hesitate(_ http.ResponseWriter, r *http.Request) {
 // breakOff ends the connection without an answer.
 func breakOff(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }
 
+// garble answers with something that is no HTTP.
+func garble(w http.ResponseWriter, r *http.Request) {
+	_, _ = io.Copy(io.Discard, r.Body)
+	connection, _, err := http.NewResponseController(w).Hijack()
+	if err != nil {
+		panic(err)
+	}
+	_, _ = io.WriteString(connection, "HTTP/1.1 ada\r\n\r\n")
+	_ = connection.Close()
+}
+
 // request returns a request for the tool.
 func request() actions.Request {
 	return actions.Request{
@@ -163,6 +174,7 @@ func TestARequestIsSentOnce(t *testing.T) {
 		"stopped in two ways":        {saying(otherwise), actions.Lost},
 		"a lost connection":          {breakOff, actions.Lost},
 		"a late answer":              {hesitate, actions.Lost},
+		"no form of an answer":       {garble, actions.Lost},
 	} {
 		t.Run(name, func(t *testing.T) {
 			way, connection, requests := play(t, "k20", each.handler)
@@ -200,9 +212,9 @@ func TestAnEarlierRequestDoesNotCauseASecondOne(t *testing.T) {
 	}
 }
 
-// The path of a request can hold parameters, so no error may name it.
-func TestNoErrorHasTheAddress(t *testing.T) {
-	way, connection, _ := play(t, "k20", breakOff)
+// The path of a request can hold parameters, and an answer anything, so no error may quote them.
+func TestNoErrorHasContent(t *testing.T) {
+	way, connection, _ := play(t, "k20", garble)
 	sent := request()
 	sent.Path = "/mailboxes/ada%40example.org/files"
 	answer, err := way.Send(servicetest.Run(t), connection, sent)

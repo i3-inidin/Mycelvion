@@ -3,6 +3,7 @@
 package guardians
 
 import (
+	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -25,6 +26,22 @@ type stopped struct {
 
 func (s stopped) Error() string { return "the guardian has stopped the request: " + s.problem.Code }
 
+// lost is the error of a request that the guardian may have got, without an answer that says something.
+type lost struct{ cause error }
+
+func (l lost) Error() string { return "no answer that says something: " + l.cause.Error() }
+
+// unread returns why an answer could not be read. net/http quotes the bytes that it does not understand, and
+// they can be anything, so only the ends that have no content keep their own words.
+func unread(err error) error {
+	for _, end := range []error{context.DeadlineExceeded, context.Canceled, io.ErrUnexpectedEOF, io.EOF} {
+		if errors.Is(err, end) {
+			return end
+		}
+	}
+	return errors.New("the connection broke, or the answer is not in the form of HTTP")
+}
+
 // readRoutes reads the answer to the question which requests a guardian takes.
 func readRoutes(response *http.Response) (actions.Routes, error) {
 	said, err := speaker(response)
@@ -34,12 +51,12 @@ func readRoutes(response *http.Response) (actions.Routes, error) {
 	case said == "stopped":
 		return actions.Routes{}, readStop(response)
 	case said != "routes" || response.StatusCode != http.StatusOK:
-		return actions.Routes{}, fmt.Errorf("%q with status %d does not tell the routes", said, response.StatusCode)
+		return actions.Routes{}, fmt.Errorf("status %d without the routes", response.StatusCode)
 	}
 	var routes actions.Routes
 	text, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))
 	if err != nil {
-		return actions.Routes{}, fmt.Errorf("read the routes: %w", err)
+		return actions.Routes{}, fmt.Errorf("read the routes: %w", unread(err))
 	}
 	if err := routesContract.CheckDocument(text); err != nil {
 		return actions.Routes{}, err
@@ -62,7 +79,7 @@ func readAnswer(response *http.Response) (actions.Answer, error) {
 	case said == "stopped":
 		return actions.Answer{}, readStop(response)
 	}
-	return actions.Answer{}, fmt.Errorf("%q with status %d", said, response.StatusCode)
+	return actions.Answer{}, fmt.Errorf("status %d without a word about the request", response.StatusCode)
 }
 
 // speaker returns what the guardian says about an answer.
@@ -79,7 +96,7 @@ func speaker(response *http.Response) (string, error) {
 func readStop(response *http.Response) error {
 	text, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))
 	if err != nil {
-		return fmt.Errorf("read why the guardian has stopped: %w", err)
+		return fmt.Errorf("read why the guardian has stopped: %w", unread(err))
 	}
 	if err := stopContract.CheckDocument(text); err != nil {
 		return err

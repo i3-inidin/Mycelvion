@@ -1,6 +1,7 @@
 package actions_test
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -131,6 +133,18 @@ func TestWhatCannotBeSentIsRefusedBeforeTheTokenIsUsed(t *testing.T) {
 				t.Errorf("check %q, perform %q with %+v, sent %d", checked, performed, outcome, len(w.sent))
 			}
 		})
+	}
+}
+
+func TestWithoutTimeForTheToolNothingIsSent(t *testing.T) {
+	for left, wanted := range map[time.Duration]string{time.Second: "k11.unavailable.deadline", time.Minute: ""} {
+		w := newWorld(t)
+		ctx, cancel := context.WithTimeout(t.Context(), left)
+		_, err := w.carrier.Perform(ctx, note())
+		cancel()
+		if code, _ := codeOf(err); code != wanted || (len(w.sent) == 1) != (wanted == "") {
+			t.Errorf("with %s left: %v, sent %d", left, err, len(w.sent))
+		}
 	}
 }
 

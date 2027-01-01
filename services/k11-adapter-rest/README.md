@@ -38,7 +38,8 @@ Only the settings of every unit ([go-service](../../libs/go-service/README.md)),
 - **A tool needs three things:** its guardian with the routes, its entry in the configuration of the gateway, and its credential in K18 under `secret/k11-adapter-rest/<tool>`. The credential is the whole value of the header, e.g. with the word `Bearer` in front.
 - `k11.unavailable.not_built` for a tool that is built means that the gateway and the guardian know different things, e.g. another version or another name of a header. The log of this unit says which.
 - `k11.invalid.parameters` names the parameter that no request to this tool can hold, never its value.
-- An outcome that nobody knows has a warning in the log, with the reason. The gateway keeps the execution as `unresolved`.
+- An outcome that nobody knows has a warning in the log, with the reason. The gateway keeps the execution as `unresolved`. In the measurement `calls.duration` such a request has the code `k11.internal.bad_response`; one that was never sent has `k11.unavailable.target`.
+- `k11.unavailable.deadline` means that less than two seconds were left, so the action was not sent.
 - A halt of the tool, of the action type or of the action token stops a check and an action (`k11.halted.halt`). A halt names the tool by its ID, without the version.
 - **A new credential** goes into K18. The unit uses it as soon as K18 has said so, at the latest after an hour.
 
@@ -48,4 +49,4 @@ Only the settings of every unit ([go-service](../../libs/go-service/README.md)),
 - Credentials are only in memory and go only into the header that the guardian names.
 - Action token and receipt go to the guardian and nowhere else.
 - What a tool answers stays unread, except for its status.
-- No log line has the address of a request, because its path can hold parameters.
+- No log line has the address of a request or anything of an answer, because both can hold content.
