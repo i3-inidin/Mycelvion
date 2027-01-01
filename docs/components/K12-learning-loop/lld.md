@@ -108,7 +108,7 @@ Recalled entries are references in K13 evidence of the caller (which entry was u
 ### 3.3 Evaluate, condense, promote (stage 2)
 
 - **L2:** after a run, the evaluator waits for external signals (tool response, corrections, user decision, H5 reconciliation) up to 7 days and sets the outcome.
-- **L3:** a model call (via K10, data class of the run) proposes lessons from the run's signal parts only; each lesson is matched to existing entries (confirm, contradict) or becomes a new `proposal` with the run as reference.
+- **L3:** a model call (via K10, data class of the run) proposes lessons from the run's signal parts only; each lesson is matched to existing entries (confirm, contradict) or becomes a new `proposal` with the run as reference. The purpose `learn` ends at `confidential`, so no lesson is drawn from a run with a higher class: K03 allows no model for it. Signals and counters (L2, L4) need none and go on.
 - **L4:** counters per entry; `proven` when the thresholds of its effect class are met and the success rate is above the comparison without the entry where measurable; back to `proposal` after the failures of its class or a new tool version; `expired` after its class's period without confirmation (3.3.1).
 - **Moving up levels:** user entries never move up by themselves; patterns without content move up automatically; content moves up only with the user's consent (HLD 4.2). Private stores are never compared with each other.
 

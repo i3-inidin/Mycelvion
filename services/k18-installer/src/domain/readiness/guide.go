@@ -101,8 +101,8 @@ var guide = []entry{
 			"confirm it with the place of the record.", forPeople},
 	{Chain, []int{7, 10}, "The evidence chain takes entries, signs them and gets time stamps without a gap",
 		"Look at the health of the units of K13 and at the notices there.", notYet},
-	{Events, []int{4, 7}, "The event transport lets nobody in without rights, and every unit has its own",
-		"Set up the event transport with the rights that follow from the descriptions of the units. Then let " +
+	{Events, []int{4, 5, 7}, "The event transport lets nobody in without rights, and every unit has its own",
+		"Set up the event transport with the configuration that mycelvion-installer transport writes. Then let " +
 			"mycelvion-installer prepare make the streams.",
 		notYet},
 	{QuestionPath, []int{12}, "A test person gets an answer with citations and evidence",

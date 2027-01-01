@@ -8,7 +8,7 @@ import type { Locator, Page } from "playwright-core";
 import type { Message } from "../../src/adapters/k01/generated/k01.api.v1.ts";
 import type { K01 } from "../stand-in/k01.ts";
 import { assertAccessible } from "./accessibility.ts";
-import { alert, heading, HOME, inFocus } from "./sight.ts";
+import { alert, focusOn, heading, HOME, inFocus } from "./sight.ts";
 import { type Visit, visitSignedIn, type Wishes } from "./visit.ts";
 
 const MESSAGES = "/messages";
@@ -245,11 +245,6 @@ async function holds(part: Locator, texts: readonly string[]): Promise<void> {
   for (const text of texts) {
     assert.ok(said.includes(text), `"${text}" is not in: ${said}`);
   }
-}
-
-/** Waits until a text has the focus: it gets it only after the page has changed. */
-async function focusOn(page: Page, text: string): Promise<void> {
-  await page.waitForFunction((wanted) => document.activeElement?.textContent === wanted, text);
 }
 
 /** Returns what every message has, with an ID of its own. */

@@ -28,11 +28,29 @@ A person starts `mycelvion-installer prepare` once K22, the database server and 
 
 ---
 
-## 2. Deviations
+## 2. Rights on the event transport
+
+A person of customer IT starts `mycelvion-installer transport` before the server of the event transport starts for the first time, and again before every update. It writes the configuration of the server into a file.
+
+- **Why not in the package:** the server knows each unit by the name in its certificate, and the name of the installation is a part of it. **Why not `prepare`:** it needs the server, and the server needs its rights before it starts.
+- **What a unit may do** follows from its description and the contracts (part 4, 5.1): publish the subjects of its own contract; read and confirm at its own place in each subject that it follows; listen to the subjects that it watches; get its own answers. Nobody but `k18-setup` may make streams and consumers, and a certificate without a user has no way in. A unit that publishes nothing is refused every subject in words, because the server takes an empty list for no limit.
+- **What else is in the file:** TLS 1.3 with `X25519MLKEM768` only, and that every connection needs a certificate of the installation. Where the server finds its own files is said on the command line.
+- **`made`, `right` or `different`** as for everything else (1). It names every setting and every user that differs, for a user also the rights that are missing or too much, and leaves the file as it is. So rights that somebody has added by hand show at the next update. This is said about the file, not about the server.
+- **The file** contains no secret and goes through the same review as the settings of the units. Whoever runs the server gives it the file; the server takes a new one without a new start. The command writes it beside its place and then gives it its name, so a crash leaves no half file there.
+- **Whether the server has read the file** shows in `prepare`. The server takes a new file only with the signal `HUP`, and nobody can read its rights from it. So the file gives `k18-setup` one more right: to publish to a subject with the SHA-256 of everything that the release decides in the file: the users of the units, the other rights of `k18-setup` and the TLS settings, but not where the server finds its files. `prepare` sends an empty message there. A server that refuses it still has the file of another release, and the item `rights on the event transport` is `different`. When the server does not answer, the item is `unknown`, and the preparation ends with the error before it makes a stream. Nobody can listen to this subject, and no stream keeps it.
+- **The order in an update:** a new credential for `k18-setup`; the file, through the review, without the units whose certificates were revoked; the server with the signal; `prepare`; the units, one component after the other.
+- **Both releases at the same time:** old and new units run side by side (part 4, 6.1), and the new file has only the rights of the new release. What `transport` calls too much or needed by nobody goes into the new file by hand, and out again when the last old unit is gone. To go back to the release before, the server needs the old file again, so it is kept until then.
+- **Taken out by hand:** a unit whose certificate was revoked, because the server does not know the revocation list, and `k18-setup` as long as nobody prepares anything. The server closes the connections of a user that is not in the file any more. A new file has every user again, so a revoked unit has to be taken out of it before the server gets it.
+
+---
+
+## 3. Deviations
 
 | Design | Code | Reason |
 |---|---|---|
 | The package has the descriptions of the units (part 4, 5.1) | There is no build of a package yet. The installer reads them from the sources of the release | Not built yet |
+| Three servers in the profile `standard` (part 4, 5.1) | The configuration is that of one server | How the servers find each other and which names their certificates have is not designed |
+| A unit publishes only the subjects of its own contract (part 4, 5.1) | A unit that publishes or follows can name any subject outside `$JS.>` for the answers of the server, also one of another component. The answer, or an event that the unit follows, is then stored in that component's stream | NATS checks the rights of the unit for what it publishes, not for the subject of the answer. A unit cannot make an event of its own that way: followers refuse what is not in the contract. It can let an old event come again after newer ones, which a follower recognises only among the last 1,000 since its start; it can take space, so that the oldest events of a full stream go early; and it can cause notices in the health report of followers. Nothing relies on events for proof or for a halt (ADR-0036) |
 
 Registered exceptions (guideline 7.6):
 
