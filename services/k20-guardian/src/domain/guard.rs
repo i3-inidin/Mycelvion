@@ -11,6 +11,7 @@ use mycelvion_contract::{Catalogue, Class, Problem, with_causes};
 use mycelvion_jose_pq::KeySet;
 use mycelvion_trust::halt::Use;
 use mycelvion_wire::Timestamp;
+use tokio::time::timeout;
 use tracing::error;
 
 use super::block::{Block, Reason};
@@ -112,12 +113,13 @@ impl Guard {
     /// that the guardian knows.
     pub async fn pass(&self, call: &Call, arrived: Arrived<'_>) -> Outcome {
         let mut token = None;
-        let passed = self.check(call, arrived, &mut token).await;
+        let passed = self.check_in_time(call, arrived, &mut token).await;
         let token = token.map(|token| token.claims);
         let Passed { connection, onward } = match passed {
             Ok(passed) => passed,
             Err(stop) => return self.stop(call, stop, token).await,
         };
+        // From here on nobody can say any more that nothing was sent.
         match connection.send(onward, self.time_for_tool(call)).await {
             Ok(answer) => Outcome::Forwarded(answer),
             Err(problem) => Outcome::Unanswered(Failure { problem, token }),
@@ -174,6 +176,24 @@ impl Guard {
         read(&keys).map_err(Stop::from)
     }
 
+    /// Goes through the checks as long as the sender waits. They can be given up at any point,
+    /// because nothing goes to the tool before all of them have ended.
+    async fn check_in_time(
+        &self,
+        call: &Call,
+        arrived: Arrived<'_>,
+        known: &mut Option<Token>,
+    ) -> Result<Passed, Stop> {
+        let checks = self.check(call, arrived, known);
+        let Some(left) = self.time_left(call) else {
+            return checks.await;
+        };
+        timeout(left, checks).await.unwrap_or_else(|late| {
+            let problem = self.own.catalogue.problem("unavailable.deadline");
+            Err(problem.because(late).into())
+        })
+    }
+
     /// Goes through the checks. The token is kept as soon as its signature is valid.
     async fn check(
         &self,
@@ -225,11 +245,16 @@ impl Guard {
         Ok(())
     }
 
+    /// Returns how long the sender waits, if it has said so.
+    fn time_left(&self, call: &Call) -> Option<Duration> {
+        call.deadline.map(|end| end.since((self.own.clock)()))
+    }
+
     /// Returns how long the tool may take: no longer than its configuration allows, and than the
     /// sender waits.
     fn time_for_tool(&self, call: &Call) -> Duration {
-        let left = call.deadline.map(|end| end.since((self.own.clock)()));
-        left.map_or(self.own.patience, |left| left.min(self.own.patience))
+        let (left, most) = (self.time_left(call), self.own.patience);
+        left.map_or(most, |left| left.min(most))
     }
 
     /// Stops a request. The answer goes out only when the evidence chain knows why.

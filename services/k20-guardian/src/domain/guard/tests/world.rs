@@ -3,7 +3,7 @@
 mod line;
 
 use std::collections::{HashMap, HashSet};
-use std::future::ready;
+use std::future::{pending, ready};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -50,6 +50,8 @@ pub(super) struct World {
     pub(super) change: fn(&mut Sent),
     /// The code of the error of whoever does not answer.
     pub(super) missing: &'static str,
+    /// The same code for whoever never comes to an end.
+    pub(super) silent: &'static str,
     pub(super) halted: Option<(Scope, &'static str)>,
     pub(super) state: State,
     pub(super) is_prohibited: bool,
@@ -79,6 +81,7 @@ impl World {
             outdated: HashMap::new(),
             change: |_| (),
             missing: "nothing",
+            silent: "nothing",
             halted: None,
             state: State::Consumed { epoch: 1 },
             is_prohibited: false,
@@ -167,6 +170,9 @@ impl KeySource for World {
 impl Ledger for World {
     fn state<'a>(&'a self, _: &'a Call, token: &'a Id) -> Pending<'a, Result<State, Problem>> {
         assert_eq!(token.as_str(), TOKEN);
+        if self.silent == "halted.provider" {
+            return Box::pin(pending());
+        }
         let state = self.answers("halted.provider").map(|()| self.state);
         Box::pin(ready(state))
     }
@@ -214,6 +220,10 @@ impl Memory for World {
         if self.is_full {
             let block = Block::new(Reason::Limit, counted.each[0].kind.word());
             return Box::pin(ready(Err(block.into())));
+        }
+        if self.silent == "halted.memory" {
+            self.step("used");
+            return Box::pin(pending());
         }
         let used = self.answers("halted.memory").map_err(Stop::from);
         let used = used.and_then(|()| {

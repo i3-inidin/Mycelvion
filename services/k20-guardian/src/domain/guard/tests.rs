@@ -11,6 +11,7 @@ use http::StatusCode;
 use mycelvion_callctx::Call;
 use mycelvion_trust::halt::Scope;
 use mycelvion_wire::Timestamp;
+use tokio::time::timeout;
 
 use super::{Failure, Outcome};
 use crate::domain::ports::State;
@@ -205,7 +206,7 @@ async fn a_block_without_evidence_is_a_halt() {
     assert_eq!([world.steps(), halted.steps()], [NOTHING; 2]);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_sender_without_time_gets_nothing_forwarded() {
     let world = World::new(|_| ());
     let mut call = Call::start("system.tool-call");
@@ -217,6 +218,27 @@ async fn a_sender_without_time_gets_nothing_forwarded() {
     assert_eq!(problem.code(), "k20.unavailable.deadline");
     assert_eq!(world.steps(), ["opened"]);
     assert_eq!(world.records(), NOTHING);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_checks_end_with_the_time_of_the_sender() {
+    for (silent, steps) in [
+        ("halted.provider", vec![]),
+        // The token can be used up, but the connection is closed without a request.
+        ("halted.memory", vec!["opened", "used"]),
+    ] {
+        let world = World::new(|world| world.silent = silent);
+        let mut call = Call::start("system.tool-call");
+        call.deadline = Some(Timestamp::now().after(Duration::from_secs(10)));
+        let outcome = timeout(Duration::from_mins(1), pass(&world, &call)).await;
+        let Ok(Outcome::Stopped(Failure { problem, token })) = outcome else {
+            panic!("{silent}: {outcome:?}")
+        };
+        assert_eq!(problem.code(), "k20.unavailable.deadline", "{silent}");
+        assert_eq!(token.unwrap().id.as_str(), TOKEN, "{silent}");
+        assert_eq!(world.steps(), steps, "{silent}: nothing is sent");
+        assert_eq!(world.records(), NOTHING, "{silent}");
+    }
 }
 
 #[tokio::test]

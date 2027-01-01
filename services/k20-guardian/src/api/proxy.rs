@@ -16,7 +16,7 @@ use http_body_util::Full;
 use hyper::body::Incoming;
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::{Catalogue, Cause, Problem, with_causes};
-use mycelvion_service::{Accounts, Host, Telemetry, Visit};
+use mycelvion_service::{Accounts, Host, Telemetry, Visit, in_time};
 use serde_json::{Map, Value, json};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio_util::task::TaskTracker;
@@ -159,7 +159,8 @@ impl Proxy {
         self.catalogue.problem(NO_ANSWER).because(recorded)
     }
 
-    /// Checks who sends and in which context, and gives the request a place.
+    /// Checks who sends and in which context, and gives the request a place. The call that comes
+    /// back ends a little earlier than that of the sender, who then still waits for the answer.
     fn admit(
         &self,
         visit: &mut Visit,
@@ -187,7 +188,7 @@ impl Proxy {
         }
         let place = Arc::clone(&self.places).try_acquire_owned();
         let place = place.map_err(|_| problem("unavailable.overloaded"))?;
-        Ok((call, place))
+        Ok((in_time(call), place))
     }
 
     /// Reads the body and gives the whole request to the guard.
@@ -196,7 +197,7 @@ impl Proxy {
         B: Body<Data = Bytes> + Send,
         B::Error: Into<Cause>,
     {
-        let body = match body::collect(body).await {
+        let body = match body::collect(body, call.time_left()).await {
             Ok(body) => body,
             Err(unread) => {
                 let stop = unread.stop(&head.headers, &self.catalogue);
