@@ -90,11 +90,8 @@ test("a list that cannot go on because a halt is gone is no mistake of the perso
   t.mock.method(globalThis, "fetch", () =>
     Promise.resolve(Response.json(body, { status: body.status, headers })),
   );
-  const api = apiAt(
-    "http://localhost",
-    () => ({}),
-    () => undefined,
-  );
+  const origin = { proof: () => ({}), area: () => "estonia" };
+  const api = apiAt("http://localhost", origin, () => undefined);
   const halts = new K01Halts(api);
   assert.equal(await halts.list(haltWith(1).id), undefined);
   await assert.rejects(halts.list());

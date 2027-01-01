@@ -26,7 +26,8 @@ document.documentElement.lang = language;
 
 const sessions = new K01Sessions(location.origin);
 const access = new Access(sessions, tab);
-const api = apiAt(location.origin, sessions.proof, () => {
+const origin = { proof: sessions.proof, area: () => access.area() };
+const api = apiAt(location.origin, origin, () => {
   access.watch.wake();
 });
 const ownLanguage = ownLanguageOf(navigator.languages);

@@ -29,12 +29,14 @@ type way struct {
 }
 
 // pass lets the component answer the request. It gets what the contract of K01 knows and has checked, and
-// nothing else that came from outside.
+// nothing else that came from outside. For which area the request is meant K01 has compared itself; the
+// component has the token.
 func (w way) pass(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	query := known(request, "query", request.Query)
+	query, header := known(request, "query", request.Query), known(request, "header", request.Header)
 	maps.Copy(query, w.always)
+	header.Del(areaHeader)
 	return w.send(ctx, client.Input{
-		Path: request.Path, Query: query, Header: known(request, "header", request.Header),
+		Path: request.Path, Query: query, Header: header,
 		Raw: request.Body, MediaType: request.MediaType,
 	})
 }
