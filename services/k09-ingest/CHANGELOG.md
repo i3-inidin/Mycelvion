@@ -18,4 +18,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- The removal of a deleted item waits for every attempt that can still write its text to an index. It did not when the work had been ordered again during the attempt, was taken on while the deletion was under way, or had just failed; then the text could stay in an index, where nobody finds it. **For operators:** stop every `k09-ingest` of the release before, before the new one starts, because the old one does not know the new times. Nothing removes the texts that stayed before this release yet; a comparison of the indexes with the metadata will (K09 LLD 11, L09-7).
 - After a restore, deletions from before a loss in the evidence chain are carried out again. The unit read only the epoch after the loss, and logged that no deletion is missing.

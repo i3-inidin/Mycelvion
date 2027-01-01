@@ -16,7 +16,7 @@ import (
 // refusal lets somebody ask a question and returns the error that they get instead of an answer.
 func (c *caller) refusal() *problem.Problem {
 	c.stage.t.Helper()
-	call := callctx.NewCall("operations")
+	call := callctx.NewCall(c.purpose())
 	call.Token = c.token
 	ctx, cancel := callctx.With(c.stage.t.Context(), call)
 	defer cancel()
