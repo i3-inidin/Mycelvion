@@ -37,11 +37,27 @@ $defs:
         uniqueItems: true
         items: { $ref: "#/$defs/OrderableScope" }
     additionalProperties: false
+  Revision:
+    description: >
+      Stands for one state of a halt: whenever the halt changes its state, it gets a higher one. The consent
+      of the first person to a release does not change the state. Whoever confirms or releases a halt gives
+      back the one they have seen, so that nobody releases a halt that has come back meanwhile without
+      knowing why.
+    type: integer
+    minimum: 1
+  HaltConfirmation:
+    description: What the second person says when they confirm a halt of the installation.
+    type: object
+    required: [revision]
+    properties:
+      revision: { $ref: "#/$defs/Revision" }
+    additionalProperties: false
   HaltRelease:
     description: What a person says when they release a halt.
     type: object
-    required: [justification]
+    required: [revision, justification]
     properties:
+      revision: { $ref: "#/$defs/Revision" }
       justification:
         description: Why the halt can end; stays in K14, only its hash is signed and proved
         type: string
@@ -129,7 +145,7 @@ $defs:
   Halt:
     description: A halt with the people and texts behind it, for those who may see halts.
     type: object
-    required: [id, scope, effect, reason, state, authors, created]
+    required: [id, scope, effect, reason, state, authors, created, revision]
     properties:
       id: { $ref: "common.yaml#/$defs/Id" }
       scope: { $ref: "#/$defs/Scope" }
@@ -159,6 +175,13 @@ $defs:
         maxItems: 2
         items: { $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym" }
       created: { $ref: "common.yaml#/$defs/Timestamp" }
+      revision: { $ref: "#/$defs/Revision" }
+      since:
+        description: >
+          When the halt came into force; if it has come back from its observation, when it did so the last
+          time. Absent if it was never in force
+        $ref: "common.yaml#/$defs/Timestamp"
+      returned: { $ref: "#/$defs/Return" }
       confirm_until:
         description: Until then the second person can confirm; only while pending
         $ref: "common.yaml#/$defs/Timestamp"
@@ -171,6 +194,37 @@ $defs:
         type: array
         items: { $ref: "#/$defs/FollowUp" }
     additionalProperties: false
+  Return:
+    description: >
+      Why the halt came back from its observation, the last time. Absent if it never did. What it was
+      ordered for stands in reason as before.
+    type: object
+    required: [cause]
+    properties:
+      cause:
+        description: >
+          halt: another halt came into force, for the same target or, if this one is of the installation,
+          for anything. anomaly: K15 has found one. signal: what a system halt stands for is missing again.
+        type: string
+        enum: [halt, anomaly, signal]
+      halt:
+        description: >
+          The other halt. Whoever may see this one cannot always see that one; getHalt refuses it then.
+        $ref: "common.yaml#/$defs/Id"
+      dimension:
+        description: What the anomaly is about, as in k15.events.v1
+        type: string
+        enum: [agent, tool, action_type, component]
+      subject:
+        description: Which agent, tool, type of actions or component that is
+        $ref: "k04-registry.schemas.yaml#/$defs/Subject"
+    additionalProperties: false
+    oneOf:
+      - properties: { cause: { const: halt }, dimension: false, subject: false }
+        required: [halt]
+      - properties: { cause: { const: anomaly }, halt: false }
+        required: [dimension, subject]
+      - properties: { cause: { const: signal }, halt: false, dimension: false, subject: false }
   Release:
     description: The release by people; a system halt that ends by itself has none.
     type: object
