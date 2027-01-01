@@ -81,7 +81,7 @@ func TestAnErrorChangesNothing(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 	unchanged("an error of the journal")
-	if _, err = stage.ByID(t.Context(), wire.NewID()); !errors.Is(err, postgres.ErrUnknown) {
+	if _, err = stage.ByID(t.Context(), wire.NewID()); !errors.Is(err, session.ErrUnknown) {
 		t.Errorf("a session that does not exist: %v", err)
 	}
 }
@@ -106,10 +106,10 @@ func TestAKeyOpensOneSession(t *testing.T) {
 	_, err := stage.Change(t.Context(), stage.starts().ID, func(changed *session.Session) error {
 		return changed.Open(ticket, session.Key{Public: "public", Thumbprint: "shared"}, stage.now())
 	})
-	if !errors.Is(err, postgres.ErrKeyInUse) {
+	if !errors.Is(err, session.ErrKeyInUse) {
 		t.Errorf("%v", err)
 	}
-	if _, err = stage.ByKey(t.Context(), ""); !errors.Is(err, postgres.ErrUnknown) {
+	if _, err = stage.ByKey(t.Context(), ""); !errors.Is(err, session.ErrUnknown) {
 		t.Errorf("a session without a key is found: %v", err)
 	}
 }
