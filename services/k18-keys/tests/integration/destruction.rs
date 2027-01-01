@@ -64,6 +64,12 @@ pub async fn destroy(bench: &Bench, order: DestroyOrder) -> Result<Destruction, 
     bench.facade.destroy(&call("k17"), order).await
 }
 
+/// Returns the name that the references of a ring have before the version.
+fn ring_key(version: &str) -> &str {
+    let (key, _) = version.split_once('@').unwrap();
+    key
+}
+
 /// Checks that a destruction is done and proven.
 pub async fn check_proof(bench: &Bench, destruction: &Destruction) {
     let content = &destruction.content;
@@ -77,7 +83,7 @@ pub async fn check_proof(bench: &Bench, destruction: &Destruction) {
 }
 
 /// Returns what the evidence chain has heard of.
-fn told(bench: &Bench) -> Vec<String> {
+pub fn told(bench: &Bench) -> Vec<String> {
     let destroyed = bench.evidence.destroyed.lock().unwrap();
     let subjects = destroyed
         .iter()
@@ -133,17 +139,23 @@ async fn a_repeat_destroys_nothing_more() {
 #[tokio::test]
 async fn what_is_destroyed_already_has_the_certificate_of_the_last_time() {
     let bench = Bench::new(None).await;
-    let never = code(destroy(&bench, erasure()).await);
+    let never = code(destroy(&bench, compromised(RING)).await);
     assert_eq!(never.as_deref(), Some("invalid.not_found"));
     for version in [FIRST, SECOND] {
         assert_eq!(create(&bench).await.unwrap(), version);
         let last = destroy(&bench, erasure()).await.unwrap();
-        // Whoever comes later has another process, and does not know that it was done.
-        assert_eq!(destroy(&bench, erasure()).await.unwrap(), last);
-        // The end of the ring is also the end of its version.
-        assert_eq!(destroy(&bench, compromised(version)).await.unwrap(), last);
+        // The end of the ring is also the end of its version, whoever asks for it.
+        for subject in [RING, version] {
+            let known = destroy(&bench, compromised(subject)).await.unwrap();
+            assert_eq!(known, last);
+        }
+        // But a restore can have lost a later version since, so the next end of data is a new one.
+        let next = destroy(&bench, erasure()).await.unwrap();
+        assert_ne!(next.content.id, last.content.id);
+        assert_eq!(next.content.versions, last.content.versions);
+        check_proof(&bench, &next).await;
     }
-    assert_eq!(told(&bench), [RING; 2]);
+    assert_eq!(told(&bench), [RING; 4]);
 }
 
 #[tokio::test]
@@ -163,7 +175,6 @@ async fn a_ring_whose_versions_went_one_by_one_gets_its_certificate() {
     assert_eq!(ended.content.reason, Reason::DataSubjectErasure);
     assert_eq!(ended.content.versions, [1, 2]);
     check_proof(&bench, &ended).await;
-    assert_eq!(destroy(&bench, erasure()).await.unwrap(), ended);
     assert_eq!(told(&bench), [FIRST, SECOND, RING]);
 
     // It says nothing about a version that came after it.
@@ -353,10 +364,21 @@ async fn k17_has_a_ring_destroyed() {
         assert_eq!(refused, "k18.forbidden.rule");
         let fields = json!({"certificate": certificate["id"], "subject": "ring",
             "keys": [Hash::sha256(version.as_bytes())], "reason": "data_subject_erasure",
+            "ring": Hash::sha256(ring_key(version).as_bytes()), "until": certificate["until"],
             "grade": "N2", "backup_free_from": certificate["backup_free_from"]});
         let entries = unit.kernel.chain.entries("k18.key.destroyed");
         let entries: Vec<_> = entries.iter().map(|one| (&one.run, &one.fields)).collect();
         assert_eq!(entries, [(&k17.run.to_string(), &fields)]);
+
+        // The release before needs the list of keys, also when there are none.
+        let never = json!({"ring": RING.replace("2026", "2027"), "reason": "data_subject_erasure",
+            "request": Id::generate(), "hold_checked": Timestamp::now()});
+        let accepted = k17.accepted("/v1/destructions", &never).await;
+        let (_, certificate) = accepted.unwrap();
+        assert_eq!(certificate["versions"], json!([]));
+        let entries = unit.kernel.chain.entries("k18.key.destroyed");
+        assert_eq!(entries[1].fields["keys"], json!([]));
+        assert_eq!(entries[1].fields["until"], certificate["until"]);
     });
     test.await;
 }

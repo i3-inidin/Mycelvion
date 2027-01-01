@@ -55,6 +55,9 @@ impl Facade {
         let rule = self.admission.rule(call, operation, &order.purpose)?;
         let target = Target::new(rule, order.ring)?;
         self.admission.check(call, operation, &target)?;
+        if rule.ring.is_some() {
+            self.admission.comparison().check_new_ring()?;
+        }
         self.proofs.check(rule)?;
         let kinds = rule.kinds();
         let [kind] = kinds[..] else {
