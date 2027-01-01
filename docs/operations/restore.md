@@ -63,6 +63,7 @@ Who: **C** customer IT (at site C INIDIN OÜ), **H** two people who may halt the
 | An action token was issued or used | K19 begins a new epoch: no token from before counts | The same |
 | **Somebody signed out, or was cut off** | **The session counts again.** K02 does not compare its database with the chain ([K02 LLD part 4](../components/K02-identity/lld-sign-in.md), L02-19) | The same: suspend again whoever was suspended after the backup. The comparison with the directory finds only those who are disabled there |
 | **A delegation or standing order was revoked** (from stage 2) | **It counts again**, for the same reason | The same: its person revokes it |
+| **An agent was suspended or retired** | **It is active again, with what people let it do.** K02 does not compare its agents with the chain: suspend or retire it again | The same |
 | A person was erased, or a legal hold ordered | It depends on the database of K17: see below | The same |
 | Anything else that somebody wrote | Gone | Gone |
 
