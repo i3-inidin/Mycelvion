@@ -43,9 +43,14 @@ pub trait KeyTable: Send + Sync {
         wanted: Published<'a>,
     ) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>>;
 
-    /// Adds a version, which replaces the one before it as soon as it is active. Returns `false`
-    /// when there is such a version already, because another instance was faster.
-    fn add<'a>(&'a self, version: &'a KeyVersion) -> Pending<'a, Result<bool, Refusal>>;
+    /// Adds the version that follows another one, or none (0). It replaces the one before it as
+    /// soon as it is active. Returns `false` when there is such a version already, because another
+    /// instance was faster.
+    fn add<'a>(
+        &'a self,
+        version: &'a KeyVersion,
+        follows: u32,
+    ) -> Pending<'a, Result<bool, Refusal>>;
 
     /// Lists the newest versions that need a successor: of each purpose those that took over
     /// before a time, and those that are locked, but none of a ring whose destruction has begun.
@@ -57,6 +62,12 @@ pub trait KeyTable: Send + Sync {
 
     /// Lists the versions of a key that are not destroyed.
     fn left<'a>(&'a self, key: &'a str) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>>;
+
+    /// Lists all versions that a key ever had here, the oldest first.
+    fn all<'a>(&'a self, key: &'a str) -> Pending<'a, Result<Vec<KeyRef>, Refusal>>;
+
+    /// Finds the version with the highest number of all keys.
+    fn highest(&self) -> Pending<'_, Result<Option<KeyRef>, Refusal>>;
 
     /// Lists versions that were replaced before a time, which every purpose has of its own, and
     /// whose destruction has not begun. Of many only the first ones are there.
