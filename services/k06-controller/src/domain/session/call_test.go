@@ -112,6 +112,7 @@ func TestSomeStepsHaveNoSecondAttempt(t *testing.T) {
 		lost    bool
 	}{
 		"refused":    {verdict: session.StepRefused, result: session.Refusal, goesOn: true},
+		"wrong":      {verdict: session.StepWrong, result: session.Failure, goesOn: true},
 		"unresolved": {verdict: session.StepUnresolved, result: session.Failure, goesOn: true, lost: true},
 		"lost":       {verdict: session.StepLost, result: session.Failure, lost: true},
 	} {

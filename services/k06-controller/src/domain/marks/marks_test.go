@@ -130,6 +130,20 @@ func TestContentComesInWithItsMarks(t *testing.T) {
 	}
 }
 
+func TestWhyContentStaysOut(t *testing.T) {
+	reach := marks.Reach{Profile: profile(t, marks.Sensitive), Classes: shipped, Limit: "confidential"}
+	now := marks.State{Class: "internal"}
+	after, err := reach.Take(now, marks.Content{Class: "public", Outside: true})
+	refusal, refused := errors.AsType[*marks.Refusal](err)
+	if !refused || refusal.Mark != marks.Untrusted || after != now {
+		t.Errorf("from outside: %+v, %v", after, err)
+	}
+	after, err = reach.Take(now, marks.Content{Class: "restricted"})
+	if !errors.Is(err, marks.ErrClass) || after != now {
+		t.Errorf("more than the step may read: %+v, %v", after, err)
+	}
+}
+
 func TestClassesHaveAnOrder(t *testing.T) {
 	for _, test := range []struct {
 		class, other string
