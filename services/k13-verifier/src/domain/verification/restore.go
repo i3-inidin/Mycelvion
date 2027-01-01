@@ -36,6 +36,12 @@ type Restore struct {
 // epoch before what the checkpoints of that epoch prove.
 func (c *check) begins(at *epoch, place string, entry auditpackage.Entry) {
 	begins, restore := at.Number > 1 && entry.Sequence == 0, entry.Type == restoreType
+	if restore && !c.contracts.Knows(entry) {
+		at.unread = begins
+		c.report.Unchecked.add("%s: what this %s says, and whether it may stand there. This program does not know "+
+			"version %d of it", place, restoreType, entry.Version)
+		return
+	}
 	if begins != restore {
 		c.report.Faults.add("%s: an epoch after the first one begins with a %s, and it stands nowhere else. "+
 			"This is a %.80s", place, restoreType, entry.Type)

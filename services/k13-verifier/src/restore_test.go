@@ -56,6 +56,15 @@ func TestANewEpochIsValidWhenItSaysWhatWasLost(t *testing.T) {
 	checked(t, notValid, "the epochs from 1 to 1 are missing", append(s.trust(), written(t, s.lines()))...)
 }
 
+// A later release can say it in another way. This program cannot judge that, so it must not call it a fault.
+func TestARestoreInANewerVersionIsNoFault(t *testing.T) {
+	s := afterLoss(t, func(second *history, _ object) {
+		second.change("system.restore", "k13", object{"epoch": "two"}, object{"version": 99})
+	})
+	checked(t, incomplete, "epoch 2, entry 0: what this system.restore says, and whether it may stand there. "+
+		"This program does not know version 99 of it", append(s.trust(), written(t, s.lines()))...)
+}
+
 func TestARestoreThatWasMadeUpIsFound(t *testing.T) {
 	early := newSample(t).epochs[0].tree
 	for name, each := range map[string]struct {

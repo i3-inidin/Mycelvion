@@ -19,7 +19,7 @@ import json
 import sys
 from pathlib import Path
 
-from event_types import event_types
+from event_types import event_types, released_types
 from schemas import SchemaCollector
 from typescript import module
 
@@ -165,6 +165,8 @@ def generate(path: Path) -> dict:
         content = errors(collector, path)
     elif "retention_classes" in document:
         content = event_types(collector, path)
+    elif "released" in document:
+        content = released_types(collector, path)
     elif "$schema" in document:
         content = {"schema": collector.define("document", path, document)}
     else:

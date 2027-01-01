@@ -64,6 +64,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	changes := journal.New(database, chain, bus, base.Log)
 	changes.Attach(base)
 	entries := postgres.NewCatalogue(database, api.Catalogue, changes)
+	base.Health.AddNotice("providers", entries.Misplaced)
 	engine, err := connectEngine(base, kernel, bus, decisions, chain)
 	if err != nil {
 		return nil, err

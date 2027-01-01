@@ -169,6 +169,8 @@ The operator can choose less than 30 min and 8 h, never more (part 1, 7.3).
 
 An access token that K01 already has runs out within 5 min. It is bound to a key that only K01 has, and K01 drops it.
 
+**What proves the sign-in.** With a session K02 keeps the SHA-256 of the id_token of the IDM, the time of the sign-in, and how it was made (`acr`, `amr`). The id_token itself is dropped as soon as it is checked. A delegation or a standing order refers to this hash (part 1, 3.2). A session that began before K02 kept it proves no sign-in; the person signs in anew.
+
 **What K02 does not limit.** Somebody can have several sessions at once, one per browser; each ends by itself. Refresh tokens do not exist, neither from the IDM nor from K02 (ADR-0020).
 
 **Sessions at the IDM** are the IDM's own affair. Signing out of Mycelvion does not sign anybody out there, and the next sign-in may need no password; K01 sends `prompt=login` when it must. When somebody signs out at the IDM, a session here goes on until its end. When they lose their access there, SCIM or the reconciler says so (part 1, 6), and their sessions are over.

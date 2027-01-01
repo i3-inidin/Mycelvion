@@ -20,10 +20,12 @@ import (
 // Grant is what a code stands for: who has signed in, and who may redeem it.
 type Grant struct {
 	Person wire.Pseudonym `json:"person"`
-	// SignedIn is when the person proved to the IDM who they are; Class and Methods say how.
-	SignedIn time.Time `json:"signed_in"`
-	Class    string    `json:"class"`
-	Methods  []string  `json:"methods"`
+	// SignedIn is when the person proved to the IDM who they are; Class and Methods say how, and Assertion
+	// is the hash of what the IDM has said.
+	SignedIn  time.Time `json:"signed_in"`
+	Class     string    `json:"class"`
+	Methods   []string  `json:"methods"`
+	Assertion wire.Hash `json:"assertion,omitzero"`
 	// The rest is from the request.
 	Client    wire.Pseudonym `json:"client"`
 	Redirect  string         `json:"redirect"`
@@ -123,6 +125,7 @@ func (p *Provider) identify(ctx context.Context, attempt begun, back Return, ste
 		return granted, Refuse(SignInTime, errors.New("the person did not sign in anew"))
 	}
 	granted.SignedIn, granted.Class, granted.Methods = said.SignedIn, said.Class, said.Methods
+	granted.Assertion = said.Assertion
 	person, unnamed, err := p.settings.Directory.SignIn(ctx, directory.Observation{
 		Subject: said.Subject, Names: said.Names, Groups: said.Groups,
 	})

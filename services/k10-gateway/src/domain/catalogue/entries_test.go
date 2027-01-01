@@ -23,6 +23,7 @@ func TestAProviderHasToFit(t *testing.T) {
 		"a query in the address":      func(p *Provider) { p.Endpoint = "https://api.example.com/v1?a=b" },
 		"a family without credential": func(p *Provider) { p.Family = "anthropic" },
 		"a program that is not local": func(p *Provider) { p.Program = "k10-vllm" },
+		"a local one without program": func(p *Provider) { p.Location = "local" },
 		"a program with a credential": func(p *Provider) {
 			p.Program, p.Location, p.CredentialRef = "k10-vllm", "local", "secret/k10-adapter/example"
 		},
@@ -52,6 +53,42 @@ func TestAModelHasToFit(t *testing.T) {
 		spoiled := good
 		if spoil(&spoiled); spoiled.fault() == "" {
 			t.Errorf("%s is taken", name)
+		}
+	}
+}
+
+func TestTheFieldThatMakesAnotherEntryHasAName(t *testing.T) {
+	provider := Provider{ID: "example", Family: "mistral", Endpoint: "https://api.example.com/v1", Location: "eu"}
+	rotated := provider
+	rotated.CredentialRef, rotated.EgressHosts, rotated.State = "secret/k10-adapter/new", []string{"a"}, Withdrawn
+	if field := replaced(provider.fixed(), rotated.fixed()); field != "" {
+		t.Errorf("another credential changes %s", field)
+	}
+	for field, change := range map[string]func(*Provider){
+		"endpoint": func(p *Provider) { p.Endpoint = "https://api.example.com/v2" },
+		"program":  func(p *Provider) { p.Program = "k10-vllm" },
+		"family":   func(p *Provider) { p.Family = "gemini" },
+		"location": func(p *Provider) { p.Location = "eea" },
+	} {
+		next := provider
+		if change(&next); replaced(provider.fixed(), next.fixed()) != field {
+			t.Errorf("another %s is not seen", field)
+		}
+	}
+	model := Model{ID: "example/large", Provider: "example", Version: "2026-10"}
+	named := model
+	named.ProviderModel, named.DataClasses = model.ID, []string{"public"}
+	if field := replaced(model.fixed(), named.fixed()); field != "" {
+		t.Errorf("the same name and other data classes change %s", field)
+	}
+	for field, change := range map[string]func(*Model){
+		"provider":       func(m *Model) { m.Provider = "other" },
+		"provider_model": func(m *Model) { m.ProviderModel = "larger" },
+		"version":        func(m *Model) { m.Version = "2027-01" },
+	} {
+		next := model
+		if change(&next); replaced(model.fixed(), next.fixed()) != field {
+			t.Errorf("another %s is not seen", field)
 		}
 	}
 }
