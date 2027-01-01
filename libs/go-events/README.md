@@ -37,7 +37,7 @@ Settings of a unit with events, in addition to those of [go-service](../go-servi
 | `MYCELVION_<KNN>_EVENTS_ADDRESS` | – | `host:port` of the server |
 | `MYCELVION_<KNN>_EVENTS_SERVER` | `k18-nats` | Name in the certificate of the server |
 
-`transport.Configuration` returns the configuration of the NATS server for the units of an installation, `transport.Prepare` makes the streams and consumers that are missing. Both run with the installation and with every update, as the workload that administers the transport. `Prepare` says for each stream and consumer whether it has made it, found it right or found it different. It changes and deletes nothing that is there: a shorter retention or a smaller stream would delete events. What is different names each setting.
+`transport.Configuration` returns the configuration of the NATS server for the units of an installation, `transport.Prepare` makes the streams and consumers that are missing. Both run with the installation and with every update, as the workload that administers the transport. `Prepare` says for each stream and consumer whether it has made it, found it right or found it different. It changes and deletes nothing that is there: a shorter retention or a smaller stream would delete events. What is different names each setting. A stream or a consumer that no unit needs is `different`, too, for example one of an older release.
 
 ## Operations
 
