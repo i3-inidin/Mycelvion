@@ -15,6 +15,14 @@ func (f *fixture) signal(missing bool) {
 	}})
 }
 
+// back checks that a halt is in force again, and why.
+func (f *fixture) back(id wire.ID, why Return) {
+	f.Helper()
+	if halt := f.phase(id, Active); halt.Returned == nil || *halt.Returned != why {
+		f.Errorf("returned %+v, want %+v", halt.Returned, why)
+	}
+}
+
 // Without the evidence chain everything halts by itself, and it comes back by itself.
 func TestSignal(t *testing.T) {
 	f := newFixture(t)
@@ -48,9 +56,7 @@ func TestSignal(t *testing.T) {
 	}
 
 	f.signal(true)
-	if halt := f.phase(id, Active); halt.Returned == nil || *halt.Returned != (Return{Cause: BySignal}) {
-		t.Errorf("returned %+v", halt.Returned)
-	}
+	f.back(id, Return{Cause: BySignal})
 	f.signal(false)
 	f.later(15 * time.Minute)
 	f.phase(id, Released)
@@ -77,9 +83,7 @@ func TestSignalAndObservation(t *testing.T) {
 	f.halted(f.approve(bert, installation, 60))
 	f.signal(true)
 	system := f.book.systemHalt(EvidenceMissing).ID
-	if halt := f.phase(installation, Active); halt.Returned == nil || halt.Returned.Halt != system {
-		t.Errorf("returned %+v", halt.Returned)
-	}
+	f.back(installation, Return{Cause: ByHalt, Halt: system})
 	f.phase(tool, Observation)
 
 	f.signal(false)
