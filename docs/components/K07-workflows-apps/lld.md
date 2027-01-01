@@ -157,6 +157,7 @@ A `task` step may contain a `decision` block ([`k07-definition.schema.yaml`](../
 - **Frozen selection:** if the next action works on a set of objects (e.g. a query), the set is resolved into ids before the task is created and is part of the preview. Objects that appear later are not covered.
 - **Four eyes:** with `four_eyes: true`, the run's person and every person who completed an earlier decision task of the same run cannot complete the task (`k07.forbidden.four_eyes`).
 - **Reason:** with `reason_required: true`, completion needs a `reason` (≤ 2,000 characters). K07 stores the reason with the task; `k07.run` records its hash and the binding hash.
+- **Order of the checks:** four eyes, whether the task is still open and its time not over, the binding, the outcome, the reason, the form. The first one that fails is the answer, and the task stays as it is. A task whose decision has to bind something and that has no binding is a fault of K07, never a decision without one; so is a binding of a task that binds nothing.
 - **Expiry:** an undecided task ends at `timeout` as `timed_out`; the run takes the `else` path or fails (`k07.conflict.time_over`). It never counts as approved.
 
 ### 3.2 Hand-over hooks from K01 front (ADR-0027, ADR-0029)
@@ -251,7 +252,7 @@ Tests: replay determinism of the interpreter, each step kind, decision binding (
 | Topic | Design | Code | Reason |
 |---|---|---|---|
 | Where the state of a run is kept. **A proposal, which Yves has to confirm** | In the history of the engine, encrypted (1, 4). Each kind of step is an activity | In the database of K07, encrypted with `k07.data`. The engine keeps the identifier of the run and the time at which it goes on, and the interpreter runs in K07 | What somebody did in the run of another person can be pseudonymised there (K17 LLD 2); a history cannot be changed. A run of 90 days survives a new version of the interpreter, because nothing has to be played again. State, evidence and events belong to one transaction. Definitions, checks and contracts are the same either way |
-| What is built | All operations of the contract | `registerDefinition` and `listDefinitions`; every other one answers `k07.unavailable.not_built` | Runs wait for the decision in the first row |
+| What is built | All operations of the contract | `registerDefinition` and `listDefinitions`; every other one answers `k07.unavailable.not_built`. The rules that are the same wherever a run keeps its state exist with their tests, and no operation uses them yet: whether inputs and form values fit, the texts of a message in every language, what a task shows, and who may complete it with what | Runs wait for the decision in the first row |
 | Many workflows in one area | – | K04 is asked for each workflow that somebody may start, one after the other | K04 answers about one subject at a time; with hundreds of them that would be felt |
 | Starts by triggers of K06 | A trigger starts a workflow (3) | None | `k06.runtime.v1` knows only agents as what a trigger starts. An agent that a trigger has started can declare `workflow.start` |
 | Instances of the engine | 2 (7) | 1 | The second one finds the first only through the network of the installation, in which its own protocol has no place. While the engine is away no run goes on; afterwards each goes on where it was |

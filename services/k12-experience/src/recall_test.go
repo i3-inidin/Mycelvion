@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/domain/entries"
@@ -19,7 +20,9 @@ func (s *stage) recalls(calls *client.Client, customer string, levels ...string)
 		question["customer_ref"] = customer
 	}
 	var got entries.Recall
-	if code := s.call(calls, "recall", client.Input{Body: question}, &got); code != "" {
+	ctx, end := callctx.With(s.t.Context(), callctx.NewCall("personal-memory"))
+	defer end()
+	if code := s.callIn(ctx, calls, "recall", client.Input{Body: question}, &got); code != "" {
 		return code
 	}
 	said := []string{got.Completeness}

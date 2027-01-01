@@ -186,7 +186,7 @@ func (d *Database) Delete(ctx context.Context, deletions ...knowledge.Deletion) 
 			return err
 		}
 		for _, step := range []string{
-			forgetRights, forgetRevisions, forgetTexts, invalidateMade, orderRemoval, forgetWork,
+			forgetRights, forgetRevisions, forgetTexts, invalidateMade, replaceWork,
 		} {
 			if _, err := tx.Exec(ctx, step, objects); err != nil {
 				return err

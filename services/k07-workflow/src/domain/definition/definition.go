@@ -79,7 +79,11 @@ func Read(manifest jsontext.Value) (*Definition, error) {
 
 // fits compares a manifest with the contract, which names the first fields that are wrong.
 func fits(manifest jsontext.Value) error {
-	err := document.CheckDocument(manifest)
+	return named(document.CheckDocument(manifest), "")
+}
+
+// named turns what a schema finds below a place into problems. Every other error stays as it is.
+func named(err error, at string) error {
 	var fault *contract.Fault
 	if !errors.As(err, &fault) {
 		return err
@@ -89,6 +93,9 @@ func fits(manifest jsontext.Value) error {
 		place, what, _ := strings.Cut(field, " ")
 		if what == "" {
 			what = "the contract does not allow this value"
+		}
+		if at != "" {
+			place = at + strings.TrimSuffix(place, "/")
 		}
 		problems.add(place, what)
 	}
