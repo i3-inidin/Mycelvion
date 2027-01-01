@@ -1,7 +1,12 @@
 //! New versions of keys: by age, by a halt and on request.
 
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+
 use k18_keys::domain::facade::CreateOrder;
 use mycelvion_wire::KeyRef;
+use tokio::join;
+use tokio::sync::Barrier;
 
 use crate::bench::{Bench, call, code};
 
@@ -138,4 +143,58 @@ async fn whoever_rotates_a_key_changes_over_when_they_are_ready() {
     assert_eq!(code(missing).as_deref(), Some("invalid.not_found"));
     let denied = bench.facade.rotate(&call("k02"), &first).await;
     assert_eq!(code(denied).as_deref(), Some("forbidden.rule"));
+}
+
+#[tokio::test]
+async fn whoever_comes_second_has_the_version_of_the_first() {
+    let bench = Bench::new(None).await;
+    let (database, evidence) = (Arc::clone(&bench.database), Arc::clone(&bench.evidence));
+    let k01 = call("k01");
+    let order = CreateOrder {
+        purpose: "k01.edge-tls".to_owned(),
+        ring: None,
+    };
+    let first = bench.facade.create(&k01, order).await.unwrap();
+    let first = first.version.reference;
+    let keys = database.keys();
+    let other = Bench::start(database, evidence, None, keys).await;
+    // Its clock is some minutes ahead, and both have seen the same last version.
+    other.numbers.store(9, Ordering::Relaxed);
+    let gate = Arc::new(Barrier::new(2));
+    for each in [&bench, &other] {
+        *each.store.gate.lock().unwrap() = Some(Arc::clone(&gate));
+    }
+    let done = join!(
+        bench.facade.rotate(&k01, &first),
+        other.facade.rotate(&k01, &first)
+    );
+    let versions = [done.0, done.1].map(|done| done.unwrap().version.reference);
+    assert_eq!(versions[0], versions[1]);
+
+    // The journal names what each of them has given back, and not what nobody uses.
+    let session = bench.database.open().await;
+    let entries = "SELECT entry::jsonb -> 'keys' ->> 1 FROM journal
+        WHERE entry::jsonb @> '{\"operation\": \"rotateKey\", \"result\": \"ok\"}'";
+    let entries = session.query_typed(entries, &[]).await.unwrap();
+    let named: Vec<String> = entries.iter().map(|row| row.get(0)).collect();
+    assert_eq!(named, [versions[0].as_str(); 2]);
+}
+
+#[tokio::test]
+async fn a_number_ahead_of_the_clock_is_said_openly() {
+    let bench = Bench::new(None).await;
+    bench.numbers.store(200, Ordering::Relaxed);
+    let order = CreateOrder {
+        purpose: "k01.edge-tls".to_owned(),
+        ring: None,
+    };
+    bench.facade.create(&call("k01"), order).await.unwrap();
+    for (now, is_ahead) in [(200, false), (139, true), (140, false)] {
+        bench.numbers.store(now, Ordering::Relaxed);
+        bench.facade.compare().await.unwrap();
+        let notice = bench.facade.early_number();
+        let version = "k01.edge-tls/classical@200";
+        let is_named = notice.is_some_and(|notice| notice.starts_with(version));
+        assert_eq!(is_named, is_ahead, "{now}");
+    }
 }

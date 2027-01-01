@@ -2,7 +2,7 @@
 
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_trust::evidence::{Entry, Foreign, Reader, Stored, Writer};
-use mycelvion_wire::{EvidenceRef, Hash, Timestamp};
+use mycelvion_wire::{EvidenceRef, Hash, KeyRef, Timestamp};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{from_value, to_value};
@@ -146,6 +146,7 @@ impl Evidence for EvidenceChain {
     fn destroyed<'a>(
         &'a self,
         destruction: &'a Destruction,
+        versions: &'a [KeyRef],
     ) -> Pending<'a, Result<EvidenceRef, Refusal>> {
         Box::pin(async move {
             let content = &destruction.content;
@@ -153,9 +154,8 @@ impl Evidence for EvidenceChain {
                 run: destruction.run.clone(),
                 ..Call::start(PURPOSE)
             };
-            let proven = Proven::new(content);
             let fields = Destroyed {
-                proven: proven.map_err(|error| Refusal::Defect(error.into()))?,
+                proven: Proven::new(content, versions),
                 grade: content.grade,
                 backup_free_from: content.backup_free_from,
             };

@@ -5,7 +5,7 @@ use std::sync::{PoisonError, RwLock};
 use std::time::Duration;
 
 use mycelvion_callctx::Pending;
-use mycelvion_wire::{EvidenceRef, Hash, Timestamp};
+use mycelvion_wire::{EvidenceRef, Hash, KeyRef, Timestamp};
 
 use super::Refusal;
 use super::destruction::Destruction;
@@ -36,10 +36,12 @@ pub trait Evidence: Send + Sync {
         since: Option<Timestamp>,
     ) -> Pending<'_, Result<Vec<(Loss, EvidenceRef)>, Refusal>>;
 
-    /// Writes that keys are destroyed and returns the place in the chain. A repeat is harmless.
+    /// Writes for which versions a destruction holds and returns the place in the chain. A repeat
+    /// is harmless.
     fn destroyed<'a>(
         &'a self,
         destruction: &'a Destruction,
+        versions: &'a [KeyRef],
     ) -> Pending<'a, Result<EvidenceRef, Refusal>>;
 
     /// Finds everything that was destroyed since a time or, without one, ever. Nothing is left out
