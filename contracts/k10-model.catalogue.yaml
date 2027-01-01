@@ -5,6 +5,8 @@
 # Every change needs the K03 right model.manage and is evidenced as k10.catalogue before it takes
 # effect. Entries are never deleted, only withdrawn, because evidence refers to them. What makes a provider or a
 # model the one that K04 has admitted cannot change (409 k10.conflict.needs_new_entry, K10 LLD 5.1).
+# A change also needs a sign-in at the IDM that is at most five minutes old (403 k10.forbidden.sign_in_age),
+# except one that does nothing but withdraw a provider or a model (K10 LLD 5.1).
 admin-providers:
   get:
     tags: [Catalogue]

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k10-model.catalogue.schemas.yaml contracts/k10-model.catalogue.yaml contracts/k10-model.openapi.yaml contracts/k10-model.schemas.yaml by tools/contracts/generate.py",
  "contract": "k10.model.v1",
- "version": "0.6.0",
+ "version": "0.7.0",
  "consumers": [
   "k01",
   "k05",

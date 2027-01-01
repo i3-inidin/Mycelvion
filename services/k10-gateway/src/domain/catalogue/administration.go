@@ -5,6 +5,7 @@ package catalogue
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -23,8 +24,20 @@ const (
 	kindMeasured  = "measured"
 )
 
-// clockSkew is how far the clock of the quality runner may be ahead.
-const clockSkew = time.Minute
+const (
+	// clockSkew is how far the clock of the quality runner may be ahead.
+	clockSkew = time.Minute
+	// freshness is the highest age of the sign-in of whoever does more than to withdraw something.
+	freshness = 5 * time.Minute
+)
+
+// Base is what a change of an entry is based on.
+type Base struct {
+	// Revision is that of the entry as the person has seen it.
+	Revision int
+	// SignedIn is when they have signed in at the IDM.
+	SignedIn time.Time
+}
 
 // Change is a change of one entry of the catalogue.
 type Change struct {
@@ -78,15 +91,26 @@ func NewAdministration(problems *problem.Catalogue) *Administration {
 	return &Administration{problems}
 }
 
+// Freshly returns an error unless a person has signed in a short time ago. Whoever finds a computer that somebody
+// has left alone can then send nothing to a provider of their own. To take something out of use does not need it:
+// that must never wait.
+func (a *Administration) Freshly(signedIn time.Time) error {
+	if age := time.Since(signedIn); age > freshness {
+		return a.problems.New("forbidden.sign_in_age",
+			problem.WithCause(fmt.Errorf("the person has signed in %s ago", age.Round(time.Second))))
+	}
+	return nil
+}
+
 // AddProvider adds a provider.
 func (a *Administration) AddProvider(ctx context.Context, records Records, entry Provider) (*Provider, error) {
 	entry.Revision = 1
 	return a.keepProvider(ctx, records, entry, kindAdded)
 }
 
-// ChangeProvider replaces a provider as long as it still has the given revision.
+// ChangeProvider replaces a provider as long as it still has the revision that the person has seen.
 func (a *Administration) ChangeProvider(
-	ctx context.Context, records Records, entry Provider, revision int,
+	ctx context.Context, records Records, entry Provider, on Base,
 ) (*Provider, error) {
 	before, err := records.Provider(ctx, entry.ID)
 	if err != nil {
@@ -95,13 +119,18 @@ func (a *Administration) ChangeProvider(
 	if before == nil {
 		return nil, a.problems.New("invalid.not_found")
 	}
-	if before.Revision != revision {
+	if before.Revision != on.Revision {
 		return nil, a.problems.New("conflict.revision")
 	}
 	if err := a.remains(before.fixed(), entry.fixed()); err != nil {
 		return nil, err
 	}
-	entry.Revision = revision + 1
+	if !before.onlyWithdrawnBy(entry) {
+		if err := a.Freshly(on.SignedIn); err != nil {
+			return nil, err
+		}
+	}
+	entry.Revision = on.Revision + 1
 	return a.keepProvider(ctx, records, entry, kindOf(before.State, entry.State))
 }
 
@@ -131,9 +160,9 @@ func (a *Administration) AddModel(ctx context.Context, records Records, entry Mo
 	return a.keepModel(ctx, records, entry, kindAdded)
 }
 
-// ChangeModel replaces a model as long as it still has the given revision.
+// ChangeModel replaces a model as long as it still has the revision that the person has seen.
 func (a *Administration) ChangeModel(
-	ctx context.Context, records Records, entry Model, revision int,
+	ctx context.Context, records Records, entry Model, on Base,
 ) (*Model, error) {
 	before, err := records.Model(ctx, entry.ID)
 	if err != nil {
@@ -142,13 +171,18 @@ func (a *Administration) ChangeModel(
 	if before == nil {
 		return nil, a.problems.New("invalid.not_found")
 	}
-	if before.Revision != revision {
+	if before.Revision != on.Revision {
 		return nil, a.problems.New("conflict.revision")
 	}
 	if err := a.remains(before.fixed(), entry.fixed()); err != nil {
 		return nil, err
 	}
-	entry.Revision = revision + 1
+	if !before.onlyWithdrawnBy(entry) {
+		if err := a.Freshly(on.SignedIn); err != nil {
+			return nil, err
+		}
+	}
+	entry.Revision = on.Revision + 1
 	return a.keepModel(ctx, records, entry, kindOf(before.State, entry.State))
 }
 

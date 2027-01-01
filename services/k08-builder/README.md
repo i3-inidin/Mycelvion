@@ -14,7 +14,7 @@ An agent begins as a draft: empty, with a [template](src/domain/templates), or w
 | `k08.test-case.v1` | 0.3 | checked when a test set is saved |
 | `k08.events.v1` | 0.3 | published: `k08.test-run.completed`, `k08.published`, `k08.revalidation.passed`, `k08.revalidation.failed` |
 | `k06.runtime.v1` | 0.9 | called: `startTest`, `getTest`, `stopTest` for every test of an agent |
-| `k10.model.v1` | 0.6 | called: `generate`, for the judge |
+| `k10.model.v1` | 0.7 | called: `generate`, for the judge |
 | `k04.registry.v1` | 0.11 | called: `registerEntry` for a new agent, `registerVersion` for a tested draft, `getEntry` and `listEntries` for who may read, `getVersion`, `checkAdmission` for who writes into a knowledge space |
 | `k04.events.v1` | 0.3 | followed: `k04.admission.changed`, for agents that have to be tested again |
 | `k21.incidents.v1` | 0.6 | called: `getIncident`, for what was noticed in an incident |

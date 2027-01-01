@@ -35,6 +35,35 @@ func TestAProviderHasToFit(t *testing.T) {
 	}
 }
 
+func TestOnlyAWithdrawalChangesNothingElse(t *testing.T) {
+	before, after := 30, 30
+	sold := Provider{ID: "example", Endpoint: "https://api.example.com/v1", RetentionDays: &before, Revision: 4}
+	sold.State = Available
+	gone := sold
+	gone.State, gone.RetentionDays, gone.Revision = Withdrawn, &after, 0
+	if !sold.onlyWithdrawnBy(gone) {
+		t.Error("a provider that is withdrawn counts as another one")
+	}
+	elsewhere := gone
+	elsewhere.Endpoint = "https://api.example.org/v1"
+	if sold.onlyWithdrawnBy(elsewhere) || sold.onlyWithdrawnBy(sold) || gone.onlyWithdrawnBy(sold) {
+		t.Error("another address, no change, or the way back counts as a withdrawal")
+	}
+
+	measured := Model{
+		ID: "example/large", Provider: "example", DataClasses: []string{"internal"}, State: Available,
+		Quality: map[string]float64{"answer": 0.9}, Results: []Result{{Task: "answer", Score: 0.9}},
+	}
+	out := Model{ID: "example/large", Provider: "example", DataClasses: []string{"internal"}, State: Withdrawn}
+	if !measured.onlyWithdrawnBy(out) {
+		t.Error("a model that is withdrawn counts as another one")
+	}
+	out.DataClasses = []string{"internal", "confidential"}
+	if measured.onlyWithdrawnBy(out) {
+		t.Error("another data class counts as a withdrawal")
+	}
+}
+
 func TestAModelHasToFit(t *testing.T) {
 	good := Model{
 		ID: "example/large", Provider: "example", Capabilities: []string{"text", "tools"},
