@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k10-errors.yaml by tools/contracts/generate.py",
  "contract": "k10.errors.v1",
- "version": "0.4.0",
+ "version": "0.5.0",
  "consumers": [
   "all"
  ],
@@ -75,6 +75,15 @@
    "person_message": "paused",
    "admin_message": "Data may have gone to a provider, but K13 did not confirm the end of the call, so the caller got no answer (I-03). The entry named here says who asked, and which model, provider and data class it was. The origin says why: with a refused identity the access of the person or agent ended during the call; with any other origin check K13. The log of K10 says whether it wrote the end itself.",
    "alert": "warning"
+  },
+  {
+   "code": "internal.lost",
+   "status": 500,
+   "title": "Nobody knows how the call ended",
+   "reaction": "abort",
+   "person_message": "being_looked_at",
+   "admin_message": "The evidence chain had the beginning of a call but no end, so K10 closed it with this reason (f.model). An instance ended during the call, or K13 did not answer. The provider may have the data, and nobody got a complete answer. No request gets this code: the counter mycelvion.k10.calls.lost shows such calls. See the last log lines of K10, and K13 at that time.",
+   "alert": "none"
   },
   {
    "code": "invalid.model_input",

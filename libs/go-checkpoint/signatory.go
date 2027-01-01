@@ -48,12 +48,13 @@ type signature struct {
 // Sign implements note.Signer.
 func (s signature) Sign([]byte) ([]byte, error) { return s.value, nil }
 
-// find returns the key a signer has chosen, as the signatory of a tree.
+// find returns the key a signer has chosen, as the signatory of a tree. The signer knows newer keys than the caller
+// when it is not among those.
 func find(keys jose.KeySet, chosen jose.KeyInfo, origin string) (signatory, error) {
 	key, found := keys.Find(chosen.KeyID)
 	if !found || key.Algorithm != chosen.Algorithm {
-		return signatory{}, fmt.Errorf("key %.120q for %s is not published: %w", chosen.KeyID, chosen.Algorithm,
-			jose.ErrKey)
+		return signatory{}, fmt.Errorf("%w: key %.120q for %s is not published: %w", jose.ErrKeyReplaced,
+			chosen.KeyID, chosen.Algorithm, jose.ErrKey)
 	}
 	return signatoryFor(origin, key)
 }
