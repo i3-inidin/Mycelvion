@@ -1,6 +1,7 @@
 //! The facade: every use and every change of a key goes this way (K18 LLD 4.2). First the checks,
 //! then an entry in the journal, then the key store, then another entry, and only then the answer.
 
+mod adopt;
 mod attest;
 mod compare;
 mod confirm;
@@ -17,6 +18,7 @@ mod sign;
 mod upkeep;
 mod wrap;
 
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
@@ -88,6 +90,10 @@ pub struct Facade {
     /// How long backups keep what is destroyed here.
     backups: Duration,
     proofs: Proofs,
+    /// Whether K13 has refused a section, because it has another one with the same beginning.
+    has_others: AtomicBool,
+    /// Set while this instance knows which sections K13 has, whatever is wrong with the keys.
+    knows_sections: AtomicBool,
     /// The certificates of what a restore has brought back and a person has to decide about.
     undecided: RwLock<Vec<Id>>,
 }
@@ -114,6 +120,8 @@ impl Facade {
             evidence: ports.evidence,
             holds: ports.holds,
             backups,
+            has_others: AtomicBool::default(),
+            knows_sections: AtomicBool::default(),
             undecided: RwLock::default(),
         }
     }

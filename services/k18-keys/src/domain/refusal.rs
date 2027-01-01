@@ -88,6 +88,16 @@ impl Refusal {
         matches!(answer.class(), Class::Halted | Class::Unavailable)
     }
 
+    /// Reports whether K13 has something else under the same name.
+    #[must_use]
+    pub fn is_other(&self) -> bool {
+        let Self::Problem(problem) = self else {
+            return false;
+        };
+        let answer = problem.received().unwrap_or(problem);
+        answer.has_reason("conflict.idempotency")
+    }
+
     /// Returns what the journal says about the call.
     #[must_use]
     pub fn outcome(&self) -> Outcome {
