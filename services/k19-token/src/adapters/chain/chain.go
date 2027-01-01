@@ -44,6 +44,11 @@ func (c *Chain) Proven(ctx context.Context, since time.Time) (epochs.Proven, err
 	if err != nil {
 		return epochs.Proven{}, err
 	}
+	// Read last, so an epoch that begins during the reading is not missed.
+	found.Chain, err = c.entries.Epoch(ctx, "h.token.issued")
+	if err != nil {
+		return epochs.Proven{}, err
+	}
 	return found, nil
 }
 

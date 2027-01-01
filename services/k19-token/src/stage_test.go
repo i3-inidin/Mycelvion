@@ -118,6 +118,9 @@ func start(t *testing.T) *stage {
 	return made
 }
 
+// acting is the purpose under which Anna's agent pays.
+const acting = "act-on-behalf"
+
 // call sends a request of a component and returns the code with which the unit refuses it, or an empty
 // text.
 func (s *stage) call(caller, operation string, input client.Input, answer any) string {
@@ -132,7 +135,9 @@ func (s *stage) callAs(
 	s.t.Helper()
 	provider := client.Provider{Workload: "k19", Address: s.address(), Contract: api.ActionToken}
 	calls := s.Client(caller, provider, s.Issuer.Session(token))
-	_, err := calls.Call(servicetest.Run(s.t), operation, input, answer)
+	ctx, end := callctx.With(s.t.Context(), callctx.NewCall(acting))
+	defer end()
+	_, err := calls.Call(ctx, operation, input, answer)
 	if received, answered := client.Received(err); answered {
 		return strings.TrimPrefix(received.Code, "k19.")
 	}

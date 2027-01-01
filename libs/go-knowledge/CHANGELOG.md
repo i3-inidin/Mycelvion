@@ -28,6 +28,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `records` finds what belongs to a person and the proofs of what was erased for a request, and takes part in a transaction that a library has begun (`Within`).
 - Statements are entries of both indexes, found by their knowledge space; new work (`Publish`) puts them there, and one that has ended leaves them. An index that an earlier version has created learns the new member of its entries.
 - `records` keeps whether the choice of models has changed, and gives work that no model was allowed to do its turn then. `Pending` counts that work apart.
+- `records` says how much work is left for one area and what was given up there, and orders such work again. Work that was given up for an earlier revision of an item goes with the order for the next one.
 - `Statement.TrustOf`: a statement of a model is only as trustworthy as the least trusted of its sources. `Mark` has what that needs.
 - `Standing` and `records.Standings`: whether objects and statements can still be cited.
 - `Selection` and `records.NewestStatements`: the IDs of the statements of an area from the newest on, page by page.
@@ -45,9 +46,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - An answer of a program that is too large counts as a wrong answer, not as a missing program.
 - The store for originals that Mycelvion brings along needs no access key in the settings.
 - `deletion.Service.Delete` takes a `Cause` instead of a reason and a request.
+- Both indexes name the objects that they hold something of (`Objects`), and `records` finds those among them that belong to nothing and orders their removal.
 
 ### Fixed
 
+- The removal of a deleted item waits for every attempt that can still write its text to an index. It did not when the work had been ordered again during the attempt, was taken on while the deletion was under way, or had just failed; then the text could stay in an index, where nobody finds it.
 - A mail counts as external also when its media type has parameters.
 - After a restore, deletions from before a loss in the evidence chain are carried out again. The units read only the epoch after the loss, and logged that no deletion is missing.
 - A replay of deletions that breaks off begins at the same place again, also after another start. A deletion that was only proven could be left out before.

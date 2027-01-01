@@ -32,15 +32,16 @@ const (
 // nobody has decided whether they may do it, that K18 does not sign, or a conflict that they can do something
 // about, each in another way.
 var refusedByK14 = map[string]string{
-	"halted.no_majority":   "halted.halt_state",
-	"unavailable.deadline": "halted.halt_state",
-	"halted.provider":      "halted.undecided",
-	"halted.evidence":      "halted.undecided",
-	"halted.keys":          "halted.keys",
-	"conflict.halt_state":  "conflict.halt_state",
-	"conflict.same_person": "conflict.same_person",
-	"conflict.halt_limit":  "conflict.halt_limit",
-	"conflict.idempotency": "conflict.idempotency",
+	"halted.no_majority":    "halted.halt_state",
+	"unavailable.deadline":  "halted.halt_state",
+	"halted.provider":       "halted.undecided",
+	"halted.evidence":       "halted.undecided",
+	"halted.keys":           "halted.keys",
+	"conflict.halt_state":   "conflict.halt_state",
+	"conflict.halt_changed": "conflict.halt_changed",
+	"conflict.same_person":  "conflict.same_person",
+	"conflict.halt_limit":   "conflict.halt_limit",
+	"conflict.idempotency":  "conflict.idempotency",
 }
 
 // haltList, haltScopes and haltView are the answers of k01.api.v1. Now is the time by the clock of K01; the one

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k14-errors.yaml by tools/contracts/generate.py",
  "contract": "k14.errors.v1",
- "version": "0.2.0",
+ "version": "0.4.0",
  "consumers": [
   "all"
  ],
@@ -23,6 +23,15 @@
    "reaction": "abort",
    "person_message": "changed_meanwhile",
    "admin_message": "Only a pending halt can be confirmed and only an active one released. The halt has changed in the meantime, or it is a system halt, which ends by itself as soon as its signal is back.",
+   "alert": "none"
+  },
+  {
+   "code": "conflict.halt_changed",
+   "status": 409,
+   "title": "The halt has changed since it was looked at",
+   "reaction": "abort",
+   "person_message": "changed_meanwhile",
+   "admin_message": "The halt is not as the person has seen it: it has come back from its observation, or somebody has agreed to its release, or that consent has lapsed. Nothing has changed. Look at the halt again; it says who has agreed and why, and since when it is in force and why it came back.",
    "alert": "none"
   },
   {

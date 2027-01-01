@@ -66,6 +66,7 @@ type course struct {
 	Guardian     string `json:"guardian,omitzero"`
 	BlockReason  string `json:"block_reason,omitzero"`
 	Contradicted bool   `json:"contradicted,omitzero"`
+	Doubted      bool   `json:"doubted,omitzero"`
 	ResolvedBy   string `json:"resolved_by,omitzero"`
 }
 
@@ -76,7 +77,7 @@ func courseOf(from execution.Execution) course {
 		Receipt: from.Receipt.Signed, Statement: from.Receipt.Hash, Reason: from.Reason,
 		Reference: from.Reference, Status: from.Status, Ended: from.Ended,
 		Guardian: from.Guardian, BlockReason: from.BlockReason, Contradicted: from.Contradicted,
-		ResolvedBy: from.ResolvedBy,
+		Doubted: from.Doubted, ResolvedBy: from.ResolvedBy,
 	}
 }
 
@@ -86,7 +87,7 @@ func (c course) read(into *execution.Execution) {
 	into.Receipt = execution.Receipt{Signed: c.Receipt, Hash: c.Statement}
 	into.Reason, into.Reference, into.Status, into.Ended = c.Reason, c.Reference, c.Status, c.Ended
 	into.Guardian, into.BlockReason = c.Guardian, c.BlockReason
-	into.Contradicted, into.ResolvedBy = c.Contradicted, c.ResolvedBy
+	into.Contradicted, into.Doubted, into.ResolvedBy = c.Contradicted, c.Doubted, c.ResolvedBy
 }
 
 // parametersPlace is where the parameters of an execution are sealed for.
@@ -150,6 +151,13 @@ func (e *Executions) Settle(ctx context.Context, settled execution.Execution) (e
 		stored = settled
 		if heard {
 			stored = settled.Against(said)
+		}
+		acted, err := firstMayHaveActed(ctx, tx, at)
+		if err != nil {
+			return err
+		}
+		if acted {
+			stored = stored.Following()
 		}
 		err = changed(tx.Exec(ctx, settleExecution, string(stored.ID), string(stored.State), courseOf(stored)))
 		if err != nil {

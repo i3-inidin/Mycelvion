@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.7.0"
+  version: "0.9.0"
   description: >
     Halt orders, releases and the halt state that every crossing follows (K14 LLD). Crossings use the
     state stream or poll; without a current state for 30 seconds they halt (fail-closed). Halting is
@@ -271,11 +271,19 @@ paths:
       x-mycelvion-consumers:
       - k01
       summary: Second person confirms an installation halt
-      description: "Second person confirms an installation halt."
+      description: >
+        Second person confirms an installation halt, with the revision they have seen. Another one is the
+        conflict halt_changed and changes nothing.
       parameters:
       - $ref: "#/components/parameters/Halt"
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "k14-halt.schemas.yaml#/$defs/HaltConfirmation"
       responses:
         "200":
           description: Active
@@ -304,7 +312,11 @@ paths:
       description: >
         Start the observation phase. A halt of the installation stays active until a second person has
         released it too, within ten minutes; the longer of the two observation times counts. K18 signs
-        the release, so it waits as long as K18 is away. System halts only end by themselves.
+        the release, so it waits as long as K18 is away. System halts only end by themselves. The person
+        says which revision of the halt they have seen. If it has another one, because it has come back, or
+        somebody has agreed to the release, or that consent has lapsed, nothing changes and the answer is the
+        conflict halt_changed. So the second person always knows that they are it, and what the first one has
+        said.
       parameters:
       - $ref: "#/components/parameters/Halt"
       - $ref: "#/components/parameters/Purpose"

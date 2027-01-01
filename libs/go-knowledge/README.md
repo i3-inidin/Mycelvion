@@ -23,13 +23,13 @@ What the units of the knowledge layer share ([K09 LLD](../../docs/components/K09
 
 | Contract | Version | Role |
 |---|---|---|
-| `k09.retrieval.v1` | 0.20 | names of sources, knowledge spaces and relations of statements in JSON, and what can still be cited |
+| `k09.retrieval.v1` | 0.21 | names of sources, knowledge spaces and relations of statements in JSON, what can still be cited, and work that was given up |
 | `k09.ingest.v1` | 0.8 | names of the sync state in JSON |
 | `k09.events.v1` | 0.3 | events, checked against the contract of the unit |
-| `k13.event-types.v1` | 0.63 | evidence types `w.deletion` and `k09.statement` |
+| `k13.event-types.v1` | 0.71 | evidence types `w.deletion` and `k09.statement` |
 | `k03.catalogues.v1` | 0.18 | data classes, ages of rights, sensitivity labels |
 | `k18.key-service.v1` | 0.6 | data keys under the purpose `k09.data` |
-| `k10.model.v1` | 0.5 | vectors of texts (`embed`) |
+| `k10.model.v1` | 0.6 | vectors of texts (`embed`) |
 | S3 API with AWS Signature Version 4 | – | the store for originals; only `PUT`, `GET`, `HEAD` and `DELETE` |
 
 ## Run locally

@@ -92,8 +92,10 @@ func (s *Service) Order(ctx context.Context, call callctx.Call, wish Wish) (halt
 	}})
 }
 
-// Confirm is the consent of the second person to a halt of the installation.
-func (s *Service) Confirm(ctx context.Context, call callctx.Call, id wire.ID) (halts.Halt, error) {
+// Confirm is the consent of the second person to a halt of the installation, as they have seen it.
+func (s *Service) Confirm(
+	ctx context.Context, call callctx.Call, id wire.ID, revision int,
+) (halts.Halt, error) {
 	halt, err := s.reachable(ctx, call, id)
 	if err != nil {
 		return halts.Halt{}, err
@@ -102,7 +104,7 @@ func (s *Service) Confirm(ctx context.Context, call callctx.Call, id wire.ID) (h
 	if err != nil {
 		return halts.Halt{}, err
 	}
-	return s.propose(ctx, halts.Command{Confirm: &halts.Confirm{Halt: id, Cause: cause}})
+	return s.propose(ctx, halts.Command{Confirm: &halts.Confirm{Halt: id, Revision: revision, Cause: cause}})
 }
 
 // reachable returns a halt that a person wants to confirm or to release. K14's own halts are out of

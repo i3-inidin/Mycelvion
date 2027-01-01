@@ -25,7 +25,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.74.0
+version: 0.77.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -228,6 +228,16 @@ types:
       change: { type: code, values: [created, changed] }
       data_class: { type: code }
       groups_hash: { type: hash, note: "over the groups that write and read there" }
+  k09.index:
+    version: 1
+    writers: [k09]
+    fields:
+      area: { type: short_text }
+      change: { type: code, values: [repeated], note: "repeated: work that was given up is ordered again" }
+      work: { type: code, values: [derive, embed, publish, remove], note: "missing: every kind" }
+      source: { type: id, note: "missing: every source, and statements" }
+      reason: { type: code, note: "why it was given up; missing: every reason" }
+      count: { type: number, note: "how much work it was" }
   l.recorded:
     version: 1
     writers: [k12]
@@ -774,7 +784,7 @@ types:
       content_hash: { type: hash }
       run: { type: id, note: "run that the event has started" }
   k07.run:
-    version: 2
+    version: 3
     writers: [k07]
     fields:
       run: { type: id }
@@ -794,6 +804,9 @@ types:
       state: { type: code, values: [running, waiting, completed, failed, cancelled] }
       error: { type: code, note: "code of the error that ended the step or the run" }
       origin: { type: code, note: "code of its first cause in another component" }
+      refused_by: { type: code, note: "component that has not allowed an action, e.g. k11 (K07 LLD 6.1)" }
+      refused_step: { type: code, note: "with refused_by: step of its decision that ended it" }
+      refused_reason: { type: code, note: "with refused_by: what this step says, if it says something" }
   k08.test-run:
     version: 1
     writers: [k08]

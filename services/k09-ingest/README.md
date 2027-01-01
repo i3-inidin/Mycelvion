@@ -14,7 +14,7 @@ Not built yet: text in pictures, and a new generation of the indexes.
 | `k09.events.v1` | 0.3 | published: `k09.original.ingested`, `k09.original.deleted`, `k09.derivative.invalidated`, `k09.statement.changed` for statements that end with a deleted item, `k09.source.state` |
 | `k02.identity.v1` | 0.22 | called for the pseudonyms of the people in the rights of an item (`resolvePeople`) |
 | `k03.decision.v1` | 0.6 | called for the catalogue of data classes and labels |
-| `k10.model.v1` | 0.5 | called for the vectors of passages (`embed`), on the unit's own account and under the purpose `ingest` |
+| `k10.model.v1` | 0.6 | called for the vectors of passages (`embed`), on the unit's own account and under the purpose `ingest` |
 | `k18.key-service.v1` | 0.6 | called for data keys under `k09.data` |
 | `k10.events.v1` | 0.4 | followed: changes of models, providers and routing rules, after which a model may be allowed that was not |
 | `k04.events.v1` | 0.3 | followed: admissions of models, for the same reason |
@@ -52,8 +52,9 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 - The workers begin when the unit is ready for the first time.
 - Log lines `work waits` and `work goes on`: a worker cannot do anything at the moment, because of a halt or because something that it needs is away; the attribute `code` says which, and `kind` the kind of work. Work of another kind goes on.
 - Log line `vectors are refused`: no embedding model may be used for the data class `data_class` in the area `area`. These items are found by their words only, and `work.refused` counts them. They get their next turn when K10 reports a change of its models, providers or routing rules, and about a minute after K04 has admitted a model. For everything else, such as another policy in K03 or an event that got lost, it takes up to a day.
-- Log line `work failed`: an attempt failed and is repeated later. `work given up`: nobody tries again, and the item is not found by this content. The attribute `id` names the object or the statement, `code` the reason; `unreadable` means that the original is broken, protected or too large.
+- Log line `work failed`: an attempt failed and is repeated later. `work given up`: nobody tries again by themselves, and the item is not found by this content. Once the reason is gone, an administrator of the area orders the work again (`repeatWork` of `k09.retrieval.v1`). The attribute `id` names the object or the statement, `code` the reason; `unreadable` means that the original is broken, protected or too large.
 - Measurements `work.waiting`, `work.refused` and `work.given_up` by kind of work (`derive`, `embed`, `publish` for statements, `remove`). Alert when `work.waiting` grows for long, and whenever `work.given_up` is not 0. Work under `work.refused` is not late: it waits until a model may be used for it.
+- Log line `texts of an index belong to nothing and are removed`, and the measurement `index.strays`: the daily comparison has found texts of items or statements that are not there any more. After an update from a release without the comparison, and after a restore, that is expected once. If it comes again without such a reason, tell INIDIN OÜ: a deletion has left something. `the comparison of the indexes did not end` has the reason in `code`; it is repeated after ten minutes.
 - Health notice `events of changes`: events wait because the event transport does not take them; the changes are in effect.
 - Log line `an original without an item stays in the store`: a delivery failed, and the store did not remove what it had taken. Nobody can open it, because its key is nowhere.
 

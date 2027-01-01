@@ -57,7 +57,7 @@ func open(t *testing.T) *stage {
 		t.Fatal(err)
 	}
 	installation := servicetest.New(t)
-	made := &stage{t: t, clock: time.Date(2026, 1, 14, 12, 0, 0, 0, time.UTC)}
+	made := &stage{t: t, chain: epochs.Proven{Chain: 1}, clock: time.Date(2026, 1, 14, 12, 0, 0, 0, time.UTC)}
 	settings := storetest.Settings(t, installation)
 	for index := range made.instances {
 		if made.database, err = storetest.OpenWith(t, installation, settings, steps); err != nil {

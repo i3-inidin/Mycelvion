@@ -98,18 +98,21 @@ func (a *Administration) ChangeProvider(
 	if before.Revision != revision {
 		return nil, a.problems.New("conflict.revision")
 	}
+	if err := a.remains(before.fixed(), entry.fixed()); err != nil {
+		return nil, err
+	}
 	entry.Revision = revision + 1
 	return a.keepProvider(ctx, records, entry, kindOf(before.State, entry.State))
 }
 
-// keepProvider checks, stores and proves a provider.
+// keepProvider checks, stores and proves a provider. To withdraw one works whatever is wrong with its entry.
 func (a *Administration) keepProvider(
 	ctx context.Context, records Records, entry Provider, kind string,
 ) (*Provider, error) {
 	if entry.State == "" {
 		entry.State = Available
 	}
-	if fault := entry.fault(); fault != "" {
+	if fault := entry.fault(); fault != "" && kind != kindWithdrawn {
 		return nil, a.unfit(fault)
 	}
 	if err := records.KeepProvider(ctx, entry); err != nil {
@@ -128,8 +131,7 @@ func (a *Administration) AddModel(ctx context.Context, records Records, entry Mo
 	return a.keepModel(ctx, records, entry, kindAdded)
 }
 
-// ChangeModel replaces a model as long as it still has the given revision. A new version starts
-// without results.
+// ChangeModel replaces a model as long as it still has the given revision.
 func (a *Administration) ChangeModel(
 	ctx context.Context, records Records, entry Model, revision int,
 ) (*Model, error) {
@@ -142,6 +144,9 @@ func (a *Administration) ChangeModel(
 	}
 	if before.Revision != revision {
 		return nil, a.problems.New("conflict.revision")
+	}
+	if err := a.remains(before.fixed(), entry.fixed()); err != nil {
+		return nil, err
 	}
 	entry.Revision = revision + 1
 	return a.keepModel(ctx, records, entry, kindOf(before.State, entry.State))
@@ -245,6 +250,15 @@ func (a *Administration) ReplaceRules(
 		Object: objectRules, ID: string(next.Area), Kind: kind, Revision: next.Revision, Entry: next.List,
 		Events: []Event{{"k10.rules.changed", map[string]any{"area": next.Area, "revision": next.Revision}, true}},
 	})
+}
+
+// remains refuses a change that would make another provider or model of an entry. K04 knows an entry by its ID
+// only, so everything that was admitted for the old one would hold for the new one (K10 LLD 5.1).
+func (a *Administration) remains(before, next [][2]string) error {
+	if field := replaced(before, next); field != "" {
+		return a.problems.New("conflict.needs_new_entry", problem.WithDetail(field+" of an entry cannot change"))
+	}
+	return nil
 }
 
 // unfit refuses an entry and says why; the reasons name fields and never what somebody wrote in them.

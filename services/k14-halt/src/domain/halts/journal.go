@@ -110,7 +110,7 @@ func (b *Book) noteRelease(at wire.Timestamp, record *Record, cause Cause, chang
 	return b.note(record, Entry{At: at, Origin: cause.Origin, Principal: cause.Principal, Release: &change})
 }
 
-// note names an entry after its halt and the number of the change.
+// note names an entry after its halt and the number of the change, which is from now on its revision.
 func (b *Book) note(record *Record, entry Entry) string {
 	record.Changes++
 	entry.Key = string(record.ID) + "/" + strconv.Itoa(record.Changes)

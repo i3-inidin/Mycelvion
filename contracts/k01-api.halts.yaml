@@ -14,8 +14,8 @@
 #                                an order, a confirmation or a release nobody knows whether K14 has taken it
 #   503 k01.halted.provider, k01.unavailable.provider and k01.unavailable.configuration
 #                                K02 gives no token; nothing has changed
-#   409 k01.conflict.same_person, k01.conflict.halt_state, k01.conflict.halt_limit and
-#       k01.conflict.idempotency as in K14
+#   409 k01.conflict.same_person, k01.conflict.halt_state, k01.conflict.halt_changed,
+#       k01.conflict.halt_limit and k01.conflict.idempotency as in K14
 # Licence: AGPL-3.0-only
 halts:
   get:
@@ -153,6 +153,11 @@ halts-halt-confirmations:
       The halt is in force when the answer arrives. The person who has ordered it gets 409
       k01.conflict.same_person, and everybody k01.conflict.halt_state when it does not wait any more. A
       repeat by the second person changes nothing and gets the halt.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k14-halt.schemas.yaml#/$defs/HaltConfirmation" }
     responses:
       "200":
         description: In force
@@ -179,9 +184,10 @@ halts-halt-release:
       The halt goes into observation: actions stay stopped until observation_until, and a new halt or an
       anomaly makes it active again. A halt of the installation stays active until a second person has
       released it too within ten minutes; the first one gets k01.conflict.same_person when they try
-      again. System halts end only by themselves (k01.conflict.halt_state). Whoever releases a halt reads it
-      right before (getHalt). That does not show whether it was in observation in the meantime and has come back
-      to active under the same ID, for another reason than the one on an old page.
+      again. System halts end only by themselves (k01.conflict.halt_state). The revision is the
+      one that the person had in front of them, never one that the application fetches for the click. If the
+      halt has changed since, because somebody else has agreed to the release, that consent has lapsed or the
+      halt has come back, nothing happens (k01.conflict.halt_changed).
     requestBody:
       required: true
       content:

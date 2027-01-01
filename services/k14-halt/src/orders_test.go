@@ -146,25 +146,35 @@ func wish(scope halts.Scope, target string) orders.Wish {
 	}
 }
 
-// consent is the body of a release.
-var consent = map[string]string{"justification": "the offers are corrected"}
+// seen is the body of a confirmation of a halt as the person has seen it.
+func seen(halt halts.Halt) map[string]any {
+	return map[string]any{"revision": halt.Revision}
+}
+
+// consent is the body of a release of a halt as the person has seen it.
+func consent(halt halts.Halt) map[string]any {
+	return map[string]any{"revision": halt.Revision, "justification": "the offers are corrected"}
+}
 
 // Two people halt the installation and release it again. Every component sees it, and both signatures of
 // K18 cover the release.
 func TestTwoPeople(t *testing.T) {
 	i := newInstallation(t, nil)
-	id := i.expect(anna, "orderHalt", "", wish(halts.Installation, ""), "pending").ID
+	pending := i.expect(anna, "orderHalt", "", wish(halts.Installation, ""), "pending")
+	id := pending.ID
 	if effects := i.stops(); len(effects) != 0 {
 		t.Errorf("one person stops %v", effects)
 	}
-	i.expect(anna, "confirmHalt", id, nil, "k14.conflict.same_person")
-	i.expect(cleo, "confirmHalt", id, nil, "k14.forbidden.denied")
-	i.expect(bert, "confirmHalt", id, nil, "active")
+	i.expect(anna, "confirmHalt", id, seen(pending), "k14.conflict.same_person")
+	i.expect(cleo, "confirmHalt", id, seen(pending), "k14.forbidden.denied")
+	page := i.expect(bert, "confirmHalt", id, seen(pending), "active")
 	if effects := i.stops(); len(effects) != 1 || effects[0] != halt.Stop {
 		t.Errorf("two people stop %v", effects)
 	}
-	i.expect(anna, "releaseHalt", id, consent, "active")
-	i.expect(bert, "releaseHalt", id, consent, "observation")
+	agreed := i.expect(anna, "releaseHalt", id, consent(page), "active")
+	i.expect(anna, "releaseHalt", id, consent(page), "k14.conflict.same_person")
+	i.expect(bert, "releaseHalt", id, consent(page), "k14.conflict.halt_changed")
+	i.expect(bert, "releaseHalt", id, consent(agreed), "observation")
 	if effects := i.stops(); len(effects) != 1 || effects[0] != halt.ReadOnly {
 		t.Errorf("the observation stops %v", effects)
 	}
@@ -200,21 +210,21 @@ func TestTwoPeople(t *testing.T) {
 // Halting works while K03 and K18 are away; a release waits for both.
 func TestWithoutTheOthers(t *testing.T) {
 	i := newInstallation(t, nil)
-	first := i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail-gateway"), "active").ID
+	first := i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail-gateway"), "active")
 	i.kernel.Rules.Fail("halted.provider")
-	second := i.expect(anna, "orderHalt", "", wish(halts.Tool, "crm-gateway"), "active").ID
-	i.expect(anna, "releaseHalt", first, consent, "k14.halted.provider")
+	second := i.expect(anna, "orderHalt", "", wish(halts.Tool, "crm-gateway"), "active")
+	i.expect(anna, "releaseHalt", first.ID, consent(first), "k14.halted.provider")
 	i.expect(bert, "orderHalt", "", wish(halts.Tool, "file-gateway"), "k14.halted.provider")
 	i.kernel.Rules.Fail("")
-	i.expect(bert, "releaseHalt", first, consent, "observation")
-	i.expect(bert, "releaseHalt", first, consent, "k14.conflict.halt_state")
+	i.expect(bert, "releaseHalt", first.ID, consent(first), "observation")
+	i.expect(bert, "releaseHalt", first.ID, consent(first), "k14.conflict.halt_state")
 	i.expect(bert, "getHalt", wire.NewID(), nil, "k14.invalid.not_found")
 
 	i.kernel.Vault.Fail("halted.provider")
 	i.expect(bert, "orderHalt", "", wish(halts.Tool, "file-gateway"), "active")
-	i.expect(bert, "releaseHalt", second, consent, "k14.halted.keys")
+	i.expect(bert, "releaseHalt", second.ID, consent(second), "k14.halted.keys")
 	i.kernel.Vault.Fail("")
-	i.expect(bert, "releaseHalt", second, consent, "observation")
+	i.expect(bert, "releaseHalt", second.ID, consent(second), "observation")
 }
 
 // People learn what they may halt and release, and get their halts page by page.

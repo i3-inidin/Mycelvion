@@ -53,7 +53,15 @@ func TestASecondAttemptFollowsOneThatDidNoHarm(t *testing.T) {
 	elsewhere := wire.EvidenceRef{Sequence: 8, Hash: cited.Hash}
 	same, other := wire.SHA256([]byte("same")), wire.SHA256([]byte("other"))
 	mine := declaration.Declaration{
-		Attempt: declaration.Attempt{Number: 2}, StepToken: "token", RetryOf: cited, Params: same,
+		Attempt: declaration.Attempt{Number: 2}, StepToken: "token", RetryOf: cited,
+		Action: "crm.update", Tool: "crm@1.0.0", Params: same,
+	}
+	// The tool has got the request and does it only once. Nobody knows more.
+	lost := func(action, tool string, params wire.Hash) *declaration.End {
+		return &declaration.End{
+			Result: declaration.Unresolved, Repeatable: true, Evidence: cited,
+			Action: action, Tool: tool, Params: params,
+		}
 	}
 	cases := map[string]struct {
 		first *declaration.End
@@ -63,13 +71,19 @@ func TestASecondAttemptFollowsOneThatDidNoHarm(t *testing.T) {
 		"failed, but another entry is cited": {
 			&declaration.End{Result: declaration.Failed, Evidence: elsewhere}, false,
 		},
-		"unresolved": {&declaration.End{Result: declaration.Unresolved, Evidence: cited, Params: same}, false},
-		"unresolved at a tool that does the same only once": {
-			&declaration.End{Result: declaration.Unresolved, Repeatable: true, Evidence: cited, Params: same}, true,
+		"unresolved": {
+			&declaration.End{
+				Result: declaration.Unresolved, Evidence: cited,
+				Action: "crm.update", Tool: "crm@1.0.0", Params: same,
+			}, false,
 		},
-		"unresolved, and now something else": {
-			&declaration.End{Result: declaration.Unresolved, Repeatable: true, Evidence: cited, Params: other}, false,
-		},
+		"unresolved at a tool that does the same only once": {lost("crm.update", "crm@1.0.0", same), true},
+		"unresolved, and now something else":                {lost("crm.update", "crm@1.0.0", other), false},
+		"unresolved, and now another action":                {lost("crm.create", "crm@1.0.0", same), false},
+		// The other version may look for the key in another place, and does the same once more.
+		"unresolved, and now another version of the tool": {lost("crm.update", "crm@0.9.0", same), false},
+		"unresolved, and now another tool":                {lost("crm.update", "erp@1.0.0", same), false},
+		// Nothing follows any other end.
 		"done":       {&declaration.End{Result: declaration.Done, Evidence: cited, Params: same}, false},
 		"refused":    {&declaration.End{Result: declaration.Refused, Evidence: cited}, false},
 		"blocked":    {&declaration.End{Result: declaration.Blocked, Evidence: cited, Params: same}, false},
@@ -90,6 +104,26 @@ func TestASecondAttemptFollowsOneThatDidNoHarm(t *testing.T) {
 	alone := declaration.Beside{This: declaration.Seen{Token: "token"}}
 	if _, err := mine.Admit(alone, noon); !errors.Is(err, declaration.ErrStep) {
 		t.Errorf("a second attempt without a first one: %v", err)
+	}
+}
+
+// A step whose first attempt may have acted has not failed, whatever became of the second one.
+func TestASecondAttemptDoesNotHideTheFirst(t *testing.T) {
+	for first, acted := range map[declaration.Result]bool{
+		declaration.Done: true, declaration.Unresolved: true, declaration.Unknown: true,
+		declaration.Failed: false, declaration.Refused: false, declaration.Blocked: false,
+	} {
+		if may := (declaration.End{Result: first}).MayHaveActed(); may != acted {
+			t.Errorf("what has ended with %s may have acted: %t", first, may)
+		}
+	}
+	expired := declaration.End{Result: declaration.Failed, Reason: declaration.TokenExpired}
+	if end := expired.After(false); end != expired {
+		t.Errorf("without a first attempt that acted it is %+v", end)
+	}
+	wanted := declaration.End{Result: declaration.Unresolved, Reason: declaration.TokenExpired}
+	if end := expired.After(true); end != wanted {
+		t.Errorf("after one that may have acted it is %+v", end)
 	}
 }
 

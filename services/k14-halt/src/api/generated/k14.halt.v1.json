@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k11-action.schemas.yaml contracts/k14-halt.openapi.yaml contracts/k14-halt.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k04-registry.schemas.yaml contracts/k11-action.schemas.yaml contracts/k14-halt.openapi.yaml contracts/k14-halt.schemas.yaml by tools/contracts/generate.py",
  "contract": "k14.halt.v1",
- "version": "0.7.0",
+ "version": "0.9.0",
  "consumers": [
   "k01",
   "k01-front",
@@ -340,7 +340,12 @@
      "schema": "op.confirmHalt.parameter.Mycelvion-Run"
     }
    ],
-   "request": null,
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.confirmHalt.request"
+    }
+   },
    "responses": {
     "200": {
      "application/json": "op.confirmHalt.200"
@@ -743,7 +748,8 @@
      "reason",
      "state",
      "authors",
-     "created"
+     "created",
+     "revision"
     ],
     "properties": {
      "id": {
@@ -801,6 +807,16 @@
      "created": {
       "$ref": "#/$defs/common.Timestamp"
      },
+     "revision": {
+      "$ref": "#/$defs/k14-halt.Revision"
+     },
+     "since": {
+      "description": "When the halt came into force; if it has come back from its observation, when it did so the last time. Absent if it was never in force; it can be absent if that was before version 0.8 of the contract\n",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "returned": {
+      "$ref": "#/$defs/k14-halt.Return"
+     },
      "confirm_until": {
       "description": "Until then the second person can confirm; only while pending",
       "$ref": "#/$defs/common.Timestamp"
@@ -835,6 +851,89 @@
     "type": "string",
     "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
    },
+   "k14-halt.Revision": {
+    "description": "Stands for a halt as it is at one time: whenever it changes, it gets a higher one, also when a first person agrees to its release and when that consent lapses. Whoever confirms or releases a halt gives back the one they have seen, so that nobody releases a halt without knowing that it has come back and why, or that they are the second person and what the first one has said.\n",
+    "type": "integer",
+    "minimum": 1
+   },
+   "k14-halt.Return": {
+    "description": "Why the halt came back from its observation, the last time. Absent if it never did; it can be absent if that was before version 0.8 of the contract. What it was ordered for stands in reason as before.\n",
+    "type": "object",
+    "required": [
+     "cause"
+    ],
+    "properties": {
+     "cause": {
+      "description": "halt: another halt came into force, for the same target or, if this one is of the installation, for anything. anomaly: K15 has found one. signal: what a system halt stands for is missing again.\n",
+      "type": "string",
+      "enum": [
+       "halt",
+       "anomaly",
+       "signal"
+      ]
+     },
+     "halt": {
+      "description": "The other halt. Whoever may see this one cannot always see that one; getHalt refuses it then.\n",
+      "$ref": "#/$defs/common.Id"
+     },
+     "dimension": {
+      "description": "What the anomaly is about, as in k15.events.v1",
+      "type": "string",
+      "enum": [
+       "agent",
+       "tool",
+       "action_type",
+       "component"
+      ]
+     },
+     "subject": {
+      "description": "Which agent, tool, type of actions or component that is",
+      "$ref": "#/$defs/k04-registry.Subject"
+     }
+    },
+    "additionalProperties": false,
+    "oneOf": [
+     {
+      "properties": {
+       "cause": {
+        "const": "halt"
+       },
+       "dimension": false,
+       "subject": false
+      },
+      "required": [
+       "halt"
+      ]
+     },
+     {
+      "properties": {
+       "cause": {
+        "const": "anomaly"
+       },
+       "halt": false
+      },
+      "required": [
+       "dimension",
+       "subject"
+      ]
+     },
+     {
+      "properties": {
+       "cause": {
+        "const": "signal"
+       },
+       "halt": false,
+       "dimension": false,
+       "subject": false
+      }
+     }
+    ]
+   },
+   "k04-registry.Subject": {
+    "description": "Name under which the platform uses what is registered: for an agent the ID of its entry, which K02 keeps as admission_ref; for a model the ID in the catalogue of K10; for a tool the ID in K11; for a knowledge space the ID in K09; for a workflow the name of its definition; for a skill its name; for an app the name of the system.\n",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+   },
    "k14-halt.Release": {
     "description": "The release by people; a system halt that ends by itself has none.",
     "type": "object",
@@ -844,6 +943,7 @@
     ],
     "properties": {
      "approvals": {
+      "description": "Who has agreed and why. While the halt is active, this is the first person, and the halt goes into observation as soon as a second one agrees.\n",
       "type": "array",
       "minItems": 1,
       "maxItems": 2,
@@ -943,6 +1043,7 @@
      "type",
      "installation",
      "halt",
+     "revision",
      "scope",
      "effect",
      "approvals",
@@ -958,6 +1059,10 @@
      },
      "halt": {
       "$ref": "#/$defs/common.Id"
+     },
+     "revision": {
+      "description": "The halt as the last person has seen it, with the consent of the first one if there is one",
+      "$ref": "#/$defs/k14-halt.Revision"
      },
      "scope": {
       "$ref": "#/$defs/k14-halt.Scope"
@@ -1348,6 +1453,22 @@
    "op.getHalt.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
+   "k14-halt.HaltConfirmation": {
+    "description": "What the second person says when they confirm a halt of the installation.",
+    "type": "object",
+    "required": [
+     "revision"
+    ],
+    "properties": {
+     "revision": {
+      "$ref": "#/$defs/k14-halt.Revision"
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.confirmHalt.request": {
+    "$ref": "#/$defs/k14-halt.HaltConfirmation"
+   },
    "op.confirmHalt.200": {
     "$ref": "#/$defs/k14-halt.Halt"
    },
@@ -1379,9 +1500,13 @@
     "description": "What a person says when they release a halt.",
     "type": "object",
     "required": [
+     "revision",
      "justification"
     ],
     "properties": {
+     "revision": {
+      "$ref": "#/$defs/k14-halt.Revision"
+     },
      "justification": {
       "description": "Why the halt can end; stays in K14, only its hash is signed and proved",
       "type": "string",

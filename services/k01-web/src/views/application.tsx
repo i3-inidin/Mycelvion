@@ -3,6 +3,7 @@
 import type { About } from "../domain/about.ts";
 import type { Access, AccessState } from "../domain/access/access.ts";
 import type { Assistant } from "../domain/conversation/conversation.ts";
+import type { Halts } from "../domain/halts/halts.ts";
 import type { Post } from "../domain/messages/inbox.ts";
 import type { Places } from "../domain/places.ts";
 import { filled } from "../languages/languages.ts";
@@ -19,18 +20,27 @@ export interface ApplicationProps {
   readonly about: About;
   readonly access: Access;
   readonly assistant: Assistant;
+  readonly halts: Halts;
   readonly places: Places;
   readonly post: Post;
 }
 
 /** Everything that a person sees. */
-export function Application({ about, access, assistant, places, post }: ApplicationProps) {
+export function Application(props: ApplicationProps) {
+  const { about, access, assistant, halts, places, post } = props;
   const texts = useTexts();
   const state = useChanging(access.state);
   return (
     <>
       {state.kind === "signed_in" ? (
-        <SignedIn access={access} assistant={assistant} places={places} post={post} state={state} />
+        <SignedIn
+          access={access}
+          assistant={assistant}
+          halts={halts}
+          places={places}
+          post={post}
+          state={state}
+        />
       ) : (
         <>
           <header>

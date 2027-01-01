@@ -51,12 +51,11 @@ type Record struct {
 	Halt
 	// Origin is the call that ordered the halt. What K14 changes by itself belongs to that run.
 	Origin Origin `json:"origin"`
-	// Changes counts the changes; journal entries and events are named by the number of theirs.
+	// Changes counts the changes; journal entries and events are named by the number of theirs. It is also
+	// the revision of the halt.
 	Changes int `json:"changes"`
-	// Revoke says that K19 has open action tokens to revoke whenever the halt comes into force, and
-	// Since when that happened last.
-	Revoke bool           `json:"revoke,omitzero"`
-	Since  wire.Timestamp `json:"since,omitzero"`
+	// Revoke says that K19 has open action tokens to revoke whenever the halt comes into force.
+	Revoke bool `json:"revoke,omitzero"`
 }
 
 // Use is an order that was taken once.
@@ -106,9 +105,9 @@ func (b *Book) apply(at wire.Timestamp, command Command) Outcome {
 	case command.Order != nil:
 		return b.order(at, *command.Order)
 	case command.Confirm != nil:
-		return b.confirm(at, *command.Confirm)
+		return b.confirm(at, command)
 	case command.Approve != nil:
-		return b.approve(at, *command.Approve)
+		return b.approve(at, command)
 	case command.Signal != nil:
 		b.signal(at, *command.Signal)
 	case command.Anomaly != nil:
@@ -134,7 +133,7 @@ func (b *Book) found(at wire.Timestamp, found Found) {
 		cause := itself(found.Origin)
 		record := b.add(at, halt, cause)
 		record.Revoke = found.Revoke
-		b.activate(at, record, cause, activated)
+		b.activate(at, record, cause, nil)
 	}
 }
 
@@ -173,6 +172,13 @@ func (b *Book) full(scope Scope) bool {
 		}
 	}
 	return open >= limit
+}
+
+// copied returns the halt with its revision. It shares nothing with the book.
+func (r *Record) copied() Halt {
+	made := r.Halt.copied()
+	made.Revision = r.Changes
+	return made
 }
 
 // until returns when time alone changes a halt.

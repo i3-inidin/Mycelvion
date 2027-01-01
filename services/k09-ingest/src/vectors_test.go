@@ -83,6 +83,8 @@ func TestOnlyTheCurrentStateHasVectors(t *testing.T) {
 	stage.near("trips")
 	stage.must("Trips are free again.", nil)
 	stage.near("trips", "Trips are free again.")
+	// A vector is found before its work has ended, and the removal would wait for the whole time of that attempt.
+	stage.idle(0)
 	if _, refused := stage.delete(connector); refused != nil {
 		t.Fatal(refused)
 	}

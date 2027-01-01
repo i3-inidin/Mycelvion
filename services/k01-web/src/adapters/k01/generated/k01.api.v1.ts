@@ -1,5 +1,5 @@
 // @generated from contracts/common.yaml contracts/k01-api.agents.yaml contracts/k01-api.halts.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k14-halt.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py
-// The types of k01.api.v1, version 0.19.0.
+// The types of k01.api.v1, version 0.21.0.
 
 /** What goes into every operation and what comes back. */
 export interface Operations {
@@ -637,6 +637,7 @@ export interface Operations {
   readonly confirmHalt: {
     readonly input: {
       readonly halt: Id;
+      readonly body: HaltConfirmation;
     };
     readonly answers: {
       readonly 200: HaltView;
@@ -989,13 +990,23 @@ export interface DestroyedKey {
   /**
    * waiting: K18 has not answered yet. requested, executed, complete and failed are the states of
    * the certificate: an executed key is in backups until backup_free_from, a complete one in none
-   * any more. nothing_held: there was no such key. refused_legal_hold: a legal hold keeps it.
+   * any more. The request waits for K18 until the certificate has its `evidence` as well.
+   * nothing_held: K18 knows of no such key, neither one that is there nor one that it has
+   * destroyed. A restore of K18 before the erasure can have lost it. refused_legal_hold: a legal
+   * hold keeps it. contradicted: K18 has given the certificate that is named here, which has no
+   * evidence, and has said since that there never was such a key. The request stays open, and
+   * somebody has to look.
    */
-  readonly state: "waiting" | "requested" | "executed" | "complete" | "failed" | "nothing_held" | "refused_legal_hold";
+  readonly state: "waiting" | "requested" | "executed" | "complete" | "failed" | "nothing_held" | "refused_legal_hold" | "contradicted";
   /** Destruction certificate of K18 */
   readonly certificate?: Id;
   readonly executed?: Timestamp;
   readonly backup_free_from?: Timestamp;
+  /**
+   * The entry k18.key.destroyed. Until it is there, a restore of K18 could bring the key back
+   * without anybody noticing.
+   */
+  readonly evidence?: EvidenceRef;
 }
 
 /** One listed agent deployment in the agent directory (K04 LLD 3.3, ADR-0022) */
@@ -1141,7 +1152,10 @@ export interface Execution {
   readonly action?: string;
   readonly tool?: string;
   readonly target?: string;
-  /** Only for people who have to resolve the execution */
+  /**
+   * Only for people, and only as long as one of them has to find out what became of the action
+   * (guarantee unverifiable)
+   */
   readonly parameters?: {
     readonly [name: string]: unknown;
   };
@@ -1153,7 +1167,12 @@ export interface Execution {
    * has sent nothing (state blocked) or a person
    */
   readonly resolved_by?: "target" | "observer" | "guardian" | "person";
-  /** Reason code of the guardian's block (k20.guardian.v1 Verdict), if state is blocked */
+  /**
+   * Reason code of the guardian's block (k20.guardian.v1 Verdict). With the state unresolved the
+   * guardian has blocked an attempt whose step may still have been carried out: another attempt may
+   * have done it, or the tool says so (K11 LLD 3.5 and 4). Only for people and K07, never for an
+   * agent
+   */
   readonly block_reason?: string;
   readonly receipt?: SignatureSet;
   /** Id in the target (message id, ticket id) */
@@ -1274,6 +1293,14 @@ export interface Halt {
   /** Who ordered it, then who confirmed it; s-k21 stands for a rule, s-k14 for K14 itself */
   readonly authors: ReadonlyArray<K02AccessTokenPseudonym>;
   readonly created: Timestamp;
+  readonly revision: Revision;
+  /**
+   * When the halt came into force; if it has come back from its observation, when it did so the
+   * last time. Absent if it was never in force; it can be absent if that was before version 0.8 of
+   * the contract
+   */
+  readonly since?: Timestamp;
+  readonly returned?: Return;
   /** Until then the second person can confirm; only while pending */
   readonly confirm_until?: Timestamp;
   readonly observation_until?: Timestamp;
@@ -1281,6 +1308,11 @@ export interface Halt {
   readonly released?: Timestamp;
   readonly release?: Release;
   readonly follow_ups?: ReadonlyArray<FollowUp>;
+}
+
+/** What the second person says when they confirm a halt of the installation. */
+export interface HaltConfirmation {
+  readonly revision: Revision;
 }
 
 /** What K14 says about halts, with the time by the clock of K01. */
@@ -1336,6 +1368,7 @@ export type HaltOrder = ({
 
 /** What a person says when they release a halt. */
 export interface HaltRelease {
+  readonly revision: Revision;
   /** Why the halt can end; stays in K14, only its hash is signed and proved */
   readonly justification: string;
   /** Without it, the time the operator has set for the scope */
@@ -1816,6 +1849,10 @@ export type Relations = ReadonlyArray<{
 
 /** The release by people; a system halt that ends by itself has none. */
 export interface Release {
+  /**
+   * Who has agreed and why. While the halt is active, this is the first person, and the halt goes
+   * into observation as soon as a second one agrees.
+   */
   readonly approvals: ReadonlyArray<{
     readonly author: K02AccessTokenPseudonym;
     readonly justification: string;
@@ -1980,8 +2017,50 @@ export interface RetrievalResult {
   readonly evidence: ReadonlyArray<Evidence>;
 }
 
+/**
+ * Why the halt came back from its observation, the last time. Absent if it never did; it can be
+ * absent if that was before version 0.8 of the contract. What it was ordered for stands in reason
+ * as before.
+ */
+export type Return = ({
+  /**
+   * halt: another halt came into force, for the same target or, if this one is of the installation,
+   * for anything. anomaly: K15 has found one. signal: what a system halt stands for is missing
+   * again.
+   */
+  readonly cause: "halt" | "anomaly" | "signal";
+  /**
+   * The other halt. Whoever may see this one cannot always see that one; getHalt refuses it then.
+   */
+  readonly halt?: Id;
+  /** What the anomaly is about, as in k15.events.v1 */
+  readonly dimension?: "agent" | "tool" | "action_type" | "component";
+  /** Which agent, tool, type of actions or component that is */
+  readonly subject?: Subject;
+}) & ({
+  readonly cause?: "halt";
+  readonly dimension?: never;
+  readonly subject?: never;
+} | {
+  readonly cause?: "anomaly";
+  readonly halt?: never;
+} | {
+  readonly cause?: "signal";
+  readonly halt?: never;
+  readonly dimension?: never;
+  readonly subject?: never;
+});
+
 /** Reference to the documented review that stands in for the second person (K14 LLD 3.3) */
 export type ReviewRef = string;
+
+/**
+ * Stands for a halt as it is at one time: whenever it changes, it gets a higher one, also when a
+ * first person agrees to its release and when that consent lapses. Whoever confirms or releases a
+ * halt gives back the one they have seen, so that nobody releases a halt without knowing that it
+ * has come back and why, or that they are the second person and what the first one has said.
+ */
+export type Revision = number;
 
 export type RevocationReason = "delegator" | "responsible" | "admin" | "deprovisioned" | "erasure" | "kill_switch" | "review_missed" | "area_change" | "agent_retired";
 
@@ -2177,6 +2256,14 @@ export interface StepState {
  * token_issued means that the crossing can take the step; what came of it is in its entry t.step
  */
 export type StepStatus = "pending" | "token_issued" | "done" | "failed" | "unresolved" | "blocked" | "unknown";
+
+/**
+ * Name under which the platform uses what is registered: for an agent the ID of its entry, which
+ * K02 keeps as admission_ref; for a model the ID in the catalogue of K10; for a tool the ID in K11;
+ * for a knowledge space the ID in K09; for a workflow the name of its definition; for a skill its
+ * name; for an app the name of the system.
+ */
+export type Subject = string;
 
 export interface TakenConsequence {
   readonly id: Id;

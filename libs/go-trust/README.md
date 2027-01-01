@@ -14,7 +14,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | `tokens` | Gets tokens for calls from K02, lets K01 ask for tokens in the name of people who sign in, and has the verification keys and the cut-off list for those of callers |
 | `decision` | Asks K03 whether the person behind a call may do something |
 | `catalogue` | Follows the catalogues of K03: purposes, data classes with the age their indexed rights may have, the classes of sensitivity labels, and what a scope can be about |
-| `trusttest` | Stand-ins for K02, K03, K13, K14, K18 and the collector of K15 in tests, and units that run against them |
+| `trusttest` | Stand-ins for K02, K03, K13, K14, K18 and the collector of K15 in tests, and units that run against them. The one for K03 decides as the test says, but denies what the purpose of a call rules out in every installation |
 | `contracttest` | Checks that a unit fulfils every contract it provides, whether its operations are built or not |
 
 ## Contracts
@@ -22,8 +22,8 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | Contract | Version | Role |
 |---|---|---|
 | `k13.evidence.v1` | 0.10 | called |
-| `k13.event-types.v1` | 0.74 | entries are checked with it before they are sent |
-| `k14.halt.v1` | 0.7 | called |
+| `k13.event-types.v1` | 0.77 | entries are checked with it before they are sent |
+| `k14.halt.v1` | 0.9 | called |
 | `k18.key-service.v1` | 0.7 | called |
 | `k02.identity.v1` | 0.25 | called |
 | `k03.decision.v1` | 0.19 | called |
@@ -66,6 +66,7 @@ After a loss K13 goes on in a new epoch, in which numbers begin again (K13 LLD 6
 
 - **`Since` and `After` read all epochs.** Take one of them when an entry holds by itself and you compare your own identifiers or the order of steps, such as K03 with policy sets. With `Each`, what was proven before the loss would count no more.
 - **`Each` and `OfRun` read only the current epoch.** Take them when you tell entries apart by their numbers, because two epochs have the same ones, or when you conclude something from an entry that is missing, because it can be lost. K05 would otherwise say that nobody got an answer to a question whose end was lost.
+- **`Epoch` says which epoch takes entries now.** A database from the same backup as the chain fits what is left of it. Whoever must not go on then, as K19 with its tokens, keeps this number in the database and compares it at the start.
 
 The table in the [K13 LLD](../../docs/components/K13-evidence-chain/lld.md) 5.1 says for every component which one is right and why. A component that is new there gets a row.
 

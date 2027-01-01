@@ -101,7 +101,7 @@ func (s *stage) decide(token callctx.Token, changes map[string]any) map[string]a
 	content := map[string]any{
 		"jti": wire.NewID(), "iat": now, "exp": now + 60, "result": "allow", "declaration": wire.NewID(),
 		"sub": token.Subject, "act": token.Acting(), "del": token.Delegation, "area": token.Area,
-		"purpose": "operations", "stp": token.Step, "action": "payment.create", "tool": "erp-payments@3.2.0",
+		"purpose": acting, "stp": token.Step, "action": "payment.create", "tool": "erp-payments@3.2.0",
 		"target": target, "mode": "write", "params": payment, "lifetime_s": 120,
 		"k03": wire.NewID(), "k16": wire.NewID(), "policy": "4.2", "rulebook": "9f2c", "rules": []string{},
 	}
