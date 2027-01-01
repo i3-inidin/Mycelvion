@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k11-action.openapi.yaml contracts/k11-action.rulebook.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml by tools/contracts/generate.py",
  "contract": "k11.action.v1",
- "version": "0.15.0",
+ "version": "0.16.0",
  "consumers": [
   "k01",
   "k02",
@@ -76,6 +76,9 @@
     },
     "422": {
      "application/problem+json": "op.declare.422"
+    },
+    "501": {
+     "application/problem+json": "op.declare.501"
     },
     "503": {
      "application/problem+json": "op.declare.503"
@@ -809,6 +812,9 @@
     "422": {
      "application/problem+json": "op.evaluateDeclaration.422"
     },
+    "501": {
+     "application/problem+json": "op.evaluateDeclaration.501"
+    },
     "503": {
      "application/problem+json": "op.evaluateDeclaration.503"
     }
@@ -1137,6 +1143,9 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.declare.422": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.declare.501": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.declare.503": {
@@ -2581,6 +2590,9 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.evaluateDeclaration.422": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.evaluateDeclaration.501": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.evaluateDeclaration.503": {
