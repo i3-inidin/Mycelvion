@@ -84,6 +84,7 @@ impl Server {
             }
             Ok(token) => return Ok(token.map(Arc::new)),
             Err(fault @ TokenFault::Unverifiable(_)) => ("halted.provider", fault),
+            Err(fault @ TokenFault::Overloaded(_)) => ("unavailable.overloaded", fault),
             Err(fault) => ("forbidden.identity", fault),
         };
         Err(self.problem(code).because(fault))

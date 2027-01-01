@@ -262,7 +262,7 @@
     "pattern": "^k10-[a-z0-9-]{1,59}$"
    },
    "k10-model.CredentialRef": {
-    "description": "Credential of the provider in K18, without a version: K10 always uses the current one. Its owner is k10-adapter, the unit that calls providers; K18 gives it to nobody else (K18 LLD part 3).\n",
+    "description": "Credential of the provider in K18, without a version: K10 always uses the current one. No two providers have the same. Its owner is k10-adapter, the unit that calls providers; K18 gives it to nobody else (K18 LLD part 3).\n",
     "type": "string",
     "pattern": "^secret/k10-adapter/[a-z0-9][a-z0-9-]{0,62}$"
    },

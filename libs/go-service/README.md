@@ -31,7 +31,7 @@ A request passes these checks in this order; the first that fails gives the code
 | The caller is a consumer of the operation, or of the contract if the operation names none | `forbidden.edge` |
 | Purpose, run and trace are there and well formed | `invalid.context` |
 | The deadline has not passed | `unavailable.deadline` |
-| The access token and its proof are valid | `forbidden.identity`; `halted.provider` if they cannot be checked, `unavailable.deadline` if that took too long |
+| The access token and its proof are valid | `forbidden.identity`; `halted.provider` if they cannot be checked, `unavailable.deadline` if that took too long; `unavailable.overloaded` if there is no place to remember the proof (K02 LLD 4.3) |
 | No halt covers the call | `halted.halt`, `halted.halt_state` |
 | A place is free | `unavailable.overloaded` |
 | Parameters and body match the contract, and what `Request.Decode` reads is well-formed, such as a whole number without a fraction | `invalid.request` |

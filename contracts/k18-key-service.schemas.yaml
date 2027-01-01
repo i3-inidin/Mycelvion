@@ -208,9 +208,19 @@ $defs:
       ring:
         type: string
       versions:
+        description: >
+          The destroyed versions that K18 knew. Empty when it knew of none: the ring can never have been
+          there, or a restore has lost it
         type: array
         items:
           type: integer
+      until:
+        description: >
+          Only when the data of a ring ends. No version of this ring with a number up to this one may be
+          used any more, and K18 destroys one that comes back with a backup. A ring that is made later
+          has higher numbers
+        type: integer
+        minimum: 0
       reason:
         type: string
         enum: [data_subject_erasure, retention_end, compromise, replacement]

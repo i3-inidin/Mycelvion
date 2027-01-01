@@ -10,7 +10,7 @@ Built so far are the catalogue (providers, models with their quality results, an
 
 | Contract | Version | Role |
 |---|---|---|
-| `k10.model.v1` | 0.6 | provided: the catalogue under `/v1/admin`, `recordQuality`, `listUsableModels`, `generate`, `embed`, `rerank` and `health`; `transcribe` and `speak` answer `k10.unavailable.not_built` |
+| `k10.model.v1` | 0.7 | provided: the catalogue under `/v1/admin`, `recordQuality`, `listUsableModels`, `generate`, `embed`, `rerank` and `health`; `transcribe` and `speak` answer `k10.unavailable.not_built` |
 | `k10.configuration.v1` | 0.3 | read at the start |
 | `k10.events.v1` | 0.4 | published: `k10.provider.changed`, `k10.provider.state`, `k10.model.changed`, `k10.model.quality`, `k10.rules.changed`; `k10.step.refused` not yet |
 | `k03.decision.v1` | 0.6 | called for the rights `model.manage` and `model.use`, with [go-trust](../../libs/go-trust/README.md) |
@@ -50,7 +50,7 @@ The configuration is a JSON document of the contract [`k10.configuration.v1`](..
 - `masking.languages`: the languages of the texts, as ISO 639-1 has them, without it German and English. The analyzer has to know each of them; without that, calls that need a mask are refused.
 - `masking.patterns`: what says only in this installation who somebody is, as regular expressions for one area or for all, e.g. `{"name": "customer number", "area": "sales", "pattern": "\\bC-[0-9]{6}\\b"}`. The unit does not start with an expression that it cannot read.
 
-Providers, models and rules are not settings. A person with the right `model.manage` enters them through K01 (LLD 5.1).
+Providers, models and rules are not settings. A person with the right `model.manage` enters them through K01, right after a sign-in at the IDM (LLD 5.1).
 
 ## Operations
 

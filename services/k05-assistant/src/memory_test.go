@@ -158,7 +158,7 @@ func TestARatingThatK12DoesNotTake(t *testing.T) {
 		switch class, _, _ := strings.Cut(entry.Code, "."); {
 		case entry.Code == "invalid.not_found":
 			// K12 does not know the run yet.
-		case entry.Code == "unavailable.not_built" || entry.Code == "unavailable.deadline":
+		case entry.Code == "unavailable.not_built":
 			want = entry.Code
 		case class == "halted":
 			want = "halted.provider"

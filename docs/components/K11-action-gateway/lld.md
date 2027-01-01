@@ -99,7 +99,7 @@ An agent names a tool, as K04 has admitted it (`<tool>@<version>`), and a target
 | Name | `<system>:<resource>`, the text a task plan names, e.g. `graph:mailbox/self` or `erp:company-01`. `self` is the principal's own resource |
 | Tool | The tool that reaches it; a declaration with another tool is denied |
 | Kind, area, data class | The attributes K03 decides with ([K03 LLD](../K03-access-decision/lld.md) 4.1). A target `self` belongs to the area of the call, and its owner is the principal, if that is a person. A service account owns nothing; the rules of its area say what it may do |
-| Resource | What the tool calls the target, e.g. the address of a mailbox. Only the adapter needs it |
+| Resource | What the tool calls the target, e.g. the address of a mailbox, in the Unicode form NFC like every text of an action; otherwise K11 does not start. Only the adapter needs it |
 
 A target that is not listed does not exist for K11. The same configuration says over which adapter and through which guardian a tool is reached, and which domains belong to the organisation (which recipients are internal). For now only one tool can have a guardian, and its name is `k20`; K11 does not start with a second such tool or with another name. A guardian stands before one tool, and until each has a subject of its own for its events, K11 cannot tell which of two has reported a block (K20 LLD 5.1). Protocol, endpoint, tool class and outcome guarantee come from the manifest of the admitted version at K04.
 
@@ -118,17 +118,20 @@ K11 uses an admission for as long as K04 says, at most 60 seconds, and forgets i
 5. **Approval** on `refer` (3.4).
 6. **K19** issue on `allow`.
 
+After step 4, unless somebody has said no, K11 asks the adapter whether it could send exactly this action (`checkTool`, 4.1). So nobody gets a token, and no person is asked, for something that no request to the tool can hold. It comes that late because the adapter reads the credential of the tool and asks its guardian, and no agent should be able to cause that without the right to the action. Only a dry run (3.6) asks the adapter without K03, and no agent can ask for one.
+
 A halt of the agent, of the action type or of the tool stops a declaration before anything else happens (K14); K19 looks again before it gives the token. K14 halts a tool with all its versions.
 
 The declaration is stored and in K13 before the first question, and the decision before it takes effect. No transaction stays open during a call to another component. The declaration records the step that ended it and what said no there: the rules of K03, the limits of K16 or the rules of the rulebook. The entry `h.decision` also names the entries of K03 and K16 with the answers it rests on (`access`, `limits`), so that in a run with several actions everybody can see which belong together. When K03 says no to K19 after it has said yes to K11, `access` is the entry of that no. A denial at the execution (4) names neither, because only the rulebook is asked again there. The evidence chain names a tool as `<tool>:<version>`, because in its entries `@` stands only before a number or a hash.
 
-**One at a time.** While a declaration of an attempt is being decided, no other one of that attempt begins (`409 k11.conflict.declaration_state`), so an attempt never gets two action tokens. An instance that dies blocks it for 30 seconds at most. The same request with the same `Idempotency-Key` gets the stored answer; when the first try had none, it is decided anew.
+**One at a time.** While a declaration of an attempt is being decided, no other one of that attempt begins (`409 k11.conflict.declaration_state`), so an attempt never gets two action tokens. A decision has 30 seconds, or less when the caller's deadline is earlier. Then it ends with `503 k11.unavailable.deadline`, and the attempt is free again. What K11 knows to be in the evidence chain by then, and a token that K19 has given, is still stored: for that K11 has three seconds more, in which nobody else begins. An instance that dies blocks it for no longer either. The same request with the same `Idempotency-Key` gets the stored answer; when the first try had none, it is decided anew.
 
 **Denial or error.** A denial is an answer: `deny`, uniform to the agent, with the step and the reason only in K13 and for the responsible person (table below). It ends the attempt (3.5). An error means that nothing was decided:
 
 | What is wrong | Answer | The attempt |
 |---|---|---|
 | The parameters do not fit the action type | `422 k11.invalid.parameters`, names the member | stays open |
+| The adapter cannot send the action: a parameter does not fit into a request, there is no way for the type and the target, or the tool, its guardian or its credential is not there (4.1) | `422 k11.invalid.parameters`, `501 k11.unavailable.not_built`, `503` | stays open; K11 releases the reservation |
 | Not the step of the token, or a second attempt without the right `retry_of` | `403 k11.forbidden.step` | stays open |
 | The attempt has ended already | `409 k11.conflict.step_used` | – |
 | Unknown action type or target; tool not admitted, without this action type, not the target's, or not for this autonomy; guardian not configured; a ticket whose requester the tool does not learn; a target `self` whose owner the tool does not learn; purpose; data class; feature off | `deny` at `validation` | ends |
@@ -228,6 +231,7 @@ Every two seconds K11 looks for attempts and referrals whose time is over. It en
 |---|---|---|
 | Parameters | Normal form and hash (2.2) | The same, and the answer contains both, because a person has to see what they decide about |
 | Validation, detectors, rules, history of the run | Yes | Yes, with the history of the run in which it is asked |
+| The adapter: could it send the action (4.1) | Yes | Yes, with parameters. Its error is the answer, as at the declaration: who shows a person an action that cannot be sent asks for nothing |
 | K03, K16, a referral, K19 | Yes | No. A `refer` says that a person would be asked, whatever somebody has confirmed before |
 | Evidence, database | Yes | Nothing is written |
 
@@ -239,7 +243,7 @@ Every two seconds K11 looks for attempts and referrals whose time is over. It en
 - **Without parameters**, for a plan that does not know them yet, only the validation runs, and `complete` is false. A type that no declaration can pass yet gets the same error here (section 10). After a denial by the validation there is no hash either, but the `reason`.
 - **Who asks:** K02, K07 and K08 on their own account (purpose `system.action-check`), with the person and the agent in `on_behalf`; K07 always names an agent, because its steps have one. Every other component needs a token, or it would go around `rule.read`: K06 in a test with the token of the test; a person whom K03 allows `rule.read`, because the answer names the rules. An agent never gets it, since it must not learn who would deny its action (3.1).
 - **An agent in a test** (K06 LLD 3.1) has no pseudonym, and the token of the test principal names none. So K06 says in `under_test` for which purpose the agent works and how far it goes alone. K11 decides with both as in a session: the tool has to be admitted for this autonomy, and the rules see this purpose, not the one of the test. A purpose that no agent can have is denied. A rule that looks at the agent is not asked, and the answer names `agent` in `unchecked`. Without `under_test` K11 refuses the request: it would take the agent for a person who acts alone, and a test could pass with an action that every session refuses. Nobody else may send it. What the definition of the agent names, its tools and action types, K06 checks before it asks (K06 LLD 3.1).
-- **Halts** stop it like a declaration: those of the type and the tool, and also those of the area and the agent in `on_behalf`. The request does not name the other agents of the chain, so a halt of one of them shows only when the action is declared. With a token K11 knows them all. Whoever gets an error has no preview, and shows none.
+- **Halts** stop it like a declaration: those of the type and the tool, and also those of the area and the agent in `on_behalf`. The request does not name the other agents of the chain, so a halt of one of them shows only when the action is declared. With a token K11 knows them all. Whoever gets an error has no preview, and shows none. A dry run has as much time as a decision (3.1), with the question to the adapter in it.
 
 ---
 
@@ -349,7 +353,7 @@ As in K10 (LLD 1.1), the unit that decides cannot reach a tool by itself, and th
 - a parameter cannot be written into the request (`422 k11.invalid.parameters`);
 - tool, guardian or credential is not there (`503`).
 
-The same action can then be executed later, as long as its action token lasts. Other parameters cannot be declared in this attempt, because it has its action token already (`409 k11.conflict.step_used`, 3.1), and withdrawing the declaration does not change that. The attempt ends with its step token as `failed` (3.5), and the second one, the last of the step, can declare something else.
+The same action can then be executed later, as long as its action token lasts. Other parameters cannot be declared in this attempt, because it has its action token already (`409 k11.conflict.step_used`, 3.1), and withdrawing the declaration does not change that. So the gateway asks the same at the declaration, before the attempt gets its token (3.1), and in a dry run (3.6). At the execution only what has changed since then can still refuse the action.
 
 `performAction` checks the same again, because something can change in between. By then the token is used up: the same error makes the execution `failed`, and it stands only in the log.
 
@@ -457,8 +461,8 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 | L11-3 | Approvals in Teams | Adaptive Card via K01's Teams adapter |
 | L11-4 | A target reports success and its guardian that it has sent nothing (4). Only the log says so when the outcome was stored before. When the event came first, the log can miss it, if the instance stops right after it has stored the outcome; the execution then still waits for somebody as `unresolved` | An incident at K21 of its own type; the one for a target action after a block (5) comes from the observer only |
 | L11-5 | The proof of a block comes after the second attempt of an `idempotent` tool has begun (4) | The first execution stays `unresolved`, and nothing is sent again because of it. K11 keeps the statement, and `getExecution` shows its reason to the person. The operation with which they resolve the execution has to take it into account |
-| L11-6 | That no request to the tool can hold a parameter shows only at the execution and costs the agent one of its two attempts (4.1) | Ask the adapter with `checkTool` at the declaration and in the dry run too, before K19 gives the token: then the attempt stays open for other parameters |
 | L11-8 | Nobody compares the data class of what goes into an action with the purpose. K11 sends K03 the higher class of content and target, but the baseline looks only at that of the target, so restricted content can go to a confidential target under a purpose that is not for restricted data. K11 also takes the class of the target when the declaration names none, K06 lets a session declare less than it has read, and an `action` step of a workflow has no class (K07) | A rule in the baseline that refuses a class which the purpose does not have, as for models. Before it: the class is required in the declaration, K06 refuses a writing step whose class is below the highest that the session has read, and K07 takes the highest class of what the parameters read |
+| L11-9 | Which crossing an agent uses to look something up with a tool, e.g. one of an MCP server, is open. I-02, the K09 HLD (3 and 6) and K07-D5 give all reading to K09; ADR-0014 (W-5) and the K19 LLD (L19-2) have an action token with a frame for reads, and W-5 names no crossing | The owner decides, with an ADR either way; nobody builds a part of it before. Recommended: K09, because I-02 then needs no exception, and reading has an account of its own at the tool that can only read, which a person confirms at the admission. At first only operations with the same answer for everybody in the area, because neither crossing can ask a tool over MCP or REST as the person of an agent today (K02 LLD 5.4) |
 
 ---
 

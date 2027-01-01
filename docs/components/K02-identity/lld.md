@@ -120,7 +120,7 @@ erDiagram
 | `delegation` | id, delegator (person or service account), agent, area, scopes[] (`<mode>:<resource>`, modes `read / write / change / delete / disclose`, ADR-0022), reason (code, and words that are sealed with `k02.data`), task_ref, mode `once / interactive / standing`, autonomy `assist / supervised / unattended` ≤ ceiling, valid_from, expires, review_due (only `standing`), sign_in_hash, sign_in_time, acr, amr, idm_class, revoked_at, revoked_reason, evidence_ref | At most 90 days; a standing one is reviewed every 30 days (configurable lower; class B IDMs at most 7 days, 6.3). `once` closes with its single task grant. `sign_in_hash` is the hash of the fresh IDM sign-in that created or last confirmed it; states in part 5, 2 |
 | `task_grant`, `task_plan`, `plan_step`, `step_token_issued`, `standing_order`, `order_key` | see [part 2](lld-task-plans.md), section 2 | ADR-0020 |
 | `oversight_review` | id, agent, reviewer, kind `qualification / oversight`, result `passed / conditions / failed`, next_due, time, evidence_ref | EU AI Act Art. 14 and 26 support |
-| `jti_seen` | jti, expires | Replay protection for proofs and actor tokens, kept until expiry |
+| `jti_seen` | jti, expires | Replay protection for actor tokens, kept until expiry. Proofs of possession are in the memory of each instance (4.3) |
 
 Services have no table. A component is known by its certificate; which one may act on its own account, for what and in which areas, is in the configuration (7.3), so that such a right needs a reviewed change.
 
@@ -247,6 +247,13 @@ JWT per RFC 9068 (`typ: at+jwt`), signed ML-DSA-65 (RFC 9964, `alg: ML-DSA-65`) 
 
 Components verify **offline**: caller's K22 certificate (mTLS), signature against the JWKS (`/v1/jwks`, cached ≤ 5 min, and read again before a token by an unknown key is refused; served from K18's `k18.verification-keys.v1`, never from an older answer. This address and `/v1/client-keys` are open, so anybody can cause reads at K18, but at most ten per second, instance and purpose), `aud` equals the own component, `exp` with ≤ 30 s clock skew, DPoP proof (method, URL, `ath`, `jti`, `iat` ≤ 60 s), and `iat ≥ revoked_before` from the revocation list (see 6.4). Crossings also consume a step token's `jti` once and check that the request matches the step ([part 2](lld-task-plans.md), 4). Shared libraries do this in every component; for Go they are [`go-callctx`](../../../libs/go-callctx/README.md) and [`go-trust`](../../../libs/go-trust/README.md).
 
+**A proof counts once.** Each instance keeps the `jti` of every proof that it has accepted, in its memory:
+
+- **For how long:** 90 seconds from its `iat`. It counts for 60 seconds, and the 30 seconds of clock skew are added because a proof counts again when the clock of the instance is put back. A proof whose caller is ahead by 30 seconds therefore stays for 120 seconds at most.
+- **How many:** 242,000. The unit with the highest target is K13 with 2,000 entries per second ([K13 LLD](../K13-evidence-chain/lld.md) 3.1). If one instance gets all of them, each in a call with a token, and every caller is ahead by 30 seconds, it is 2,000 for each of 121 seconds. With clocks that agree there is room for about 2,650 calls per second. Each proof takes at most 100 bytes, because only a hash of it is kept, so a full memory is 24 MB.
+- **When it is full:** the call is refused with `unavailable.overloaded`, at the token endpoint of K02 with `temporarily_unavailable`, and nothing is said against its token. It is never let through, because a proof that is not remembered could be shown again. Proofs leave the memory with every second, so the one repeat after a second that the code allows makes sense.
+- **Per instance:** another instance of the same unit would accept the proof once more. Between components that takes the certificate of the caller as well, and a step token is consumed in the database of the crossing.
+
 ---
 
 ## 5. Flows
@@ -288,6 +295,8 @@ A holder that is not an agent exchanges its token for one with another audience 
 
 A component that only goes on with the work of a person is no intermediary: it hands in the token it was called with and does not become an actor. Subject, area and `auth_time` stay; `client_id` and `cnf` become its own.
 
+**Only for components that it calls.** A component gets tokens, also for a person, only for the components that the configuration lists for it (7.3, `audiences`). So whoever has taken over a component does not get further with the tokens of people than this component itself. K01 can always get the next token of a session for itself. K02 needs its own entry as well, for its questions to K03. Step tokens of agents, once they are built, follow their plan and not this list.
+
 **Checks.** The caller is the component in the certificate; without one the answer is `401 invalid_client`. Everything else that is wrong gives `400` with an error of OAuth that does not name the check. The reason is in K13 and in K02's log:
 
 | Reason in `k02.token.exchange` | What is wrong | Error |
@@ -295,6 +304,7 @@ A component that only goes on with the work of a person is no intermediary: it h
 | `proof` | No proof of possession for this request, or one that was used before | `invalid_dpop_proof` |
 | `not_built` | Something that K02 does not do yet (section 12) | `unsupported_grant_type` |
 | `not_listed` | A token of its own for a component that the configuration does not list | `unauthorized_client` |
+| `audience` | The configuration does not say that the caller calls the component it wants the token for (7.3) | `invalid_target` |
 | `code` | The code of a sign-in was used before, has expired, or belongs to another request | `invalid_grant` |
 | `session` | The session of the person has ended | `invalid_grant` |
 | `subject_token` | The token is not from K02, is not made out to the caller, or has expired | `invalid_grant` |
@@ -358,9 +368,11 @@ What needs a person goes to K21 as the event `k02.finding`: an orphaned agent wi
 
 ### 7.3 Configuration
 
-Per installation (GitOps, ADR-0017): IDM connections, each with a **pinned channel** (issuer, discovery URL and trust anchor, the certificates of the IDM's authority, set by an administrator; [part 4](lld-sign-in.md), 1; a changed anchor needs an administrator action and is evidenced) and its capability class, allowed groups (6.2), hashes of the SCIM tokens and whether the IDM pushes its groups (6.1), group → area mapping, group → role mapping (3.4), the units of K01 over which people sign in, with their redirect addresses and scopes, the rules for agents per area ([part 5](lld-agents.md), 4), lifetimes (only lower than the defaults), where and how often the reconciler reads (6.3), allowed audiences per scope, and the components that may act on their own account, with their scopes and areas.
+Per installation (GitOps, ADR-0017): IDM connections, each with a **pinned channel** (issuer, discovery URL and trust anchor, the certificates of the IDM's authority, set by an administrator; [part 4](lld-sign-in.md), 1; a changed anchor needs an administrator action and is evidenced) and its capability class, allowed groups (6.2), hashes of the SCIM tokens and whether the IDM pushes its groups (6.1), group → area mapping, group → role mapping (3.4), the units of K01 over which people sign in, with their redirect addresses and scopes, the rules for agents per area ([part 5](lld-agents.md), 4), lifetimes (only lower than the defaults), where and how often the reconciler reads (6.3), which component gets tokens for which others (`audiences`), and the components that may act on their own account, with their scopes and areas.
 
-It is one JSON document (contract `k02.configuration.v1`) in the file that `MYCELVION_K02_CONFIGURATION_FILE` names. K02 does not start with a document that breaks the contract, that names an area nobody defined, that leaves open in which of several areas a role holds, or that maps a group to an area or lists a component twice. Without a connection or without a unit of K01 it runs, and nobody can sign in; so the platform can be installed before the IDM is connected.
+`audiences` is no decision of the operator. What a unit calls is in its description (`k18.unit.v1`, [ADR-0043](../../decisions/ADR-0043.md)), and the contracts say which of these calls take the token of somebody. `Audiences` in [go-installation](../../../libs/go-installation/README.md) derives the list from both, and it goes into the document before the units of a release start (L02-25). It is per component and not per scope: what somebody may do at the next component is for K03 to decide, and a scope never grows on the way (5.4).
+
+It is one JSON document (contract `k02.configuration.v1`) in the file that `MYCELVION_K02_CONFIGURATION_FILE` names. K02 does not start with a document that breaks the contract, that names an area nobody defined, that leaves open in which of several areas a role holds, or that maps a group to an area or lists a component twice. So it does not start without `audiences` either: otherwise nobody could work after an update, and nothing would say why. The same goes for a list in which K02 itself has no entry for K03, because every question about the rights of a person would then end as if the person had none. Without a connection or without a unit of K01 it runs, and nobody can sign in; so the platform can be installed before the IDM is connected.
 
 ### 7.4 Halts
 
@@ -382,6 +394,7 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 | K13 unreachable | No proof | Exchanges and sign-ins halt (I-03); SCIM queued ≤ 5 min |
 | K04 unreachable | Admission unknown | Cached decision ≤ 60 s, then refuse new runtimes |
 | Database lost | Nobody can be identified | K02 answers `503 k02.unavailable.provider` until the failover (< 30 s) has ended; its callers halt. A database that has vanished without a word costs a request at most 4 s, one that hangs at most 7 s when the request finds a free connection ([go-store](../../../libs/go-store/README.md), Operations) |
+| More calls with a token than an instance can remember proofs of (4.3) | No call more with a token at this instance, until proofs leave its memory | `unavailable.overloaded`; calls without a token go on |
 | Clock skew | Token rejections | NTP monitoring by K15; skew tolerance 30 s |
 
 ---
@@ -420,6 +433,7 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 | L02-5 | User context for targets other than Microsoft 365 | Stage 1: Microsoft 365 only (session-bound OBO, narrowed application permission); Google via domain-wide delegation narrowed per scope in K09, reviewed separately |
 | L02-7 | Passkeys cannot sign ML-DSA yet | Dual signature on standing orders (passkey and K18 order key, [part 2](lld-task-plans.md), 7); drop the K18 half when authenticators support ML-DSA |
 | L02-10 | Where the token of the person's IDM session is while the session lasts. 5.6 keeps it in memory only. But `k02-token` runs at least twice and without state (7.1), so the question of K09 or K11 can reach another instance than the sign-in did. The token also ends after 60 to 90 minutes, a session after 8 h | Sealed in the database, beside the session, with a data key of its own that K18 wraps and that goes with the session; after its end a silent sign-in at the IDM for a new one. ADR-0020 says "in memory", so this needs a decision |
+| L02-25 | No program of a release prints `audiences` (7.3) yet, so the operator takes the list from the descriptions of the units by hand | A command `mycelvion-installer audiences`, which prints it from the package and compares it with the document of K02 |
 | L02-6 | Transaction Tokens (IETF draft) for internal propagation | Watch; adopt when it becomes an RFC, mapping `act` and `del` |
 | L02-11 to L02-13, L02-19, L02-24 | How a step ended, budget for a plan, delegations after a restore ([part 2](lld-task-plans.md), 11); rights of a service account ([part 3](lld-service-accounts.md), 7); sessions and suspensions after a restore ([part 4](lld-sign-in.md), 6) | See there |
 | L02-14 | For whom an agent works in the tests of K08 (`environment: test`): there is no person who has delegated, and a test must not act for a real one | A service account of the fixture area whose only user is the component K08; it needs an addition to ADR-0025. Until then a deployment for tests answers `not_built` |

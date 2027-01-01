@@ -13,7 +13,8 @@ import (
 
 // withRules returns a configuration with rules for agents.
 func withRules(rules string) []byte {
-	return []byte(`{"areas": ["labs", "trade", "works"], "connections": [], "agent_rules": [` + rules + `]}`)
+	return []byte(`{"areas": ["labs", "trade", "works"], "connections": [],
+		"audiences": [{"name": "k02", "for": ["k03"]}], "agent_rules": [` + rules + `]}`)
 }
 
 func TestTheConfigurationSaysWhatAnAreaDemandsOfItsAgents(t *testing.T) {

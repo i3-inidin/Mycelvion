@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -43,16 +44,25 @@ func (e *entrance) signInAs(who wire.Pseudonym, areas ...wire.Area) {
 	if response, text := e.open(http.MethodGet, "/sign-in"); e.cookie(sessionCookie) == "" {
 		e.t.Fatalf("nobody is signed in: status %d, %s", response.StatusCode, text)
 	}
+	if len(areas) == 0 {
+		areas = []wire.Area{"default"}
+	}
+	if !slices.Contains(areas, e.area) {
+		e.area = areas[0]
+	}
 }
 
 // ask lets the application send a request with pairs of a header and its value. It returns the status
-// and what the answer says about the session.
+// and what the answer says about the session, and goes on in the area that it says.
 func (e *entrance) ask(method, path, body string, header ...string) (int, view) {
 	e.t.Helper()
 	response, text := e.send(method, path, body, header...)
 	var read view
 	if err := json.Unmarshal([]byte(text), &read); err != nil {
 		e.t.Fatalf("%s %s answers %q: %v", method, path, text, err)
+	}
+	if read.Area != "" && strings.HasPrefix(path, "/web/v1/session") {
+		e.area = read.Area
 	}
 	return response.StatusCode, read
 }

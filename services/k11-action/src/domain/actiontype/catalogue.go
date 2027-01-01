@@ -35,10 +35,12 @@ type Type struct {
 	content    []string
 	recipients []string
 	amount     string
-	derived    map[string]string
-	limits     map[string]quantity
-	shape      *shape
-	schema     *contract.Contract
+	// place is the parameter that names a place at the tool, which the adapter compares with the target.
+	place   string
+	derived map[string]string
+	limits  map[string]quantity
+	shape   *shape
+	schema  *contract.Contract
 }
 
 // quantity is what an action adds to a limit of K16: a number, or the member that holds it.
@@ -84,6 +86,7 @@ type entry struct {
 	Content    []string            `json:"content"`
 	Recipients []string            `json:"recipients"`
 	Amount     string              `json:"amount"`
+	Place      string              `json:"place"`
 	Derived    map[string]string   `json:"derived"`
 	Limits     map[string]quantity `json:"limits"`
 	Parameters jsontext.Value      `json:"parameters"`
@@ -123,8 +126,8 @@ func (e entry) build(name string, addresses jsontext.Value) (*Type, error) {
 	}
 	built := &Type{
 		Name: name, Mode: e.Mode, ToolClass: e.ToolClass, Lifetime: time.Duration(e.Lifetime) * time.Second,
-		content: e.Content, recipients: e.Recipients, amount: e.Amount, derived: e.Derived, limits: e.Limits,
-		shape: members, schema: schema,
+		content: e.Content, recipients: e.Recipients, amount: e.Amount, place: e.Place, derived: e.Derived,
+		limits: e.Limits, shape: members, schema: schema,
 	}
 	return built, built.consistent()
 }
@@ -176,6 +179,19 @@ func (t *Type) consistent() error {
 		if t.shape.Properties[member] == nil || source != theTarget {
 			return fmt.Errorf("the member %q cannot be derived from %q", member, source)
 		}
+	}
+	return t.hasPlace()
+}
+
+// hasPlace checks that the place, if the type has one, is a text that is always there. Nobody could compare
+// anything else with the target of the action.
+func (t *Type) hasPlace() error {
+	if t.place == "" {
+		return nil
+	}
+	found := t.shape.Properties[t.place]
+	if found == nil || found.Type != "string" || !slices.Contains(t.shape.Required, t.place) {
+		return fmt.Errorf("the place %q is no text that has to be there", t.place)
 	}
 	return nil
 }

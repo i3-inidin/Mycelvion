@@ -38,6 +38,7 @@ type inquiry struct {
 	parameters actiontype.Parameters
 	class      string
 	target     installation.Target
+	way        installation.Way
 	question   decision.Question
 	access     decision.Decision
 	facts      detect.Facts
@@ -122,15 +123,6 @@ func (w Wish) checkStep() error {
 	return nil
 }
 
-// until returns when a decision that begins now has ended at the latest.
-func until(ctx context.Context, now time.Time) time.Time {
-	latest := now.Add(longest)
-	if end, limited := ctx.Deadline(); limited && end.Before(latest) {
-		return end
-	}
-	return latest
-}
-
 // decide takes the declaration through the steps. An error means that there is no decision.
 func (q *inquiry) decide(ctx context.Context) error {
 	if err := q.Proofs.Declared(ctx, q.declaration); err != nil {
@@ -149,6 +141,9 @@ func (q *inquiry) decide(ctx context.Context) error {
 		if !passes {
 			return q.deny(ctx, step.name)
 		}
+	}
+	if err := q.canBeSent(ctx); err != nil {
+		return err
 	}
 	if q.verdict.Result == rulebook.Refer {
 		return q.refer(ctx)
@@ -185,6 +180,7 @@ func (q *inquiry) flaw(ctx context.Context) (Reason, error) {
 		return "", err
 	}
 	tool, _ := q.Installation.Tool(id)
+	q.way = installation.WayTo(tool, version, admission.Manifest)
 	return Unusable(admission, tool, target, declared.Action, q.acting), nil
 }
 

@@ -405,6 +405,8 @@ func (s *Server) admitToken(r *http.Request, class contract.Callers, call *callc
 		return s.settings.Catalogue.New("unavailable.deadline", problem.WithCause(err))
 	case errors.Is(err, callctx.ErrUnverifiable):
 		return s.settings.Catalogue.New("halted.provider", problem.WithCause(err))
+	case errors.Is(err, callctx.ErrOverloaded):
+		return s.settings.Catalogue.New("unavailable.overloaded", problem.WithCause(err))
 	case err != nil:
 		return s.settings.Catalogue.New("forbidden.identity", problem.WithCause(err))
 	case token == nil && class == contract.PersonOrAgent:

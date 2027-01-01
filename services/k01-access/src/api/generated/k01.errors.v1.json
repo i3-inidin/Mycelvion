@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k01-errors.yaml by tools/contracts/generate.py",
  "contract": "k01.errors.v1",
- "version": "0.11.0",
+ "version": "0.12.0",
  "consumers": [
   "all"
  ],
@@ -67,6 +67,15 @@
    "reaction": "person",
    "person_message": "changed_meanwhile",
    "admin_message": "A page took the session of the person for over and wanted to end it only in that case (signOut with only_if_over). It goes on, e.g. because the person has gone on in another tab, and nothing has changed. The page looks at the session again. There is nothing to do.",
+   "alert": "none"
+  },
+  {
+   "code": "conflict.area",
+   "status": 409,
+   "title": "The session is in another area",
+   "reaction": "person",
+   "person_message": "changed_meanwhile",
+   "admin_message": "A page has sent a request for another area (Mycelvion-Area) than the one in which the session goes on now, e.g. because the person has gone on in another one in another tab. K01 has passed nothing on. The page looks at the session again. There is nothing to do.",
    "alert": "none"
   },
   {

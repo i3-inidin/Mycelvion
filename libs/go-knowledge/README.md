@@ -29,7 +29,7 @@ What the units of the knowledge layer share ([K09 LLD](../../docs/components/K09
 | `k13.event-types.v1` | 0.71 | evidence types `w.deletion` and `k09.statement` |
 | `k03.catalogues.v1` | 0.18 | data classes, ages of rights, sensitivity labels |
 | `k18.key-service.v1` | 0.6 | data keys under the purpose `k09.data` |
-| `k10.model.v1` | 0.6 | vectors of texts (`embed`) |
+| `k10.model.v1` | 0.7 | vectors of texts (`embed`) |
 | S3 API with AWS Signature Version 4 | – | the store for originals; only `PUT`, `GET`, `HEAD` and `DELETE` |
 
 ## Run locally

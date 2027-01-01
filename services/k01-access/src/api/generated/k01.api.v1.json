@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-api.agents.yaml contracts/k01-api.halts.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k14-halt.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py",
  "contract": "k01.api.v1",
- "version": "0.21.0",
+ "version": "0.22.0",
  "consumers": [
   "web application",
   "people's clients"
@@ -31,6 +31,12 @@
     "k06"
    ],
    "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.requestAgent.parameter.Mycelvion-Area"
+    },
     {
      "name": "agent",
      "in": "path",
@@ -62,6 +68,9 @@
     },
     "403": {
      "application/problem+json": "op.requestAgent.403"
+    },
+    "409": {
+     "application/problem+json": "op.requestAgent.409"
     },
     "429": {
      "application/problem+json": "op.requestAgent.429"
@@ -101,6 +110,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.getAgentRequest.parameter.Mycelvion-Area"
+    },
+    {
      "name": "request",
      "in": "path",
      "required": true,
@@ -123,6 +138,9 @@
     },
     "404": {
      "application/problem+json": "op.getAgentRequest.404"
+    },
+    "409": {
+     "application/problem+json": "op.getAgentRequest.409"
     },
     "429": {
      "application/problem+json": "op.getAgentRequest.429"
@@ -153,6 +171,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.listConversations.parameter.Mycelvion-Area"
+    },
+    {
      "name": "before",
      "in": "query",
      "required": false,
@@ -178,6 +202,9 @@
     },
     "403": {
      "application/problem+json": "op.listConversations.403"
+    },
+    "409": {
+     "application/problem+json": "op.listConversations.409"
     },
     "429": {
      "application/problem+json": "op.listConversations.429"
@@ -207,7 +234,14 @@
      "accessToken"
     ]
    ],
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.startConversation.parameter.Mycelvion-Area"
+    }
+   ],
    "request": {
     "required": false,
     "content": {
@@ -226,6 +260,9 @@
     },
     "403": {
      "application/problem+json": "op.startConversation.403"
+    },
+    "409": {
+     "application/problem+json": "op.startConversation.409"
     },
     "429": {
      "application/problem+json": "op.startConversation.429"
@@ -256,6 +293,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.getConversation.parameter.Mycelvion-Area"
+    },
+    {
      "name": "conversation",
      "in": "path",
      "required": true,
@@ -278,6 +321,9 @@
     },
     "404": {
      "application/problem+json": "op.getConversation.404"
+    },
+    "409": {
+     "application/problem+json": "op.getConversation.409"
     },
     "429": {
      "application/problem+json": "op.getConversation.429"
@@ -309,6 +355,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.deleteConversation.parameter.Mycelvion-Area"
+    },
+    {
      "name": "conversation",
      "in": "path",
      "required": true,
@@ -330,6 +382,9 @@
     },
     "404": {
      "application/problem+json": "op.deleteConversation.404"
+    },
+    "409": {
+     "application/problem+json": "op.deleteConversation.409"
     },
     "429": {
      "application/problem+json": "op.deleteConversation.429"
@@ -360,6 +415,12 @@
     ]
    ],
    "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.ask.parameter.Mycelvion-Area"
+    },
     {
      "name": "conversation",
      "in": "path",
@@ -429,6 +490,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.giveFeedback.parameter.Mycelvion-Area"
+    },
+    {
      "name": "answer",
      "in": "path",
      "required": true,
@@ -454,6 +521,9 @@
     },
     "404": {
      "application/problem+json": "op.giveFeedback.404"
+    },
+    "409": {
+     "application/problem+json": "op.giveFeedback.409"
     },
     "429": {
      "application/problem+json": "op.giveFeedback.429"
@@ -483,7 +553,14 @@
      "accessToken"
     ]
    ],
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.search.parameter.Mycelvion-Area"
+    }
+   ],
    "request": {
     "required": true,
     "content": {
@@ -502,6 +579,9 @@
     },
     "403": {
      "application/problem+json": "op.search.403"
+    },
+    "409": {
+     "application/problem+json": "op.search.409"
     },
     "429": {
      "application/problem+json": "op.search.429"
@@ -532,6 +612,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.cite.parameter.Mycelvion-Area"
+    },
+    {
      "name": "passage",
      "in": "path",
      "required": true,
@@ -554,6 +640,9 @@
     },
     "404": {
      "application/problem+json": "op.cite.404"
+    },
+    "409": {
+     "application/problem+json": "op.cite.409"
     },
     "429": {
      "application/problem+json": "op.cite.429"
@@ -582,7 +671,14 @@
      "accessToken"
     ]
    ],
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.myDelegations.parameter.Mycelvion-Area"
+    }
+   ],
    "request": null,
    "responses": {
     "200": {
@@ -596,6 +692,9 @@
     },
     "403": {
      "application/problem+json": "op.myDelegations.403"
+    },
+    "409": {
+     "application/problem+json": "op.myDelegations.409"
     },
     "429": {
      "application/problem+json": "op.myDelegations.429"
@@ -627,6 +726,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.delegate.parameter.Mycelvion-Area"
+    },
+    {
      "name": "Idempotency-Key",
      "in": "header",
      "required": true,
@@ -651,6 +756,9 @@
     },
     "403": {
      "application/problem+json": "op.delegate.403"
+    },
+    "409": {
+     "application/problem+json": "op.delegate.409"
     },
     "429": {
      "application/problem+json": "op.delegate.429"
@@ -682,6 +790,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.revokeMyDelegation.parameter.Mycelvion-Area"
+    },
+    {
      "name": "delegation",
      "in": "path",
      "required": true,
@@ -699,6 +813,9 @@
     },
     "403": {
      "application/problem+json": "op.revokeMyDelegation.403"
+    },
+    "409": {
+     "application/problem+json": "op.revokeMyDelegation.409"
     },
     "429": {
      "application/problem+json": "op.revokeMyDelegation.429"
@@ -730,6 +847,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.reviewMyDelegations.parameter.Mycelvion-Area"
+    },
+    {
      "name": "Idempotency-Key",
      "in": "header",
      "required": true,
@@ -754,6 +877,9 @@
     },
     "403": {
      "application/problem+json": "op.reviewMyDelegations.403"
+    },
+    "409": {
+     "application/problem+json": "op.reviewMyDelegations.409"
     },
     "429": {
      "application/problem+json": "op.reviewMyDelegations.429"
@@ -782,7 +908,14 @@
      "accessToken"
     ]
    ],
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.myBudgets.parameter.Mycelvion-Area"
+    }
+   ],
    "request": null,
    "responses": {
     "200": {
@@ -796,6 +929,9 @@
     },
     "403": {
      "application/problem+json": "op.myBudgets.403"
+    },
+    "409": {
+     "application/problem+json": "op.myBudgets.409"
     },
     "429": {
      "application/problem+json": "op.myBudgets.429"
@@ -825,6 +961,12 @@
     ]
    ],
    "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.myMessages.parameter.Mycelvion-Area"
+    },
     {
      "name": "language",
      "in": "query",
@@ -858,6 +1000,9 @@
     "403": {
      "application/problem+json": "op.myMessages.403"
     },
+    "409": {
+     "application/problem+json": "op.myMessages.409"
+    },
     "429": {
      "application/problem+json": "op.myMessages.429"
     },
@@ -886,7 +1031,14 @@
      "accessToken"
     ]
    ],
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.seenMessages.parameter.Mycelvion-Area"
+    }
+   ],
    "request": {
     "required": true,
     "content": {
@@ -903,6 +1055,9 @@
     },
     "403": {
      "application/problem+json": "op.seenMessages.403"
+    },
+    "409": {
+     "application/problem+json": "op.seenMessages.409"
     },
     "429": {
      "application/problem+json": "op.seenMessages.429"
@@ -933,6 +1088,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.myPrivacyRequests.parameter.Mycelvion-Area"
+    },
+    {
      "name": "after",
      "in": "query",
      "required": false,
@@ -952,6 +1113,9 @@
     },
     "403": {
      "application/problem+json": "op.myPrivacyRequests.403"
+    },
+    "409": {
+     "application/problem+json": "op.myPrivacyRequests.409"
     },
     "429": {
      "application/problem+json": "op.myPrivacyRequests.429"
@@ -982,6 +1146,12 @@
     ]
    ],
    "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.privacyRequest.parameter.Mycelvion-Area"
+    },
     {
      "name": "Idempotency-Key",
      "in": "header",
@@ -1040,6 +1210,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.getPrivacyRequest.parameter.Mycelvion-Area"
+    },
+    {
      "name": "request",
      "in": "path",
      "required": true,
@@ -1062,6 +1238,9 @@
     },
     "404": {
      "application/problem+json": "op.getPrivacyRequest.404"
+    },
+    "409": {
+     "application/problem+json": "op.getPrivacyRequest.409"
     },
     "429": {
      "application/problem+json": "op.getPrivacyRequest.429"
@@ -1091,6 +1270,12 @@
     ]
    ],
    "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.getPrivacyExport.parameter.Mycelvion-Area"
+    },
     {
      "name": "request",
      "in": "path",
@@ -1159,6 +1344,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.getPrivacyProof.parameter.Mycelvion-Area"
+    },
+    {
      "name": "request",
      "in": "path",
      "required": true,
@@ -1212,7 +1403,14 @@
      "accessToken"
     ]
    ],
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.myMemory.parameter.Mycelvion-Area"
+    }
+   ],
    "request": null,
    "responses": {
     "200": {
@@ -1226,6 +1424,9 @@
     },
     "403": {
      "application/problem+json": "op.myMemory.403"
+    },
+    "409": {
+     "application/problem+json": "op.myMemory.409"
     },
     "429": {
      "application/problem+json": "op.myMemory.429"
@@ -1256,6 +1457,12 @@
     ]
    ],
    "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.remember.parameter.Mycelvion-Area"
+    },
     {
      "name": "Idempotency-Key",
      "in": "header",
@@ -1315,6 +1522,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.forget.parameter.Mycelvion-Area"
+    },
+    {
      "name": "entry",
      "in": "path",
      "required": true,
@@ -1335,6 +1548,9 @@
     },
     "404": {
      "application/problem+json": "op.forget.404"
+    },
+    "409": {
+     "application/problem+json": "op.forget.409"
     },
     "429": {
      "application/problem+json": "op.forget.429"
@@ -1366,6 +1582,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.changeMemory.parameter.Mycelvion-Area"
+    },
+    {
      "name": "entry",
      "in": "path",
      "required": true,
@@ -1394,6 +1616,9 @@
     "404": {
      "application/problem+json": "op.changeMemory.404"
     },
+    "409": {
+     "application/problem+json": "op.changeMemory.409"
+    },
     "429": {
      "application/problem+json": "op.changeMemory.429"
     },
@@ -1421,7 +1646,14 @@
      "accessToken"
     ]
    ],
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.listUnresolved.parameter.Mycelvion-Area"
+    }
+   ],
    "request": null,
    "responses": {
     "200": {
@@ -1435,6 +1667,9 @@
     },
     "403": {
      "application/problem+json": "op.listUnresolved.403"
+    },
+    "409": {
+     "application/problem+json": "op.listUnresolved.409"
     },
     "429": {
      "application/problem+json": "op.listUnresolved.429"
@@ -1465,6 +1700,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.getExecution.parameter.Mycelvion-Area"
+    },
+    {
      "name": "execution",
      "in": "path",
      "required": true,
@@ -1487,6 +1728,9 @@
     },
     "404": {
      "application/problem+json": "op.getExecution.404"
+    },
+    "409": {
+     "application/problem+json": "op.getExecution.409"
     },
     "429": {
      "application/problem+json": "op.getExecution.429"
@@ -1517,6 +1761,12 @@
     ]
    ],
    "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.resolveExecution.parameter.Mycelvion-Area"
+    },
     {
      "name": "execution",
      "in": "path",
@@ -1579,6 +1829,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.reportBehaviour.parameter.Mycelvion-Area"
+    },
+    {
      "name": "Idempotency-Key",
      "in": "header",
      "required": true,
@@ -1636,6 +1892,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.listIncidents.parameter.Mycelvion-Area"
+    },
+    {
      "name": "state",
      "in": "query",
      "required": false,
@@ -1692,6 +1954,9 @@
     "403": {
      "application/problem+json": "op.listIncidents.403"
     },
+    "409": {
+     "application/problem+json": "op.listIncidents.409"
+    },
     "429": {
      "application/problem+json": "op.listIncidents.429"
     },
@@ -1721,6 +1986,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.getIncident.parameter.Mycelvion-Area"
+    },
+    {
      "name": "incident",
      "in": "path",
      "required": true,
@@ -1743,6 +2014,9 @@
     },
     "404": {
      "application/problem+json": "op.getIncident.404"
+    },
+    "409": {
+     "application/problem+json": "op.getIncident.409"
     },
     "429": {
      "application/problem+json": "op.getIncident.429"
@@ -1773,6 +2047,12 @@
     ]
    ],
    "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.updateIncident.parameter.Mycelvion-Area"
+    },
     {
      "name": "incident",
      "in": "path",
@@ -1841,6 +2121,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.revalidateIncident.parameter.Mycelvion-Area"
+    },
+    {
      "name": "incident",
      "in": "path",
      "required": true,
@@ -1902,6 +2188,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.listObligations.parameter.Mycelvion-Area"
+    },
+    {
      "name": "state",
      "in": "query",
      "required": false,
@@ -1927,6 +2219,9 @@
     },
     "403": {
      "application/problem+json": "op.listObligations.403"
+    },
+    "409": {
+     "application/problem+json": "op.listObligations.409"
     },
     "429": {
      "application/problem+json": "op.listObligations.429"
@@ -1955,7 +2250,14 @@
      "accessToken"
     ]
    ],
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.myAssistant.parameter.Mycelvion-Area"
+    }
+   ],
    "request": null,
    "responses": {
     "200": {
@@ -1972,6 +2274,9 @@
     },
     "404": {
      "application/problem+json": "op.myAssistant.404"
+    },
+    "409": {
+     "application/problem+json": "op.myAssistant.409"
     },
     "429": {
      "application/problem+json": "op.myAssistant.429"
@@ -2003,6 +2308,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.activateMyAssistant.parameter.Mycelvion-Area"
+    },
+    {
      "name": "Idempotency-Key",
      "in": "header",
      "required": true,
@@ -2027,6 +2338,9 @@
     },
     "403": {
      "application/problem+json": "op.activateMyAssistant.403"
+    },
+    "409": {
+     "application/problem+json": "op.activateMyAssistant.409"
     },
     "429": {
      "application/problem+json": "op.activateMyAssistant.429"
@@ -2058,6 +2372,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.startTask.parameter.Mycelvion-Area"
+    },
+    {
      "name": "Idempotency-Key",
      "in": "header",
      "required": true,
@@ -2082,6 +2402,9 @@
     },
     "403": {
      "application/problem+json": "op.startTask.403"
+    },
+    "409": {
+     "application/problem+json": "op.startTask.409"
     },
     "429": {
      "application/problem+json": "op.startTask.429"
@@ -2112,6 +2435,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.getTask.parameter.Mycelvion-Area"
+    },
+    {
      "name": "session",
      "in": "path",
      "required": true,
@@ -2134,6 +2463,9 @@
     },
     "404": {
      "application/problem+json": "op.getTask.404"
+    },
+    "409": {
+     "application/problem+json": "op.getTask.409"
     },
     "429": {
      "application/problem+json": "op.getTask.429"
@@ -2164,6 +2496,12 @@
     ]
    ],
    "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.continueTask.parameter.Mycelvion-Area"
+    },
     {
      "name": "session",
      "in": "path",
@@ -2224,7 +2562,14 @@
      "accessToken"
     ]
    ],
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.myReferrals.parameter.Mycelvion-Area"
+    }
+   ],
    "request": null,
    "responses": {
     "200": {
@@ -2238,6 +2583,9 @@
     },
     "403": {
      "application/problem+json": "op.myReferrals.403"
+    },
+    "409": {
+     "application/problem+json": "op.myReferrals.409"
     },
     "429": {
      "application/problem+json": "op.myReferrals.429"
@@ -2268,6 +2616,12 @@
     ]
    ],
    "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.decideMyReferral.parameter.Mycelvion-Area"
+    },
     {
      "name": "referral",
      "in": "path",
@@ -2327,7 +2681,14 @@
      "accessToken"
     ]
    ],
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.myStandingOrders.parameter.Mycelvion-Area"
+    }
+   ],
    "request": null,
    "responses": {
     "200": {
@@ -2341,6 +2702,9 @@
     },
     "403": {
      "application/problem+json": "op.myStandingOrders.403"
+    },
+    "409": {
+     "application/problem+json": "op.myStandingOrders.409"
     },
     "429": {
      "application/problem+json": "op.myStandingOrders.429"
@@ -2372,6 +2736,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.signStandingOrder.parameter.Mycelvion-Area"
+    },
+    {
      "name": "Idempotency-Key",
      "in": "header",
      "required": true,
@@ -2396,6 +2766,9 @@
     },
     "403": {
      "application/problem+json": "op.signStandingOrder.403"
+    },
+    "409": {
+     "application/problem+json": "op.signStandingOrder.409"
     },
     "429": {
      "application/problem+json": "op.signStandingOrder.429"
@@ -2427,6 +2800,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.revokeStandingOrder.parameter.Mycelvion-Area"
+    },
+    {
      "name": "order",
      "in": "path",
      "required": true,
@@ -2444,6 +2823,9 @@
     },
     "403": {
      "application/problem+json": "op.revokeStandingOrder.403"
+    },
+    "409": {
+     "application/problem+json": "op.revokeStandingOrder.409"
     },
     "429": {
      "application/problem+json": "op.revokeStandingOrder.429"
@@ -2475,6 +2857,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.enrolOrderKey.parameter.Mycelvion-Area"
+    },
+    {
      "name": "Idempotency-Key",
      "in": "header",
      "required": true,
@@ -2499,6 +2887,9 @@
     },
     "403": {
      "application/problem+json": "op.enrolOrderKey.403"
+    },
+    "409": {
+     "application/problem+json": "op.enrolOrderKey.409"
     },
     "429": {
      "application/problem+json": "op.enrolOrderKey.429"
@@ -2528,7 +2919,14 @@
      "accessToken"
     ]
    ],
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.revokeOrderKey.parameter.Mycelvion-Area"
+    }
+   ],
    "request": null,
    "responses": {
     "204": {},
@@ -2540,6 +2938,9 @@
     },
     "403": {
      "application/problem+json": "op.revokeOrderKey.403"
+    },
+    "409": {
+     "application/problem+json": "op.revokeOrderKey.409"
     },
     "429": {
      "application/problem+json": "op.revokeOrderKey.429"
@@ -2568,7 +2969,14 @@
      "accessToken"
     ]
    ],
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.myInbox.parameter.Mycelvion-Area"
+    }
+   ],
    "request": null,
    "responses": {
     "200": {
@@ -2582,6 +2990,9 @@
     },
     "403": {
      "application/problem+json": "op.myInbox.403"
+    },
+    "409": {
+     "application/problem+json": "op.myInbox.409"
     },
     "429": {
      "application/problem+json": "op.myInbox.429"
@@ -2613,6 +3024,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.decideInboundRequest.parameter.Mycelvion-Area"
+    },
+    {
      "name": "request",
      "in": "path",
      "required": true,
@@ -2635,6 +3052,9 @@
     },
     "403": {
      "application/problem+json": "op.decideInboundRequest.403"
+    },
+    "409": {
+     "application/problem+json": "op.decideInboundRequest.409"
     },
     "429": {
      "application/problem+json": "op.decideInboundRequest.429"
@@ -2665,6 +3085,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.myAgentActivity.parameter.Mycelvion-Area"
+    },
+    {
      "name": "since",
      "in": "query",
      "required": false,
@@ -2684,6 +3110,9 @@
     },
     "403": {
      "application/problem+json": "op.myAgentActivity.403"
+    },
+    "409": {
+     "application/problem+json": "op.myAgentActivity.409"
     },
     "429": {
      "application/problem+json": "op.myAgentActivity.429"
@@ -2714,6 +3143,12 @@
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Area",
+     "in": "header",
+     "required": false,
+     "schema": "op.agentDirectory.parameter.Mycelvion-Area"
+    },
+    {
      "name": "q",
      "in": "query",
      "required": false,
@@ -2739,6 +3174,9 @@
     },
     "403": {
      "application/problem+json": "op.agentDirectory.403"
+    },
+    "409": {
+     "application/problem+json": "op.agentDirectory.409"
     },
     "429": {
      "application/problem+json": "op.agentDirectory.429"
@@ -3289,6 +3727,9 @@
    "op.requestAgent.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.requestAgent.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.requestAgent.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -3300,6 +3741,14 @@
    },
    "op.requestAgent.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "op.requestAgent.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.requestAgent.parameter.agent": {
     "type": "string",
@@ -3324,6 +3773,9 @@
    "op.getAgentRequest.404": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.getAgentRequest.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getAgentRequest.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -3335,6 +3787,9 @@
    },
    "op.getAgentRequest.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.getAgentRequest.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.getAgentRequest.parameter.request": {
     "$ref": "#/$defs/common.Id"
@@ -3390,6 +3845,9 @@
    "op.listConversations.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.listConversations.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.listConversations.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -3401,6 +3859,9 @@
    },
    "op.listConversations.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.listConversations.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.listConversations.parameter.before": {
     "$ref": "#/$defs/common.Id"
@@ -3436,6 +3897,9 @@
    "op.startConversation.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.startConversation.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.startConversation.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -3447,6 +3911,9 @@
    },
    "op.startConversation.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.startConversation.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "k05-assistant.ConversationWithTurns": {
     "allOf": [
@@ -3740,6 +4207,9 @@
    "op.getConversation.404": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.getConversation.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getConversation.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -3751,6 +4221,9 @@
    },
    "op.getConversation.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.getConversation.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.getConversation.parameter.conversation": {
     "$ref": "#/$defs/common.Id"
@@ -3767,6 +4240,9 @@
    "op.deleteConversation.404": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.deleteConversation.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.deleteConversation.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -3778,6 +4254,9 @@
    },
    "op.deleteConversation.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteConversation.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.deleteConversation.parameter.conversation": {
     "$ref": "#/$defs/common.Id"
@@ -3886,6 +4365,9 @@
    "op.ask.503": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.ask.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
+   },
    "op.ask.parameter.conversation": {
     "$ref": "#/$defs/common.Id"
    },
@@ -3926,6 +4408,9 @@
    "op.giveFeedback.404": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.giveFeedback.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.giveFeedback.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -3937,6 +4422,9 @@
    },
    "op.giveFeedback.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.giveFeedback.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.giveFeedback.parameter.answer": {
     "$ref": "#/$defs/common.Id"
@@ -4329,6 +4817,9 @@
    "op.search.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.search.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.search.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -4340,6 +4831,9 @@
    },
    "op.search.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.search.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.cite.200": {
     "$ref": "#/$defs/k09-retrieval.Evidence"
@@ -4356,6 +4850,9 @@
    "op.cite.404": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.cite.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.cite.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -4367,6 +4864,9 @@
    },
    "op.cite.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.cite.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.cite.parameter.passage": {
     "$ref": "#/$defs/common.Id"
@@ -4565,11 +5065,6 @@
      "unattended"
     ]
    },
-   "common.Area": {
-    "description": "ID of an area within the installation (I-15).",
-    "type": "string",
-    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
-   },
    "k02-identity.RevocationReason": {
     "type": "string",
     "enum": [
@@ -4599,6 +5094,9 @@
    "op.myDelegations.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.myDelegations.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.myDelegations.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -4610,6 +5108,9 @@
    },
    "op.myDelegations.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.myDelegations.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.delegate.request": {
     "$ref": "#/$defs/k02-identity.DelegationNew"
@@ -4626,6 +5127,9 @@
    "op.delegate.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.delegate.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.delegate.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -4637,6 +5141,9 @@
    },
    "op.delegate.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.delegate.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.delegate.parameter.Idempotency-Key": {
     "type": "string",
@@ -4651,6 +5158,9 @@
    "op.revokeMyDelegation.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.revokeMyDelegation.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.revokeMyDelegation.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -4662,6 +5172,9 @@
    },
    "op.revokeMyDelegation.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeMyDelegation.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.revokeMyDelegation.parameter.delegation": {
     "$ref": "#/$defs/common.Id"
@@ -4712,6 +5225,9 @@
    "op.reviewMyDelegations.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.reviewMyDelegations.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.reviewMyDelegations.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -4723,6 +5239,9 @@
    },
    "op.reviewMyDelegations.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewMyDelegations.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.reviewMyDelegations.parameter.Idempotency-Key": {
     "type": "string",
@@ -4863,6 +5382,9 @@
    "op.myBudgets.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.myBudgets.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.myBudgets.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -4874,6 +5396,9 @@
    },
    "op.myBudgets.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.myBudgets.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "k01-api.MessageList": {
     "type": "object",
@@ -5036,6 +5561,9 @@
    "op.myMessages.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.myMessages.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.myMessages.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -5047,6 +5575,9 @@
    },
    "op.myMessages.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.myMessages.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.myMessages.parameter.language": {
     "type": "string",
@@ -5088,6 +5619,9 @@
    "op.seenMessages.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.seenMessages.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.seenMessages.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -5099,6 +5633,9 @@
    },
    "op.seenMessages.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.seenMessages.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "k17-privacy.RequestList": {
     "type": "object",
@@ -5422,6 +5959,9 @@
    "op.myPrivacyRequests.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.myPrivacyRequests.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.myPrivacyRequests.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -5433,6 +5973,9 @@
    },
    "op.myPrivacyRequests.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.myPrivacyRequests.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.myPrivacyRequests.parameter.after": {
     "$ref": "#/$defs/common.Id"
@@ -5481,6 +6024,9 @@
    "op.privacyRequest.503": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.privacyRequest.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
+   },
    "op.privacyRequest.parameter.Idempotency-Key": {
     "type": "string",
     "maxLength": 128
@@ -5500,6 +6046,9 @@
    "op.getPrivacyRequest.404": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.getPrivacyRequest.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getPrivacyRequest.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -5511,6 +6060,9 @@
    },
    "op.getPrivacyRequest.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyRequest.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.getPrivacyRequest.parameter.request": {
     "$ref": "#/$defs/common.Id"
@@ -5566,6 +6118,9 @@
    "op.getPrivacyExport.503": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.getPrivacyExport.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
+   },
    "op.getPrivacyExport.parameter.request": {
     "$ref": "#/$defs/common.Id"
    },
@@ -5606,6 +6161,9 @@
    },
    "op.getPrivacyProof.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyProof.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.getPrivacyProof.parameter.request": {
     "$ref": "#/$defs/common.Id"
@@ -5763,6 +6321,9 @@
    "op.myMemory.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.myMemory.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.myMemory.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -5774,6 +6335,9 @@
    },
    "op.myMemory.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.myMemory.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "k12-experience.Instruction": {
     "type": "object",
@@ -5855,6 +6419,9 @@
    "op.remember.503": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.remember.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
+   },
    "op.remember.parameter.Idempotency-Key": {
     "type": "string",
     "maxLength": 128
@@ -5871,6 +6438,9 @@
    "op.forget.404": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.forget.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.forget.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -5882,6 +6452,9 @@
    },
    "op.forget.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.forget.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.forget.parameter.entry": {
     "$ref": "#/$defs/common.Id"
@@ -5917,6 +6490,9 @@
    "op.changeMemory.404": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.changeMemory.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.changeMemory.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -5928,6 +6504,9 @@
    },
    "op.changeMemory.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeMemory.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.changeMemory.parameter.entry": {
     "$ref": "#/$defs/common.Id"
@@ -6064,6 +6643,9 @@
    "op.listUnresolved.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.listUnresolved.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.listUnresolved.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -6075,6 +6657,9 @@
    },
    "op.listUnresolved.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.listUnresolved.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.getExecution.200": {
     "$ref": "#/$defs/k11-action.Execution"
@@ -6091,6 +6676,9 @@
    "op.getExecution.404": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.getExecution.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getExecution.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -6102,6 +6690,9 @@
    },
    "op.getExecution.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.getExecution.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.getExecution.parameter.execution": {
     "$ref": "#/$defs/common.Id"
@@ -6171,6 +6762,9 @@
    },
    "op.resolveExecution.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.resolveExecution.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.resolveExecution.parameter.execution": {
     "$ref": "#/$defs/common.Id"
@@ -6292,6 +6886,9 @@
    },
    "op.reportBehaviour.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.reportBehaviour.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.reportBehaviour.parameter.Idempotency-Key": {
     "type": "string",
@@ -6532,6 +7129,9 @@
    "op.listIncidents.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.listIncidents.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.listIncidents.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -6543,6 +7143,9 @@
    },
    "op.listIncidents.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.listIncidents.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.listIncidents.parameter.state": {
     "$ref": "#/$defs/k21-incidents.IncidentState"
@@ -6672,6 +7275,9 @@
    "op.getIncident.404": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.getIncident.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getIncident.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -6683,6 +7289,9 @@
    },
    "op.getIncident.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.getIncident.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.getIncident.parameter.incident": {
     "$ref": "#/$defs/common.Id"
@@ -6764,6 +7373,9 @@
    "op.updateIncident.503": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.updateIncident.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
+   },
    "op.updateIncident.parameter.incident": {
     "$ref": "#/$defs/common.Id"
    },
@@ -6800,6 +7412,9 @@
    },
    "op.revalidateIncident.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.revalidateIncident.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.revalidateIncident.parameter.incident": {
     "$ref": "#/$defs/common.Id"
@@ -6876,6 +7491,9 @@
    "op.listObligations.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.listObligations.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.listObligations.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -6887,6 +7505,9 @@
    },
    "op.listObligations.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.listObligations.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.listObligations.parameter.state": {
     "type": "string",
@@ -7023,6 +7644,9 @@
    "op.myAssistant.404": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.myAssistant.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.myAssistant.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -7034,6 +7658,9 @@
    },
    "op.myAssistant.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.myAssistant.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.activateMyAssistant.request": {
     "type": "object",
@@ -7057,6 +7684,9 @@
    "op.activateMyAssistant.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.activateMyAssistant.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.activateMyAssistant.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -7068,6 +7698,9 @@
    },
    "op.activateMyAssistant.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.activateMyAssistant.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.activateMyAssistant.parameter.Idempotency-Key": {
     "type": "string",
@@ -7291,6 +7924,9 @@
    "op.startTask.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.startTask.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.startTask.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -7302,6 +7938,9 @@
    },
    "op.startTask.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.startTask.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.startTask.parameter.Idempotency-Key": {
     "type": "string",
@@ -7663,6 +8302,9 @@
    "op.getTask.404": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.getTask.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getTask.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -7674,6 +8316,9 @@
    },
    "op.getTask.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.getTask.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.getTask.parameter.session": {
     "$ref": "#/$defs/common.Id"
@@ -7714,6 +8359,9 @@
    },
    "op.continueTask.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.continueTask.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.continueTask.parameter.session": {
     "$ref": "#/$defs/common.Id"
@@ -7982,6 +8630,9 @@
    "op.myReferrals.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.myReferrals.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.myReferrals.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -7993,6 +8644,9 @@
    },
    "op.myReferrals.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.myReferrals.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.decideMyReferral.request": {
     "type": "object",
@@ -8045,6 +8699,9 @@
    },
    "op.decideMyReferral.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideMyReferral.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.decideMyReferral.parameter.referral": {
     "$ref": "#/$defs/common.Id"
@@ -8312,6 +8969,9 @@
    "op.myStandingOrders.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.myStandingOrders.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.myStandingOrders.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -8323,6 +8983,9 @@
    },
    "op.myStandingOrders.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.myStandingOrders.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "k02-identity.StandingOrderNew": {
     "type": "object",
@@ -8379,6 +9042,9 @@
    "op.signStandingOrder.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.signStandingOrder.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.signStandingOrder.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -8390,6 +9056,9 @@
    },
    "op.signStandingOrder.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.signStandingOrder.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.signStandingOrder.parameter.Idempotency-Key": {
     "type": "string",
@@ -8404,6 +9073,9 @@
    "op.revokeStandingOrder.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.revokeStandingOrder.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.revokeStandingOrder.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -8415,6 +9087,9 @@
    },
    "op.revokeStandingOrder.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeStandingOrder.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.revokeStandingOrder.parameter.order": {
     "$ref": "#/$defs/common.Id"
@@ -8521,6 +9196,9 @@
    "op.enrolOrderKey.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.enrolOrderKey.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.enrolOrderKey.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -8532,6 +9210,9 @@
    },
    "op.enrolOrderKey.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.enrolOrderKey.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.enrolOrderKey.parameter.Idempotency-Key": {
     "type": "string",
@@ -8546,6 +9227,9 @@
    "op.revokeOrderKey.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.revokeOrderKey.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.revokeOrderKey.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -8557,6 +9241,9 @@
    },
    "op.revokeOrderKey.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeOrderKey.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "k01-api.InboundRequest": {
     "type": "object",
@@ -8618,6 +9305,9 @@
    "op.myInbox.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.myInbox.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.myInbox.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -8629,6 +9319,9 @@
    },
    "op.myInbox.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.myInbox.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.decideInboundRequest.request": {
     "type": "object",
@@ -8654,6 +9347,9 @@
    "op.decideInboundRequest.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.decideInboundRequest.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.decideInboundRequest.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -8665,6 +9361,9 @@
    },
    "op.decideInboundRequest.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideInboundRequest.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.decideInboundRequest.parameter.request": {
     "$ref": "#/$defs/common.Id"
@@ -8720,6 +9419,9 @@
    "op.myAgentActivity.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.myAgentActivity.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.myAgentActivity.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -8731,6 +9433,9 @@
    },
    "op.myAgentActivity.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.myAgentActivity.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.myAgentActivity.parameter.since": {
     "$ref": "#/$defs/common.Timestamp"
@@ -8796,6 +9501,9 @@
    "op.agentDirectory.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.agentDirectory.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.agentDirectory.429": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -8807,6 +9515,9 @@
    },
    "op.agentDirectory.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.agentDirectory.parameter.Mycelvion-Area": {
+    "$ref": "#/$defs/common.Area"
    },
    "op.agentDirectory.parameter.q": {
     "type": "string",

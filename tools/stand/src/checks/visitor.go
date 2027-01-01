@@ -16,6 +16,9 @@ import (
 // proofHeader carries the proof that a request comes from the application (contract k01.web.v1).
 const proofHeader = "Mycelvion-CSRF"
 
+// areaHeader has the area for which the application means a request (contract k01.api.v1).
+const areaHeader = "Mycelvion-Area"
+
 // visitor is a person with a browser in which the application is open.
 type visitor struct {
 	browser   *outside.Browser
@@ -24,6 +27,8 @@ type visitor struct {
 	page string
 	// proof shows K01 that a request comes from the application; it is empty before the sign-in.
 	proof string
+	// area is the one in which the person works.
+	area string
 }
 
 // wish is one request of the application.
@@ -81,6 +86,9 @@ func (v *visitor) sends(ctx context.Context, what wish) (*http.Response, *contra
 	}
 	home := "https://" + outside.PlatformHost
 	header := http.Header{"Sec-Fetch-Site": {"same-origin"}}
+	if what.contract == peopleAPI {
+		header.Set(areaHeader, v.area)
+	}
 	if operation.Method != http.MethodGet {
 		header.Set("Origin", home)
 		header.Set(proofHeader, v.proof)

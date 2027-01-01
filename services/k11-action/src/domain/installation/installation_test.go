@@ -46,6 +46,9 @@ func TestWhatDoesNotFitTogetherIsRefused(t *testing.T) {
 		"a target without an area": {
 			relay, []Target{{Name: "smtp:mailbox/invoices", Tool: "mail-gateway"}}, "area",
 		},
+		"a resource that no action can name": {
+			relay, []Target{{Name: "files:n", Tool: "mail-gateway", Area: "finance", Resource: "Bu\u0308ro"}}, "NFC",
+		},
 		"an own target with an area": {
 			relay, []Target{{Name: "smtp:mailbox/self", Tool: "mail-gateway", Area: "finance"}}, "area",
 		},
