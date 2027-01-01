@@ -127,7 +127,7 @@ export class K01 {
       refuse(response, this.failing.get(operation.id));
     } else if (operation.security.length > 0 && !this.#knows(request)) {
       this.#isGone ||= operation.id === "signOut";
-      refuse(response, "forbidden.signed_out");
+      refuse(response, this.losing.has(operation.id) ? undefined : "forbidden.signed_out");
     } else {
       this.#checkProof(operation, request);
       if (operation.request === null) {
