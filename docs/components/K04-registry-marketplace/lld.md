@@ -67,7 +67,7 @@ The contract [`k04.manifest.v1`](../../../contracts/k04-manifest.schema.yaml) ha
 - A reading operation changes nothing in the target. Whatever does is an action type and goes through a declaration to K11.
 - Names are those of the tool itself, for an MCP server the names of its tools. Two reading operations of a tool never have the same name.
 - The schema of the parameters is complete in itself. `$ref` leads only to its own parts, and it has none of the names with which a schema points elsewhere (`$schema`, `$id`, `$anchor`, `$dynamicRef`, `$dynamicAnchor`, `$recursiveRef`, `$vocabulary`). Schemas of MCP servers often have `$schema`; whoever takes one over takes it out. It allows no parameters that it does not name.
-- A model gets these texts with every question. So a tool has at most 50 reading operations, a schema at most 8 KiB and all of them together 64 KiB, as canonical JSON.
+- A model gets these texts with every question. So a tool has at most 50 reading operations, a schema at most 8 KiB and all operations together at most 64 KiB, as canonical JSON.
 
 K04 refuses everything else with `k04.invalid.manifest`. What the schema of the contract cannot say, it checks itself and names the operation.
 
