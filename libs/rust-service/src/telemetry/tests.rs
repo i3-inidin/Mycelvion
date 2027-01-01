@@ -126,7 +126,7 @@ async fn measurements_carry_their_name_and_values() {
         r#""mycelvion.k05.thinking""#,
         r#""count":"1""#,
         r#""sum":0.2"#,
-        r#""bucketCounts":["0","0","0","0","0","1","0""#,
+        r#""bucketCounts":["0","0","0","0","0","0","0","0","1","0""#,
         r#""mycelvion.k05.tasks""#,
     ];
     contains(&messages["/v1/metrics"], &expected);

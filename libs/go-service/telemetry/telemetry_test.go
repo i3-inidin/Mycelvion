@@ -59,7 +59,8 @@ func TestMeasurementsCarryTheirNameAndValues(t *testing.T) {
 	contains(t, send(t, reporter, nil)["/v1/metrics"],
 		`{"key":"service.name","value":{"stringValue":"k05-assistant"}}`, `"mycelvion.k05.actions.executed"`,
 		`"asInt":"3"`, `{"key":"tool","value":{"stringValue":"mail"}}`, `"mycelvion.k05.waiting"`, `"asDouble":7`,
-		`"mycelvion.k05.thinking"`, `"count":"1"`, `"sum":0.2`, `"bucketCounts":["0","0","0","0","0","1","0"`)
+		`"mycelvion.k05.thinking"`, `"count":"1"`, `"sum":0.2`,
+		`"bucketCounts":["0","0","0","0","0","0","0","0","1","0"`)
 }
 
 func TestNobodyRepeatsAnOldLevel(t *testing.T) {

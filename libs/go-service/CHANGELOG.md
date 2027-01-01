@@ -58,6 +58,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - What net/http says about a connection is a log line with a fixed text and the cause as its error.
 - A stream that fails ends with the event `error` of its contract, evidenced and logged like a refused call, and the client passes it on as an error of the provider. When the operation has a form of its own for problems, the event has it too.
 - A halt ends running streams, and with `WhileOpen` any other long work.
+- Times are sorted into three ranges more, with the limits 15, 20 and 30 ms, so that K15 can tell whether decisions keep their targets. A timer has 22 series instead of 19 for every combination of values.
 
 ### Fixed
 
