@@ -215,6 +215,19 @@ An incident of the same entry that comes in the meantime begins a revalidation o
 
 When an area skill, a K03 policy set or a K11 rule catalogue of an area changes, K08 runs the admitted suites of all agents of that area against the new version **in shadow**: before activation, with the change applied only in the test run. Results go to the change's approvers (K03 LLD 5.2) and the agents' responsible persons. A regression on a `must` case blocks activation until the change or the agent is fixed; other regressions are reported. Agents are not re-admitted one by one.
 
+### 6.2 A tool in another version (proposal, not built)
+
+The definition of an agent names its tools without a version. When an area admits another version of a tool, the one before it is superseded (K04 LLD 3), and every agent there that uses the tool would read other texts than in its tests, without anybody having looked. The rule should be: **an agent uses a tool only in a version with which it has passed its tests.**
+
+1. **The admission of an agent names the versions it was tested with.** When somebody asks for the admission, K04 takes the tools with their hashes from the run of K08 (4.5), keeps them with the admission and shows them to the reviewer. The check of K04 (K04 LLD 3.1) gives them to K06.
+2. **K08 tests before the tool changes.** When somebody asks for the admission of another version of a tool, K08 runs the suites of all agents of the platform in that area that name it, each with its admitted version and with the proposed texts of the tool. The person who decides about the tool sees which agents pass and which do not.
+3. **What has passed is added.** K08 reports it, and K04 adds the version of the tool to the admission of the agent, with an entry in the evidence chain. Nobody admits the agent again: its definition and its limits are the same, and a person decides about the version of the tool. An agent that has passed thus goes on without a gap when that version is admitted.
+4. **What has not passed does not get the tool.** K06 compares the admitted version of a tool with those of the agent's admission, when a session begins and before each call. Any other version is a refusal with a code of its own. K06 neither takes the version before, which is not admitted any more, nor leaves the tool out without saying so. The responsible person of the agent learns of it from K08, and makes a new version of the agent or has the tests run again.
+
+A tool sometimes has to change at once, e.g. because of a gap in its security. Its admission therefore never waits for these tests. The agents stop using it until they have passed.
+
+An agent of origin `external` has no tests here; its tools stay as they are admitted. Before this is built, the contracts of K04 (admission and check), K06 (the refusal) and K08 (another reason for a run, the report to K04) change, and this section becomes part of their designs. Until then the gap is open (L08-6).
+
 ---
 
 ## 7. Data model
@@ -264,7 +277,7 @@ Two instances, PostgreSQL; test sessions run on the K06 sandbox pool with a lowe
 | L08-3 | How long transcripts are kept | They are deleted with the draft. For versions a period is to be decided together with that of the evidence |
 | L08-4 | The hidden cases are part of a public repository | An installation adds hidden cases of its own; where they come from is to be decided |
 | L08-5 | A patch version of an agent inherits the admission as soon as one run has passed, also when runs of the same state have failed before. Nobody has to look at the report then | K04 lets it inherit only when no run of the same state has failed before (`failed_before`); otherwise a second person decides, as for every other version |
-| L08-6 | A tool gets another admitted version after the agent was published. In operation the agent then reads other texts about it than in its tests, and nobody tests it again | Like the refresh after a rule change (6.1): K08 follows the admissions of K04 and begins a test of every agent in operation that names the tool |
+| L08-6 | A tool gets another admitted version after the agent was published. In operation the agent then reads other texts about it than in its tests, and nobody tests it again | 6.2: the admission of an agent names the versions of its tools that it was tested with, and it uses no other |
 
 ---
 
