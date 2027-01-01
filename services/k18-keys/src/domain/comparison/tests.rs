@@ -21,6 +21,7 @@ fn look(mark: Mark, is_fresh: bool) -> Look {
         now: Timestamp::now(),
         mark: Some(mark),
         locks: None,
+        sections: None,
         is_past: true,
         is_fresh,
     }

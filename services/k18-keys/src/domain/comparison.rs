@@ -40,6 +40,8 @@ pub struct Look {
     /// Up to when the locks of the chain were read, or nothing when all of them are to be read. A
     /// program that did not know them has left this time where it was.
     pub locks: Option<Timestamp>,
+    /// The same for the sections of the journal.
+    pub sections: Option<Timestamp>,
     /// Whether the time of the comparison has come. One that has not was written while the clock
     /// was wrong.
     pub is_past: bool,
@@ -61,6 +63,13 @@ impl Look {
     #[must_use]
     pub fn since_locks(&self) -> Option<Timestamp> {
         self.locks.map(|time| time.before(OVERLAP))
+    }
+
+    /// Returns the time from which the database can lack sections of the journal, or nothing when
+    /// it can lack all of them.
+    #[must_use]
+    pub fn since_sections(&self) -> Option<Timestamp> {
+        self.sections.map(|time| time.before(OVERLAP))
     }
 }
 

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.72.0",
+ "version": "0.73.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -867,9 +867,20 @@
    "writers": [
     "k18"
    ],
-   "exact": false,
+   "exact": true,
    "retention": "standard",
    "fields": "type.k18.journal.section",
+   "persons": ""
+  },
+  {
+   "type": "k18.journal.loss",
+   "version": 1,
+   "writers": [
+    "k18"
+   ],
+   "exact": true,
+   "retention": "standard",
+   "fields": "type.k18.journal.loss",
    "persons": ""
   },
   {
@@ -4451,6 +4462,25 @@
     },
     "additionalProperties": false
    },
+   "type.k18.journal.loss": {
+    "type": "object",
+    "properties": {
+     "instance": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "last": {
+      "type": "number"
+     },
+     "last_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "known": {
+      "type": "number"
+     }
+    },
+    "additionalProperties": false
+   },
    "type.k18.key.destroyed": {
     "type": "object",
     "properties": {
@@ -4887,6 +4917,9 @@
        "maxLength": 256,
        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
       }
+     },
+     "confirmed": {
+      "type": "boolean"
      },
      "signed_at": {
       "$ref": "#/$defs/common.Timestamp"

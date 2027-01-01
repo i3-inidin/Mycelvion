@@ -32,6 +32,7 @@ stand [flags] check outages  checks what happens while a part of the platform is
 stand [flags] check halts    measures how long a halt takes to stop every unit
 stand [flags] check revocations  measures how long somebody goes on who has lost the platform
 stand [flags] check locked   checks that the evidence chain goes on after a halt of its key for checkpoints
+stand [flags] check restore  puts a backup back and looks at what is left of what happened after it
 stand [flags] report         shows the state and the last messages of all containers
 stand [flags] stop           ends all units and deletes what they stored
 
@@ -89,6 +90,9 @@ func run(ctx context.Context, arguments []string) error {
 		}
 		return stand.Start(ctx)
 	case "check":
+		if err := stand.Usable(); err != nil {
+			return err
+		}
 		return check(ctx, flags.Arg(1), stand, units)
 	case "report":
 		return stand.Report(ctx)
@@ -137,6 +141,8 @@ func checked(
 		return checks.Locked(ctx, stand, units)
 	case "revocations":
 		return checks.Revocations(ctx, stand, units)
+	case "restore":
+		return checks.Restore(ctx, stand, units)
 	default:
 		return fmt.Errorf("unknown check %q", name)
 	}

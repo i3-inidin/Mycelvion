@@ -14,10 +14,11 @@ use k18_keys::domain::evidence::Evidence;
 use k18_keys::domain::journal::{Journal, JournalRef, Record};
 use k18_keys::domain::keys::{KeyVersion, Kind};
 use k18_keys::domain::lock_list::Lock;
-use k18_keys::domain::sections::Section;
+use k18_keys::domain::sections::{Loss, Proven as Known, Section};
 use k18_keys::domain::store::{Created, Input, KeyStore};
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::{Catalogue, Problem};
+use mycelvion_service::local_installation::catalogue;
 use mycelvion_wire::{EvidenceRef, Hash, Id, KeyRef, Timestamp};
 use zeroize::Zeroizing;
 
@@ -157,6 +158,8 @@ pub struct Taken {
     pub is_away: Mutex<bool>,
     /// The sections that it has.
     pub sections: Mutex<Vec<Section>>,
+    /// The losses that it has.
+    pub lost: Mutex<Vec<Loss>>,
     /// The destructions that it has.
     pub destroyed: Mutex<Vec<Destruction>>,
     /// The locks that it has.
@@ -168,6 +171,11 @@ pub struct Taken {
 }
 
 impl Taken {
+    /// Reports whether it answers, and with nothing that K18 cannot use.
+    pub fn answers(&self) -> bool {
+        !*self.is_away.lock().unwrap() && self.nameless.lock().unwrap().is_empty()
+    }
+
     /// Adds an entry and returns its place.
     fn add<T: Clone>(
         &self,
@@ -183,12 +191,70 @@ impl Taken {
         let sequence = u64::try_from(entries.len()).unwrap();
         Ok(EvidenceRef { sequence, hash })
     }
+
+    /// Returns what it has of a kind with the places, unless it is away.
+    fn list<T: Clone>(
+        &self,
+        entries: &Mutex<Vec<T>>,
+        hash: impl Fn(&T) -> Hash,
+    ) -> Result<Vec<(T, EvidenceRef)>, Refusal> {
+        if *self.is_away.lock().unwrap() {
+            return Err(Refusal::Problem(problem("halted.provider")));
+        }
+        let entries = entries.lock().unwrap();
+        let places = (1..).zip(entries.iter()).map(|(sequence, entry)| {
+            let hash = hash(entry);
+            (entry.clone(), EvidenceRef { sequence, hash })
+        });
+        Ok(places.collect())
+    }
+}
+
+/// Returns the hash that stands for a loss here.
+fn hash_of(loss: &Loss) -> Hash {
+    Hash::sha256(loss.instance.as_bytes())
 }
 
 impl Evidence for Taken {
     fn take_over<'a>(&'a self, section: &'a Section) -> Pending<'a, Result<EvidenceRef, Refusal>> {
+        let beginning = |section: &Section| {
+            let content = &section.content;
+            (content.instance.clone(), content.from)
+        };
+        let sections = self.sections.lock().unwrap().clone();
+        let same = |one: &&Section| beginning(one) == beginning(section);
+        let known = sections.iter().find(same);
+        if known.is_some_and(|one| one.id != section.id) {
+            let other = catalogue("k13").unwrap().problem("conflict.idempotency");
+            return Box::pin(ready(Err(Refusal::Problem(other))));
+        }
         let hash = section.content.last_hash.clone();
         Box::pin(ready(self.add(&self.sections, section, hash)))
+    }
+
+    fn sections(&self, since: Option<Timestamp>) -> Pending<'_, Result<Vec<Known>, Refusal>> {
+        let sections = self.list(&self.sections, |section| section.content.last_hash.clone());
+        let sections: Result<Vec<Known>, _> = sections.map(|sections| {
+            let asked = |section: &Section| since.is_none_or(|since| section.time >= since);
+            let sections = sections.into_iter().filter(|(section, _)| asked(section));
+            let known = sections.map(|(section, place)| Known {
+                content: section.content,
+                place,
+            });
+            known.collect()
+        });
+        Box::pin(ready(sections))
+    }
+
+    fn lost<'a>(&'a self, loss: &'a Loss) -> Pending<'a, Result<EvidenceRef, Refusal>> {
+        Box::pin(ready(self.add(&self.lost, loss, hash_of(loss))))
+    }
+
+    fn losses(
+        &self,
+        _: Option<Timestamp>,
+    ) -> Pending<'_, Result<Vec<(Loss, EvidenceRef)>, Refusal>> {
+        Box::pin(ready(self.list(&self.lost, hash_of)))
     }
 
     fn destroyed<'a>(

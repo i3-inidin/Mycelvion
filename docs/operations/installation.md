@@ -127,6 +127,6 @@ A unit that stood still for more than 24 hours, or whose certificate was revoked
 
 - Delegations and standing orders are off until the area's autonomy policy allows them (K02 LLD 7.3).
 - Switchable features (people-related agents, manager absence view, outward-facing agents and their parts) are off until a member of `feature-admins` activates them per area (ADR-0028). A new area starts with all of them off.
-- Updates follow K18 LLD 6.1; backups K18 LLD 6.2.
+- Updates follow K18 LLD 6.1; backups K18 LLD 6.2. What to do with a backup is in [Restore from a backup](restore.md); its section 1 has to be set up before the first day of work.
 - Re-run the readiness check after every IdP or Microsoft 365 change.
 - **After a halt of the key `k13.checkpoint`** the evidence chain goes on by itself: K18 locks the key for good and makes a new one, and K13 signs with it as soon as K18 has confirmed the last checkpoint by the old one (K13 LLD 4.1). Only when K18 has no record of that, for example after a restore of its database, K13 halts with `checkpoint_key` ([README of k13-checkpoint](../../services/k13-checkpoint/README.md#operations)).

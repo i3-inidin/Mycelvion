@@ -73,6 +73,7 @@ func (p *Provider) Finish(ctx context.Context, back Return) (*Step, error) {
 		err = p.refuse(ctx, outcome, refusal)
 	}
 	if err != nil {
+		p.troubles.note(step, err)
 		return p.end(step, request, err)
 	}
 	code := rand.Text()

@@ -16,7 +16,7 @@ pub use journal::Entries;
 use crate::domain::Refusal;
 
 /// The steps of the schema in their order. One that has run anywhere never changes.
-pub const STEPS: [Step; 7] = [
+pub const STEPS: [Step; 8] = [
     (
         "0001_keys.sql",
         include_str!("database/migrations/0001_keys.sql"),
@@ -44,6 +44,10 @@ pub const STEPS: [Step; 7] = [
     (
         "0007_signatures.sql",
         include_str!("database/migrations/0007_signatures.sql"),
+    ),
+    (
+        "0008_removed.sql",
+        include_str!("database/migrations/0008_removed.sql"),
     ),
 ];
 
