@@ -85,7 +85,7 @@ func TestInstancesLost(t *testing.T) {
 	c.network.Cut("k03", true)
 	for _, name := range names {
 		c.network.Vanish(name)
-		c.reaches(crossings, "tool/"+name)
+		c.reaches(crossings, "tool-"+name)
 		c.stop(name)
 		c.volumes[name] = t.TempDir()
 		c.start(name, nil)
@@ -106,7 +106,7 @@ func TestInstanceCutOff(t *testing.T) {
 	c.unharmed(crossings)
 	for _, name := range names {
 		c.network.Cut(name, true)
-		c.reaches(crossings, "tool/"+name)
+		c.reaches(crossings, "tool-"+name)
 		c.blind(name)
 		c.network.Cut(name, false)
 		c.ready(name)

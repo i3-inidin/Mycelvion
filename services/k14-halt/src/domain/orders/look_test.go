@@ -106,7 +106,7 @@ func TestList(t *testing.T) {
 	for number := range portion + 10 {
 		f.halted(cleo, halts.Tool, fmt.Sprintf("tool-%d", number))
 	}
-	newest := fmt.Sprintf("tool/tool/%d", portion+9)
+	newest := fmt.Sprintf("tool/tool-%d", portion+9)
 	if found, err := f.list(anna, Page{Limit: 3}); err != nil || len(found) != 3 || !found[newest] {
 		t.Errorf("%v, %v without %s", found, err, newest)
 	}
@@ -139,7 +139,7 @@ func TestPages(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if want := []string{"tool/4", "tool/3", "tool/2", "tool/1", "tool/0"}; !slices.Equal(seen, want) {
+	if want := []string{"tool-4", "tool-3", "tool-2", "tool-1", "tool-0"}; !slices.Equal(seen, want) {
 		t.Errorf("pages %v", seen)
 	}
 	if left, err := f.List(ctx, call, page); err != nil || len(left) != 0 {
