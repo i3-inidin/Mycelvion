@@ -33,7 +33,7 @@ type Node struct {
 func New() *Node {
 	made := &Node{term: 1, changed: make(chan struct{})}
 	made.book.Apply(halts.Command{
-		At: wire.Now(), Found: &halts.Found{ID: wire.NewID(), Origin: Origin()},
+		At: wire.Now(), Form: halts.Form, Found: &halts.Found{ID: wire.NewID(), Origin: Origin()},
 	})
 	return made
 }
@@ -83,7 +83,7 @@ func (n *Node) Propose(_ context.Context, command halts.Command) (halts.Outcome,
 		return halts.Outcome{}, halts.ErrNoMajority
 	}
 	n.commands++
-	command.At = wire.Now()
+	command.At, command.Form = wire.Now(), halts.Form
 	outcome := n.book.Apply(command)
 	close(n.changed)
 	n.changed = make(chan struct{})
@@ -113,7 +113,7 @@ func (n *Node) Order(t *testing.T, scope halts.Scope, target string) halts.Halt 
 // Confirm lets another person confirm a halt of the installation.
 func (n *Node) Confirm(t *testing.T, id wire.ID) halts.Halt {
 	t.Helper()
-	return n.carryOut(t, halts.Command{Confirm: &halts.Confirm{Halt: id, Cause: cause(another)}})
+	return n.carryOut(t, confirm(n.Halt(id)))
 }
 
 // Release lets a person release a halt. Its observation begins, unless a second person has to agree.
@@ -131,10 +131,15 @@ func order(scope halts.Scope, target string) halts.Command {
 	}}
 }
 
+// confirm is the consent of the second person to a halt.
+func confirm(halt halts.Halt) halts.Command {
+	return halts.Command{Confirm: &halts.Confirm{Halt: halt.ID, Revision: halt.Revision, Cause: cause(another)}}
+}
+
 // approve is somebody's consent to the release of a halt. The last one has a signed statement.
 func approve(halt halts.Halt, author wire.Pseudonym, minutes int, at wire.Timestamp) halts.Command {
 	consent := &halts.Approve{
-		Halt: halt.ID, Before: halt.Approvals(), Minutes: minutes, Cause: cause(author),
+		Halt: halt.ID, Revision: halt.Revision, Before: halt.Approvals(), Minutes: minutes, Cause: cause(author),
 		Approval: halts.Approval{Author: author, Justification: "it works", Approved: at},
 	}
 	if len(consent.Before)+1 == halt.Consents() {

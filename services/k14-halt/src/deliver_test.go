@@ -54,8 +54,8 @@ func TestJournal(t *testing.T) {
 		Follows: []transport.Follow{{Provider: signals.QualityEvents, Subject: signals.Findings}},
 	})
 	i := startWith(t, kernel, carrier.Settings())
-	first := i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail-gateway"), "active").ID
-	i.expect(bert, "releaseHalt", first, consent, "observation")
+	first := i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail-gateway"), "active")
+	i.expect(bert, "releaseHalt", first.ID, consent(first), "observation")
 	i.chained("k14.halt active "+string(anna), "k14.release observation "+string(bert))
 	i.eventually("both events are on the transport", func() (bool, any) {
 		stored := carrier.Stored(t, "k14")

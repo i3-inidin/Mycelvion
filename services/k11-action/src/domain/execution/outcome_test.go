@@ -128,8 +128,8 @@ func TestTheAnswerOfTheToolIsTheOutcome(t *testing.T) {
 			}
 			end := made.End()
 			wanted := declaration.End{
-				Result: declaration.Result(made.State), Reason: made.Reason, Params: w.declared.Params,
-				Repeatable: each.repeatable,
+				Result: declaration.Result(made.State), Reason: made.Reason, Repeatable: each.repeatable,
+				Action: "mail.send", Tool: "mail-gateway@1.4.0", Params: w.declared.Params,
 			}
 			if end != wanted {
 				t.Errorf("the attempt ends with %+v instead of %+v", end, wanted)
@@ -138,6 +138,25 @@ func TestTheAnswerOfTheToolIsTheOutcome(t *testing.T) {
 				t.Errorf("counts %t, keeps %s", made.Counts(), made.Parameters)
 			}
 		})
+	}
+}
+
+// The tool takes both attempts for one action, so a second one that did nothing says nothing about the first.
+func TestASecondAttemptSaysNothingAboutTheFirst(t *testing.T) {
+	const lost = execution.Unresolved
+	for state, doubted := range map[execution.State]bool{
+		execution.Done: false, lost: false, execution.Failed: true, execution.Blocked: true,
+	} {
+		stored := execution.Execution{State: state, Guarantee: installation.Idempotent}
+		stored.Declared.Attempt.Number = 2
+		made := stored.Following()
+		if (made.State == lost) != (state != execution.Done) || made.Doubted != doubted || made.End().Repeatable {
+			t.Errorf("%s becomes %+v", state, made)
+		}
+		// K16 has counted the first attempt already.
+		if made.Counts() == doubted {
+			t.Errorf("%s counts: %t", state, made.Counts())
+		}
 	}
 }
 

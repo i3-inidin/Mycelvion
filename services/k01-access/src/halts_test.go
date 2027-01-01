@@ -162,6 +162,7 @@ func TestARefusalOfK14SaysWhatHoldsNow(t *testing.T) {
 		"unavailable.deadline":  {http.StatusServiceUnavailable, "k01.halted.halt_state"},
 		"conflict.same_person":  {http.StatusConflict, "k01.conflict.same_person"},
 		"conflict.halt_state":   {http.StatusConflict, "k01.conflict.halt_state"},
+		"conflict.halt_changed": {http.StatusConflict, "k01.conflict.halt_changed"},
 		"conflict.halt_limit":   {http.StatusConflict, "k01.conflict.halt_limit"},
 		"conflict.idempotency":  {http.StatusConflict, "k01.conflict.idempotency"},
 		"invalid.not_found":     {http.StatusNotFound, "k01.invalid.not_found"},
@@ -184,11 +185,17 @@ func TestARefusalOfK14SaysWhatHoldsNow(t *testing.T) {
 func TestK14GetsOnlyWhatThePersonMeans(t *testing.T) {
 	entrance, proof := signedIn(t, nil)
 	at := "/api/v1/halts/" + string(wire.NewID())
-	response, text := entrance.send(http.MethodPost, at+"/release", `{"justification":"too short"}`, proof...)
-	if response.StatusCode != http.StatusBadRequest {
-		t.Errorf("a release without a reason: status %d, %s", response.StatusCode, text)
+	for body, path := range map[string]string{
+		`{"revision":1,"justification":"too short"}`:          "/release",
+		`{"justification":"The tool is repaired and tested"}`: "/release",
+		`{}`: "/confirmations",
+	} {
+		response, text := entrance.send(http.MethodPost, at+path, body, proof...)
+		if response.StatusCode != http.StatusBadRequest {
+			t.Errorf("%s with %s: status %d, %s", path, body, response.StatusCode, text)
+		}
 	}
-	response, _ = entrance.send(http.MethodPost, at+"/confirmations", "")
+	response, _ := entrance.send(http.MethodPost, at+"/confirmations", `{"revision":1}`)
 	if response.StatusCode != http.StatusForbidden {
 		t.Errorf("a confirmation without the proof of the application: status %d", response.StatusCode)
 	}

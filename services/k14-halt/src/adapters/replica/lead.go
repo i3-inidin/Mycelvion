@@ -114,7 +114,7 @@ func (n *Node) write(ctx context.Context, command halts.Command) (applied, error
 	case command.Found == nil && !n.machine.founded():
 		return applied{}, errNotFormed
 	}
-	command.At = wire.Now()
+	command.At, command.Form = wire.Now(), halts.Form
 	text, err := json.Marshal(&command)
 	if err != nil {
 		return applied{}, fmt.Errorf("encode the command: %w", err)

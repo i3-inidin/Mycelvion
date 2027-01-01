@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/domain/definition"
+	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/domain/refusal"
 )
 
 // acting is the path of K03 on which something is done. Every step of a run is on it.
@@ -82,7 +83,7 @@ func (l *Library) entry(ctx context.Context, by Person, order Order, made *defin
 		return *found, nil
 	}
 	if order.Risk == "" {
-		return Entry{}, Refuse(InvalidRequest, "risk_class: the first version of "+made.Name+" needs one")
+		return Entry{}, refusal.New(refusal.InvalidRequest, "risk_class: the first version of "+made.Name+" needs one")
 	}
 	return l.registry.Register(ctx, order.Key, NewEntry{
 		Name: made.Name, Area: by.Area, Owner: by.ID, Purpose: made.Purpose, Risk: order.Risk,
@@ -96,7 +97,7 @@ func (l *Library) isSame(ctx context.Context, entry Entry, made *definition.Defi
 		return err
 	}
 	if kept.Hash != made.Hash {
-		return Refuse(NotRegistered, "version: "+made.Version+" is registered with another content")
+		return refusal.New(refusal.NotRegistered, "version: "+made.Version+" is registered with another content")
 	}
 	return nil
 }

@@ -381,7 +381,7 @@ With **interactive live retrieval** (On-Behalf-Of), the source has already check
 | Item | Value |
 |---|---|
 | Instances | ≥ 3 (small profile 2), stateless, HPA on CPU and p99 latency |
-| Latency target | Single decision p99 ≤ 5 ms without K13 write, ≤ 15 ms with; batch of 200 items p99 ≤ 20 ms |
+| Latency target | Single decision p99 ≤ 5 ms without K13 write, ≤ 15 ms with; batch of 200 items p99 ≤ 20 ms. Measured so far only on a CI runner, which is not the reference hardware of ADR-0032, E0-9 ([tools/stand](../../../tools/stand/README.md#speed)) |
 | Facts | About principals, agents, delegations and steps: loaded on demand from `k02.identity.v1` `/v1/facts`, cached ≤ 10 s, invalidated by `k02.events.v1` revocations at once |
 | Admissions | Loaded on demand from `k04.registry.v1` `/v1/check`, cached as long as K04 says, ≤ 60 s, invalidated by `k04.admission.changed` at once. A model without a name that K04 could have registered is not admitted |
 | Evidence | Written through K13's gRPC write path; batches of decisions from the same instance are grouped with `WriteBatch` within 5 ms |

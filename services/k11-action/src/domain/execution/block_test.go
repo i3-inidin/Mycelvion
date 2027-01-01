@@ -180,22 +180,24 @@ func TestALateStatementResolvesOnlyWhatNobodyKnows(t *testing.T) {
 	w := newWorld(t)
 	later := noon.Add(time.Hour)
 	const lost = execution.Unresolved
+	alone, followed := execution.Beside{}, execution.Beside{Followed: true}
 	for name, each := range map[string]struct {
 		state    execution.State
 		guardian string
-		followed bool
+		other    execution.Beside
 		wanted   execution.State
 		err      error
 	}{
-		"unresolved":               {lost, "k20-smtp", false, execution.Blocked, nil},
-		"from another guardian":    {lost, "k20-web", false, lost, nil},
-		"after the second attempt": {lost, "k20-smtp", true, lost, execution.ErrFollowed},
-		"done":                     {execution.Done, "k20-smtp", false, execution.Done, execution.ErrContradiction},
-		"refused by the tool":      {execution.Failed, "k20-smtp", false, execution.Failed, execution.ErrContradiction},
-		"blocked already":          {execution.Blocked, "k20-smtp", false, execution.Blocked, nil},
-		"still on its way":         {execution.Sending, "k20-smtp", false, execution.Sending, nil},
-		"resolved by a person":     {"not_executed", "k20-smtp", false, "not_executed", nil},
-		"given up by a person":     {"unknown", "k20-smtp", false, "unknown", nil},
+		"unresolved":               {lost, "k20-smtp", alone, execution.Blocked, nil},
+		"from another guardian":    {lost, "k20-web", alone, lost, nil},
+		"after the second attempt": {lost, "k20-smtp", followed, lost, execution.ErrFollowed},
+		"of the second attempt":    {lost, "k20-smtp", execution.Beside{MayHaveActed: true}, lost, nil},
+		"done":                     {execution.Done, "k20-smtp", alone, execution.Done, execution.ErrContradiction},
+		"refused by the tool":      {execution.Failed, "k20-smtp", alone, execution.Failed, execution.ErrContradiction},
+		"blocked already":          {execution.Blocked, "k20-smtp", alone, execution.Blocked, nil},
+		"still on its way":         {execution.Sending, "k20-smtp", alone, execution.Sending, nil},
+		"resolved by a person":     {"not_executed", "k20-smtp", alone, "not_executed", nil},
+		"given up by a person":     {"unknown", "k20-smtp", alone, "unknown", nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			stored := execution.Execution{
@@ -205,7 +207,7 @@ func TestALateStatementResolvesOnlyWhatNobodyKnows(t *testing.T) {
 			}
 			said := w.stop()
 			said.Guardian = each.guardian
-			made, err := stored.Resolved(said, each.followed, later)
+			made, err := stored.Resolved(said, each.other, later)
 			if made.State != each.wanted || !errors.Is(err, each.err) {
 				t.Fatalf("%s, %v", made.State, err)
 			}
@@ -232,12 +234,22 @@ func TestALateStatementAddsNothing(t *testing.T) {
 			execution.Execution{State: execution.Unresolved, Reason: declaration.Internal, Contradicted: true},
 			execution.ErrContradiction,
 		},
+		"to a second attempt that was not sent": {
+			execution.Execution{State: execution.Unresolved, Reason: declaration.NotExecuted, Doubted: true}, nil,
+		},
+		"to a second attempt that the tool has refused": {
+			execution.Execution{
+				State: execution.Unresolved, Reason: declaration.TargetError, Doubted: true,
+				Receipt: execution.Receipt{Hash: "sha256:1"},
+			},
+			execution.ErrContradiction,
+		},
 		"to a contradiction that a person has resolved": {
 			execution.Execution{State: "not_executed", Contradicted: true}, nil,
 		},
 	} {
 		each.stored.Declared, each.stored.Guardian = w.declared, "k20-smtp"
-		made, err := each.stored.Resolved(w.stop(), false, noon)
+		made, err := each.stored.Resolved(w.stop(), execution.Beside{}, noon)
 		if !errors.Is(err, each.err) || made.State != each.stored.State || made.BlockReason != "" {
 			t.Errorf("%s: %+v, %v", name, made, err)
 		}
