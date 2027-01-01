@@ -33,7 +33,8 @@ var mail = declaration.Needs{
 func TestReserve(t *testing.T) {
 	k16, limits, _ := open(t)
 	room, err := limits.Reserve(neighbourstest.Within(t, neighbourstest.StepToken(1)), mail)
-	if err != nil || len(room.Short) != 0 || !slices.Contains(k16.Held(), room.Reservation) {
+	if err != nil || len(room.Short) != 0 || room.Evidence.Sequence == 0 ||
+		!slices.Contains(k16.Held(), room.Reservation) {
 		t.Fatalf("%+v, %v", room, err)
 	}
 	asked := k16.Checks()[0]
@@ -70,7 +71,8 @@ func TestTooLittleRoomIsAnAnswer(t *testing.T) {
 	k16, limits, _ := open(t)
 	k16.Exhaust("mail.per-recipient-day")
 	room, err := limits.Reserve(neighbourstest.Within(t, neighbourstest.StepToken(1)), mail)
-	if err != nil || room.Reservation != "" || !slices.Equal(room.Short, []string{"mail.per-recipient-day"}) {
+	if err != nil || room.Reservation != "" || room.Evidence.Sequence == 0 ||
+		!slices.Equal(room.Short, []string{"mail.per-recipient-day"}) {
 		t.Errorf("%+v, %v", room, err)
 	}
 }

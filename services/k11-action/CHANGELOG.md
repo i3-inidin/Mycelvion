@@ -26,6 +26,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `evaluateDeclaration` of `k11.action.v1`: what K11 would say about an action, with its parameters in the form in which they will be declared and their hash, so that a person can decide about exactly that action in a workflow. Trying another version of a rule is not built yet.
 - K11 follows the blocks of guardians (`k20.events.v1`) and keeps those that prove that nothing was sent. An execution becomes `blocked` with one, also when its outcome was unknown before (`k11.events.v1` 0.9: `resolved_as` has the value `blocked`; there, in `k11.action.v1` 0.11 and in `h.execution`, `resolved_by` has the value `guardian`). When the tool has confirmed what its guardian has never sent, nobody can try again before somebody has looked.
 - `k11.configuration.v1` 0.2: only one tool can have a guardian, whose name is `k20`. The unit does not start with a second one, because it could not tell which of two guardians has reported a block, or with another name, because it would never find the events.
+- `h.decision` names the entries of K03 and K16 with the answers it rests on (`k13.event-types.v1` 0.71).
 
 ### Fixed
 

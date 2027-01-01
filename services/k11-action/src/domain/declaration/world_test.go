@@ -37,6 +37,13 @@ const catalogues = `{"version": "1",
   "data_classes": [{"id": "public", "rank": 0}, {"id": "internal", "rank": 1}, {"id": "confidential", "rank": 2}],
   "label_mapping": {"default_without_label": "internal"}}`
 
+// The entries of K03 and K16 about their answers, and that of K03 when K19 has asked it.
+var (
+	saidByK03 = wire.EvidenceRef{Sequence: 7}
+	saidByK16 = wire.EvidenceRef{Sequence: 8}
+	saidToK19 = wire.EvidenceRef{Sequence: 9}
+)
+
 // world answers for everybody.
 type world struct {
 	t     *testing.T
@@ -166,7 +173,9 @@ func (w *world) Decide(_ context.Context, question decision.Question) (decision.
 	if w.allowed {
 		result = "allow"
 	}
-	decided := decision.Decision{ID: wire.NewID(), Result: result, PolicyVersion: "7", Rules: []string{"baseline-1"}}
+	decided := decision.Decision{
+		ID: wire.NewID(), Result: result, PolicyVersion: "7", Rules: []string{"baseline-1"}, Evidence: saidByK03,
+	}
 	return decided, w.ask("k03")
 }
 
@@ -176,9 +185,9 @@ func (w *world) Reserve(_ context.Context, needs declaration.Needs) (declaration
 		return declaration.Room{}, err
 	}
 	if !w.fits {
-		return declaration.Room{Short: []string{"mail.per-agent-day"}}, nil
+		return declaration.Room{Short: []string{"mail.per-agent-day"}, Evidence: saidByK16}, nil
 	}
-	return declaration.Room{Reservation: wire.NewID()}, nil
+	return declaration.Room{Reservation: wire.NewID(), Evidence: saidByK16}, nil
 }
 
 func (w *world) Release(ctx context.Context, _ wire.ID) {

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.3 (agents and reviews as built 4, deviations 5; who may do what, states, reviews, deployments and rules of an area 4; modes and states of a delegation 2; the key of a runtime is its proof, and K02 itself looks whether the person is still there 3; first version moved here from part 1, sections 5.3, 5.5 and 6.5) |
+| **Status** | Draft |
 | **Part 1** | [lld.md](lld.md) · **Part 2** [lld-task-plans.md](lld-task-plans.md) · **Part 3** [lld-service-accounts.md](lld-service-accounts.md) |
 | **Contracts** | [`k02-identity.agents.yaml`](../../../contracts/k02-identity.agents.yaml) with [`k02-identity.agents.schemas.yaml`](../../../contracts/k02-identity.agents.schemas.yaml), [`k02-identity.delegations.yaml`](../../../contracts/k02-identity.delegations.yaml), `agent_rules` in [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml); evidence `k02.agent`, `k02.deployment`, `k02.delegation`, `k02.runtime`; events `k02.agent.changed`, `k02.deployment.changed`, `k02.delegation.*`, `k02.runtime.*` |
 | **Decisions** | [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0022](../../decisions/ADR-0022.md) (access modes) |
@@ -48,9 +48,9 @@ A delegation ends after 90 days at the latest; an area can allow less (4).
 | `expired`, `closed` | Its time is over; the one grant of a `once` delegation has ended |
 | `revoked` | Somebody has ended it, or K02 has |
 
-**Review.** At `review_due` the person confirms a standing delegation, again with a fresh sign-in: every 30 days, or every 7 days if the IDM does not tell K02 who has left (class B, [part 1](lld.md), 6.3). Without the confirmation it stops working; it is never extended silently. All delegations of a person that are due within the next 7 days are reviewed together in one fresh sign-in (`POST /api/v1/me/delegations/reviews`); each is confirmed or ended individually and evidenced on its own.
+**Review.** At `review_due` the person confirms a standing delegation, again with a fresh sign-in: every 30 days, or every 7 days if the IDM does not tell K02 who has left (class B, [part 6](lld-provisioning.md), 6.3). Without the confirmation it stops working; it is never extended silently. All delegations of a person that are due within the next 7 days are reviewed together in one fresh sign-in (`POST /api/v1/me/delegations/reviews`); each is confirmed or ended individually and evidenced on its own.
 
-**Revoke.** The person who has given it, the owner or the responsible person of the agent, an administrator of the area, or K02: when the person is deprovisioned or erased (K17), leaves the area (`area_change`), or the agent is retired. No new token exists from then on, its grants and plans end, and what is on its way ends over the revocation list (part 1, 6.4).
+**Revoke.** The person who has given it, the owner or the responsible person of the agent, an administrator of the area, or K02: when the person is deprovisioned or erased (K17), leaves the area (`area_change`), or the agent is retired. No new token exists from then on, its grants and plans end, and what is on its way ends over the revocation list (part 6, 6.4).
 
 ---
 

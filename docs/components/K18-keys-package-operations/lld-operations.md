@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1 Jan 2027, draft 0.9 (one release after another, and the order when K13 has to go first, 6.1; draft 0.7: the number of a lost version, 6.2; draft 0.6: K17 compares its database with the chain while it runs, 6.2; draft 0.5: what is locked for good stays locked after a restore, 6.2; draft 0.3: K17 starts before the other holders of personal data after a restore, 6.2; draft 0.2: what is destroyed stays destroyed after a restore, and a ring that the backup does not have, 6.2; draft 0.1: moved from part 1, draft 0.29, without a change) |
+| **Status** | Draft |
 | **Part 1** | [lld.md](lld.md) · **Part 2** [lld-features.md](lld-features.md) · **Part 3** [lld-secrets.md](lld-secrets.md) |
 | **Decisions** | [ADR-0002](../../decisions/ADR-0002.md) (one package per customer), [ADR-0011](../../decisions/ADR-0011.md) (licences), [ADR-0036](../../decisions/ADR-0036.md) (event transport), [ADR-0043](../../decisions/ADR-0043.md) (one description per unit) |
 | **Contracts** | [`k18-unit.schema.yaml`](../../../contracts/k18-unit.schema.yaml), [`k18-installation.schema.yaml`](../../../contracts/k18-installation.schema.yaml), [`k18-readiness.schema.yaml`](../../../contracts/k18-readiness.schema.yaml), [`k18-unit-health.openapi.yaml`](../../../contracts/k18-unit-health.openapi.yaml) |
