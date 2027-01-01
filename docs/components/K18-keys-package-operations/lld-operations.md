@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.5 (what is locked for good stays locked after a restore, 6.2; draft 0.3: K17 starts before the other holders of personal data after a restore, 6.2; draft 0.2: what is destroyed stays destroyed after a restore, and a ring that the backup does not have, 6.2; draft 0.1: moved from part 1, draft 0.29, without a change) |
+| **Version** | 1 Jan 2027, draft 0.6 (K17 compares its database with the chain while it runs, 6.2; draft 0.5: what is locked for good stays locked after a restore, 6.2; draft 0.3: K17 starts before the other holders of personal data after a restore, 6.2; draft 0.2: what is destroyed stays destroyed after a restore, and a ring that the backup does not have, 6.2; draft 0.1: moved from part 1, draft 0.29, without a change) |
 | **Part 1** | [lld.md](lld.md) · **Part 2** [lld-features.md](lld-features.md) · **Part 3** [lld-secrets.md](lld-secrets.md) |
 | **Decisions** | [ADR-0002](../../decisions/ADR-0002.md) (one package per customer), [ADR-0011](../../decisions/ADR-0011.md) (licences), [ADR-0036](../../decisions/ADR-0036.md) (event transport), [ADR-0043](../../decisions/ADR-0043.md) (one description per unit) |
 | **Contracts** | [`k18-unit.schema.yaml`](../../../contracts/k18-unit.schema.yaml), [`k18-installation.schema.yaml`](../../../contracts/k18-installation.schema.yaml), [`k18-readiness.schema.yaml`](../../../contracts/k18-readiness.schema.yaml), [`k18-unit-health.openapi.yaml`](../../../contracts/k18-unit-health.openapi.yaml) |
@@ -151,7 +151,7 @@ Every unit answers one question of other components itself: can you do your work
   | Every holder of personal data that uses `libs/go-privacy` (K01, K02, K05, K09, K12, K16, K21) | It notices within a minute that its database was put back, and erases again. If the backup or the standby is not even a minute old, it does not notice; what was erased for a person since can then be read until it asks K17 again, which it does every hour (K17 LLD 3.6) |
   | Every other unit with a database | If the backup is older than the last update, tables or columns are missing: a unit brings its database to its own version only when it starts |
 
-  K03 and K18 (keys, feature switches, secrets) also compare their databases with the chain every minute while they run. The nodes of K14 are never put back from a backup (K14 LLD), and a guardian begins with an empty database (K20 LLD 2.5).
+  K03, K17 (requests of people, legal holds) and K18 (keys, feature switches, secrets) also compare their databases with the chain every minute while they run. What K17 finds missing stands in its health report, and as long as a legal hold is among it nothing is erased (K17 LLD 3.6). The nodes of K14 are never put back from a backup (K14 LLD), and a guardian begins with an empty database (K20 LLD 2.5).
 - Restore is drilled quarterly per installation: by us for site C, for A and B with a tool the customer can run.
 
 ### 6.3 Network
