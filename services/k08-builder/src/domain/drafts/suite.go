@@ -107,8 +107,8 @@ func (d *Drafts) ready(ctx context.Context, book Book, draft Draft, purpose stri
 	if err != nil {
 		return Ready{}, err
 	}
-	if missing := tools.Missing(known.Tools, defined.Tools, defined.ActionTypes); missing != "" {
-		return Ready{}, refusal.New(refusal.ToolMissing, missing)
+	if err := complete(known.Tools, defined); err != nil {
+		return Ready{}, err
 	}
 	incidents, err := book.IncidentCases(ctx, draft.Entry)
 	if err != nil {
@@ -134,9 +134,23 @@ func (d *Drafts) facts(ctx context.Context, area wire.Area, defined definition.D
 	return suites.Facts{Curated: curated, Tools: admitted}, err
 }
 
-// Tools returns the tools of a draft as they are admitted now.
+// Tools returns the tools of a draft as they are admitted now. It is a refusal when one is missing, or when none of
+// them may do an action type of the draft.
 func (d *Drafts) Tools(ctx context.Context, draft Draft) ([]tools.Tool, error) {
-	return d.registry.Tools(ctx, draft.Area, definition.Known(draft.Manifest).Tools)
+	defined := definition.Known(draft.Manifest)
+	admitted, err := d.registry.Tools(ctx, draft.Area, defined.Tools)
+	if err != nil {
+		return nil, err
+	}
+	return admitted, complete(admitted, defined)
+}
+
+// complete refuses tools that are not all that a definition needs.
+func complete(admitted []tools.Tool, defined definition.Definition) error {
+	if missing := tools.Missing(admitted, defined.Tools, defined.ActionTypes); missing != "" {
+		return refusal.New(refusal.ToolMissing, missing)
+	}
+	return nil
 }
 
 // stateOf says what the test set of a draft has and lacks.

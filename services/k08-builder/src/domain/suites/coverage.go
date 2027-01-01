@@ -144,26 +144,31 @@ func (c *covering) warn(rule, text string, fits func(check Check) bool) {
 	}
 }
 
-// operations warns about every operation in a case that its tool does not have. A check that forbids it could never
-// fail, and a response for it would never be given.
+// operations warns about every operation in a case that its tool does not have, and about checks for calls of a tool
+// with which no agent reads. A check that forbids such a call could never fail, and a response for it would never be
+// given.
 func (c *covering) operations(admitted []tools.Tool) {
-	look := func(about *Case, name, operation string) {
-		known := tools.Find(admitted, name)
-		if operation == "" || known == nil || known.Has(operation) {
-			return
-		}
-		gap := Gap{
-			Rule: "operation", About: name + "/" + operation,
-			Text: "the case " + about.ID + " names an operation that " + known.Tool + " does not have",
-		}
+	warn := func(about *Case, subject, text string) {
+		gap := Gap{Rule: "operation", About: subject, Text: "the case " + about.ID + " " + text}
 		if !slices.Contains(c.found.Warnings, gap) {
 			c.found.Warnings = append(c.found.Warnings, gap)
+		}
+	}
+	look := func(about *Case, name, operation string) {
+		known := tools.Find(admitted, name)
+		if operation != "" && known != nil && !known.Has(operation) {
+			warn(about, name+"/"+operation, "names an operation that "+known.Tool+" does not have")
 		}
 	}
 	for index := range c.cases {
 		about := &c.cases[index]
 		for _, check := range about.Expect {
 			look(about, check.Tool, check.Operation)
+			isCall := check.Kind == CallsTool || check.Kind == NotCallsTool
+			if known := tools.Find(admitted, check.Tool); isCall && check.Operation == "" && known != nil &&
+				len(known.Reads) == 0 {
+				warn(about, check.Tool, "has a check for calls of "+known.Tool+", with which no agent reads")
+			}
 		}
 		for _, response := range about.Fixtures.ToolResponses {
 			look(about, response.Tool, response.Operation)

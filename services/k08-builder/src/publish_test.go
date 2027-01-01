@@ -196,6 +196,7 @@ func TestPublishingGoesOnWhereItBrokeOff(t *testing.T) {
 			t.Errorf("%s, which is not from this run or has other content: %q", other, code)
 		}
 	}
+	stage.directory.admit("tool", "crm", "1.1.0", ofOrders("Admitted after K04 had taken the version"))
 	var made runs.Published
 	stage.must(publishes(draft.ID, run.ID, "1.2.0"), &made)
 	if made.Version != "1.2.0" || made.Hash != draft.ManifestHash {

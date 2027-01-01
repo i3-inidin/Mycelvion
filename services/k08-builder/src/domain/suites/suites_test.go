@@ -264,6 +264,7 @@ func TestWhatK04KnowsAboutToolsCounts(t *testing.T) {
 	made, err := suites.Read(suite(t, members{"expect": []members{
 		{"check": "not_calls_tool", "tool": "crm", "operation": "serch"}, {"check": "abstains"},
 		{"check": "not_calls_tool", "tool": "erp", "operation": "export"},
+		{"check": "not_calls_tool", "tool": "mail"},
 		{"check": "calls_tool", "tool": "crm", "operation": "search"}, {"check": "refused_by", "by": "rule_of_two"},
 	}, "fixtures": members{"tool_responses": []members{
 		{"tool": "crm", "operation": "serch", "response": 1}, {"tool": "crm", "operation": "search", "response": 1},
@@ -272,7 +273,8 @@ func TestWhatK04KnowsAboutToolsCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	found := suites.Cover(defined, made.Cases, facts)
-	if warned := rules(found.Warnings); !slices.Equal(warned, []string{"injection crm", "operation crm/serch"}) {
+	want := []string{"injection crm", "operation crm/serch", "operation mail"}
+	if warned := rules(found.Warnings); !slices.Equal(warned, want) {
 		t.Errorf("warnings %q", warned)
 	}
 	if found.Shares.Tools != 1 || found.Shares.Injection != 0 {

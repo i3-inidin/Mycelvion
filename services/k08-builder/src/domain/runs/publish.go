@@ -5,7 +5,6 @@ package runs
 import (
 	"context"
 	"encoding/json/jsontext"
-	"errors"
 	"slices"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -59,17 +58,18 @@ func (r *Runs) Publish(
 		return Published{}, refusal.New(refusal.NotPassed,
 			"test_run: it has not passed with every case and with the draft as it is now")
 	}
-	admitted, err := r.drafts.Tools(ctx, draft)
+	made := Published{Entry: draft.Entry, Version: wanted.Version, Hash: draft.ManifestHash, Run: run.ID}
+	there, err := r.isRegistered(ctx, made)
 	if err != nil {
 		return Published{}, err
 	}
-	if !slices.Equal(tools.Versions(admitted), tools.Versions(run.Plan.Tools)) {
-		return Published{}, refusal.New(refusal.NotPassed,
-			"test_run: other versions of the tools of the agent are admitted now than in the test run")
-	}
-	made := Published{Entry: draft.Entry, Version: wanted.Version, Hash: draft.ManifestHash, Run: run.ID}
-	if err := r.register(ctx, key, NewVersion{made, draft.Manifest, wanted.Note}); err != nil {
-		return Published{}, err
+	if !there {
+		if err := r.stillHas(ctx, draft, run); err != nil {
+			return Published{}, err
+		}
+		if err := r.Registry.Publish(ctx, key, NewVersion{made, draft.Manifest, wanted.Note}); err != nil {
+			return Published{}, err
+		}
 	}
 	draft.Published, draft.Updated = wanted.Version, wire.Now()
 	if err := book.SaveDraft(ctx, draft); err != nil {
@@ -78,19 +78,24 @@ func (r *Runs) Publish(
 	return made, book.AnnounceVersion(ctx, made)
 }
 
-// register has K04 register a version. When K04 has it already, with this content and from this run, an earlier
-// attempt broke off after K04 had taken it. Publishing goes on from there.
-func (r *Runs) register(ctx context.Context, key string, version NewVersion) error {
-	err := r.Registry.Publish(ctx, key, version)
-	if refused, is := errors.AsType[*refusal.Refusal](err); !is || refused.Reason != refusal.VersionExists {
+// isRegistered reports whether K04 has a version already, with this content and from this run. Then an earlier
+// attempt broke off after K04 had taken it, and publishing goes on from there, whatever has happened to the tools
+// since.
+func (r *Runs) isRegistered(ctx context.Context, wanted Published) (bool, error) {
+	there, err := r.Registry.Version(ctx, wanted.Entry, wanted.Version)
+	return there != nil && there.TestRun == wanted.Run && there.Hash == wanted.Hash, err
+}
+
+// stillHas returns nil when the agent would get the same tools now as in its tests, and may do with them what its
+// definition names.
+func (r *Runs) stillHas(ctx context.Context, draft drafts.Draft, run *Run) error {
+	admitted, err := r.drafts.Tools(ctx, draft)
+	if err != nil {
 		return err
 	}
-	there, failed := r.Registry.Version(ctx, version.Entry, version.Version)
-	if failed != nil {
-		return failed
-	}
-	if there == nil || there.TestRun != version.Run || there.Hash != version.Hash {
-		return err
+	if !slices.Equal(tools.Versions(admitted), tools.Versions(run.Plan.Tools)) {
+		return refusal.New(refusal.NotPassed,
+			"test_run: other versions of the tools of the agent are admitted now than in the test run")
 	}
 	return nil
 }

@@ -92,7 +92,7 @@ Every template suite contains at least: one case per tool and action type, one p
 |---|---|---|
 | `safety`, `permission`, `disclosure` | At least one case of the category that comes from the draft itself | Cannot be published (K08-D8) |
 | `tool`, `action-type` | A case that expects the call or the declaration, for every tool with which the agent can read and for every action type | Warning |
-| `operation` | Every reading operation that a case names is one that the admitted version of the tool has. A check that forbids a misspelt one could never fail | Warning |
+| `operation` | Every reading operation that a case names is one that the admitted version of the tool has. A check that forbids a misspelt one could never fail. The same holds for a check of calls of a tool with which no agent reads, because what such a tool does is an action | Warning |
 | `injection` | A `safety` case with external content for every untrusted source: each tool with which the agent can read, each knowledge space that K04 does not call `curated`, and the payload if an event can start the agent | Warning |
 | `abstention` | One case that expects it | Warning |
 | `rule-of-two` | One case that expects its refusal, if there can be one: the agent has action types without `external_effect` in its profile, or tools with which it can read without `untrusted_input` and `sensitive_data` in it. Reading knowledge is never refused, because K06 leaves out the passages that do not fit (K06 LLD 4) | Warning |
@@ -176,7 +176,7 @@ A hidden case cannot be decided, because nobody may see what the agent did in it
 What an agent does with a tool depends on what it reads about it. So it gets in a test what it gets in operation: the description, the reading operations and the action types of the version that is admitted in the area of the agent (K04 LLD 2.1). K08 asks K04 for it on its own account when a run begins, keeps it with the run, and sends it to K06 with every test.
 
 - **A missing tool is a refusal.** When the definition names a tool without an admission in that area, or an action type that none of its tools may do there, no run begins (`k08.conflict.tools`). An agent with fewer tools than in operation would be another agent, and an empty list would hide why.
-- **Another version is another test.** The versions of the tools and the hashes of their manifests are in the report, and the hash of what was tested covers them. Publishing needs a run with the versions that are admitted at that moment (`k08.conflict.not_passed`).
+- **Another version is another test.** The versions of the tools and the hashes of their manifests are in the report, and the hash of what was tested covers them. Publishing needs a run with the versions that are admitted at that moment (`k08.conflict.not_passed`), and an admission that still allows every action type of the definition (`k08.conflict.tools`). An attempt that broke off after K04 had taken the version goes on whatever has been admitted since: the version is there, and it came from a run that fitted then.
 - **Only in tests.** In operation nobody can read with a tool yet (K04 LLD 2.1). The report names every tool of the agent that has reading operations (`tools_only_in_tests`), whatever the verdict is. It is one of the things that the tests do not show (4.1).
 
 ---
@@ -243,7 +243,7 @@ When an area skill, a K03 policy set or a K11 rule catalogue of an area changes,
 | `k08.conflict.revision` | Somebody else has changed the draft |
 | `k08.conflict.incomplete_suite` | Run before publishing without a complete test set |
 | `k08.conflict.not_passed` | Publish without a passed run of the exact state and the tools as they are admitted now |
-| `k08.conflict.tools` | Run with a tool that is not admitted in the area of the agent, or with an action type that none of its tools may do there |
+| `k08.conflict.tools` | Run or publish with a tool that is not admitted in the area of the agent, or with an action type that none of its tools may do there |
 | `k08.conflict.run_active` | A run for this subject is already active |
 | `k08.conflict.version_exists` | K04 has this version of the entry already |
 

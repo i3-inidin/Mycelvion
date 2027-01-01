@@ -61,11 +61,7 @@ func TestAnAgentGetsItsToolsAsTheyAreAdmitted(t *testing.T) {
 func TestAnAgentIsNotTestedWithoutItsTools(t *testing.T) {
 	t.Parallel()
 	stage := start(t)
-	mail := ofOrders("Mail of the organisation")
-	delete(mail, "reads")
-	mail["action_types"] = []string{"mail.send", "mail.delete"}
-	mail["outcome"] = members{"guarantee": "unverifiable"}
-	stage.directory.admit("tool", "mail", "2.0.0", mail, "mail.send")
+	stage.directory.admit("tool", "mail", "2.0.0", ofMail(), "mail.send")
 	for name, changes := range map[string]members{
 		"a tool that nobody has admitted":   {"tools": []string{"crm", "erp"}},
 		"an action that no tool does":       {"tools": []string{"crm"}, "action_types": []string{"mail.send"}},
@@ -106,4 +102,36 @@ func TestAnotherVersionOfAToolIsAnotherTest(t *testing.T) {
 		t.Errorf("before %+v, after %+v", before, after)
 	}
 	stage.must(publishes(draft.ID, after.ID, "1.0.0"), nil)
+}
+
+// TestANarrowerAdmissionOfAToolStopsPublishing is about the same version, with which the agent may do less now than in
+// its tests.
+func TestANarrowerAdmissionOfAToolStopsPublishing(t *testing.T) {
+	t.Parallel()
+	stage := start(t)
+	mail := ofMail()
+	stage.directory.admit("tool", "mail", "2.0.0", mail, "mail.send")
+	draft, _ := stage.publishable()
+	stage.must(request{by: owner, operation: "updateDraft", draft: draft.ID, based: draft.Revision, body: members{
+		"manifest": ofAgent(members{"tools": []string{"crm", "mail"}, "action_types": []string{"mail.send"}}),
+	}}, &draft)
+	run := stage.everyCase(draft, nil)
+	if run.State != runs.Passed {
+		t.Fatalf("run %+v with %+v", run, run.Report)
+	}
+	stage.directory.admit("tool", "mail", "2.0.0", mail)
+	if code := stage.do(publishes(draft.ID, run.ID, "1.0.0"), nil); code != "conflict.tools" {
+		t.Errorf("without the right to send: %q", code)
+	}
+	stage.directory.admit("tool", "mail", "2.0.0", mail, "mail.send")
+	stage.must(publishes(draft.ID, run.ID, "1.0.0"), nil)
+}
+
+// ofMail returns the manifest of a tool that only acts.
+func ofMail() members {
+	made := ofOrders("Mail of the organisation")
+	delete(made, "reads")
+	made["action_types"] = []string{"mail.send", "mail.delete"}
+	made["outcome"] = members{"guarantee": "unverifiable"}
+	return made
 }

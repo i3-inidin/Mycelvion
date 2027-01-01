@@ -635,7 +635,7 @@
       "maxLength": 500
      },
      "parameters": {
-      "description": "JSON Schema (2020-12) of the arguments of a call, complete in itself. $ref leads only to its own parts, and it has no $schema, $id, $anchor, $dynamicRef, $dynamicAnchor, $recursiveRef or $vocabulary: whoever takes it over from an MCP server takes them out. K04 refuses a manifest with another schema, with more than 8 KiB for one, or with more than 64 KiB for all reading operations, each as canonical JSON, and names the operation\n",
+      "description": "JSON Schema (2020-12) of the arguments of a call, complete in itself. Every $ref begins with #/, and it has no $schema, $id, $anchor, $dynamicRef, $dynamicAnchor, $recursiveRef or $vocabulary: whoever takes it over from an MCP server takes them out. K04 refuses a manifest with another schema, with more than 8 KiB for one, or with more than 64 KiB for all reading operations, each as canonical JSON, and names the operation\n",
       "type": "object",
       "required": [
        "type",

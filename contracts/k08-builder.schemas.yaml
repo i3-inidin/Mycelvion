@@ -246,8 +246,8 @@ $defs:
       failed_before:
         description: >
           Runs of this agent with exactly this definition, these cases and these versions of its tools that had
-          failed when this one began, without those in which an author tried something out. Whoever admits an agent that has
-          passed should know that it does not do so every time.
+          failed when this one began, without those in which an author tried something out. Whoever admits an
+          agent that has passed should know that it does not do so every time.
         type: integer
         minimum: 0
       cases: { type: array, items: { $ref: "#/$defs/CaseReport" } }
