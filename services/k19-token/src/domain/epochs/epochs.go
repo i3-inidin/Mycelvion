@@ -42,6 +42,8 @@ type Proven struct {
 	Consumed []wire.ID
 	// Epoch and Revision are the highest ones that an entry names.
 	Epoch, Revision int64
+	// Chain is the epoch of the evidence chain itself. A new one means that the chain has lost entries.
+	Chain uint64
 }
 
 // Loss is what is proven and the ledger does not know.
@@ -52,6 +54,8 @@ type Loss struct {
 	Compared int64
 	// Epoch and Revision are the highest ones that are proven. Those of the ledger go on after them.
 	Epoch, Revision int64
+	// Chain is the epoch of the evidence chain that the ledger was compared with.
+	Chain uint64
 	// Issued are the tokens that the ledger does not have, and Used those of whose use it does not know.
 	Issued []Issued
 	Used   []wire.ID
@@ -170,7 +174,7 @@ func (k *Keeper) settle(doubt error) {
 
 // Beyond returns what is proven beyond that which a ledger knows.
 func (p Proven) Beyond(at ledger.Position, known map[wire.ID]ledger.State) Loss {
-	missing := Loss{Compared: at.Epoch, Epoch: p.Epoch, Revision: p.Revision}
+	missing := Loss{Compared: at.Epoch, Epoch: p.Epoch, Revision: p.Revision, Chain: p.Chain}
 	for _, each := range p.Issued {
 		if _, found := known[each.ID]; !found {
 			missing.Issued = append(missing.Issued, each)
@@ -182,7 +186,9 @@ func (p Proven) Beyond(at ledger.Position, known map[wire.ID]ledger.State) Loss 
 		}
 	}
 	behind := at.Epoch == 0 || at.Epoch < p.Epoch || at.Number < p.Revision
-	missing.Needed = behind || len(missing.Issued)+len(missing.Used) > 0
+	// What the chain has lost itself it cannot show, and the ledger can come from the same backup.
+	lost := at.Chain != p.Chain
+	missing.Needed = behind || lost || len(missing.Issued)+len(missing.Used) > 0
 	return missing
 }
 

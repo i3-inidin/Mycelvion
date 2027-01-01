@@ -123,6 +123,17 @@ func (r *Reader) Since(ctx context.Context, kind string, since time.Time, take f
 	return err
 }
 
+// Epoch returns the epoch that takes entries now. Kind is a type that the component writes. Whoever keeps the epoch
+// in its database finds at the next start that the chain has lost entries since, also when the database comes from
+// the same backup and fits what is left of them (K13 LLD 6.1).
+func (r *Reader) Epoch(ctx context.Context, kind string) (uint64, error) {
+	ctx, cancel := callctx.OnOwnAccount(ctx)
+	defer cancel()
+	// Only the epoch of the answer counts, so the question is for as few entries as possible.
+	found, err := r.page(ctx, url.Values{"type": {kind}, "from": {wire.Now().String()}}, Mark{})
+	return found.Epoch, err
+}
+
 // Each gives take every entry of a type since a time, in their order, and ends with the first error. It reads the
 // current epoch only, for a component that compares the numbers of entries, or that concludes something from an
 // entry that is missing: another epoch has the same numbers, and what is missing there can be lost. The K13 LLD
