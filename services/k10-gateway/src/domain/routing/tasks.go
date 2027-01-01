@@ -60,6 +60,14 @@ var (
 // LimitsOf returns the limits of a task type.
 func LimitsOf(task string) Limits { return kinds[task].limits }
 
+// Longest returns the time of the longest call of any task type.
+func Longest() (longest time.Duration) {
+	for _, each := range kinds {
+		longest = max(longest, each.limits.Whole)
+	}
+	return longest
+}
+
 // Tokens estimates the number of tokens of a text in some messages. It is rather too high, because the
 // context window and the reservation depend on it.
 func Tokens(bytes, messages int) int {

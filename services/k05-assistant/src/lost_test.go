@@ -12,12 +12,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/lost"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/answers"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/asking"
-	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/lost"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/tests/standin"
 )
 
@@ -30,13 +30,28 @@ func (s *stage) journal() *journal.Journal {
 // lastQuestion returns the entry of the last question, as the end of the question names it.
 func (s *stage) lastQuestion() (entry string) {
 	s.t.Helper()
-	err := s.journal().Questions(servicetest.Run(s.t), time.Now().Add(-time.Hour), func(each lost.Question) {
-		entry = each.Entry
-	})
+	asked := journal.Questions{Journal: s.journal()}
+	_, err := asked.Read(servicetest.Run(s.t), time.Now().Add(-time.Hour), func(each lost.Beginning[journal.Question]) {
+		entry = each.Place
+	}, func(string) {})
 	if err != nil {
 		s.t.Fatal(err)
 	}
 	return entry
+}
+
+// later is the store at a time when every question so far is old enough.
+type later struct{ lost.Store }
+
+func (l later) Settled(ctx context.Context) (until, now time.Time, err error) {
+	until, now, err = l.Store.Settled(ctx)
+	return until, now.Add(journal.Patience + 10*time.Minute), err
+}
+
+// finder returns the search of another instance at that time.
+func (s *stage) finder() *lost.Finder[journal.Question] {
+	store := later{postgres.New(s.database, nil, nil, 1)}
+	return lost.New(store, journal.Questions{Journal: s.journal()}, journal.Patience)
 }
 
 func TestAQuestionOfADeadInstanceGetsItsEnd(t *testing.T) {
@@ -48,11 +63,11 @@ func TestAQuestionOfADeadInstanceGetsItsEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	finder := lost.New(postgres.New(stage.database, nil, nil, 1), chain)
-	finder.Now = func() time.Time { return time.Now().Add(lost.Patience + time.Minute) }
+	finder := stage.finder()
 	for _, want := range []int{1, 0} {
-		if ended, err := finder.Round(servicetest.Run(t)); err != nil || ended != want {
-			t.Errorf("%d questions are lost, not %d, %v", ended, want, err)
+		found, err := finder.Round(servicetest.Run(t))
+		if err != nil || len(found.Closed) != want || found.Taken != nil {
+			t.Errorf("found %+v, not %d questions, %v", found, want, err)
 		}
 		// A restored database looks again at questions that have their end.
 		stage.execute("UPDATE settled SET known = known - interval '1 hour'")
@@ -83,10 +98,9 @@ func TestAQuestionBySomebodyElseStopsTheSearch(t *testing.T) {
 	forged := stage.Chain.Only(t, "f.question")
 	forged.Source = "k05-another"
 	stage.Chain.Forge(t, forged)
-	finder := lost.New(postgres.New(stage.database, nil, nil, 1), stage.journal())
-	finder.Now = func() time.Time { return time.Now().Add(lost.Patience + time.Minute) }
-	ended, err := finder.Round(servicetest.Run(t))
-	if ended != 0 || !errors.Is(err, evidence.ErrWriter) || !errors.Is(finder.Fault(), evidence.ErrWriter) {
-		t.Errorf("%d questions are lost, %v, and the notice is %v", ended, err, finder.Fault())
+	finder := stage.finder()
+	found, err := finder.Round(servicetest.Run(t))
+	if len(found.Closed) != 0 || !errors.Is(err, evidence.ErrWriter) || !errors.Is(finder.Fault(), evidence.ErrWriter) {
+		t.Errorf("found %+v, %v, and the notice is %v", found, err, finder.Fault())
 	}
 }

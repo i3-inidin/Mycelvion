@@ -21,7 +21,7 @@ const (
 	// broken is an answer that broke off, failed a call without an answer.
 	broken Result = "broken"
 	failed Result = "failed"
-	// stopped is a call that a halt, the caller or a time limit has ended.
+	// stopped is a call that a halt, the caller or a time limit has ended, or one that is lost.
 	stopped Result = "stopped"
 	// refused stands for a call that no model may or can take. No provider has got it.
 	refused Result = "refused"
@@ -54,6 +54,16 @@ type Entry struct {
 	// Sent stands for what the provider gets; only the entry before the call has it.
 	Sent   wire.Hash `json:"sent_hash,omitzero"`
 	Output wire.Hash `json:"output_hash,omitzero"`
+}
+
+// Begins reports whether the entry is the one before a call. Every other one is about its end.
+func (e Entry) Begins() bool { return e.Result == handedOver }
+
+// Lost returns the end of the call that begins with this entry, for the case that the chain has none. It says
+// nothing about the cost.
+func (e Entry) Lost(place, reason string) Entry {
+	e.Result, e.Reason, e.RefersTo, e.Sent = stopped, reason, place, ""
+	return e
 }
 
 // names returns the models that were left out with their reasons. When there are too many for the

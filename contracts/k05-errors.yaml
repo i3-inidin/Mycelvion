@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k05.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.4.0
+version: 0.5.0
 description: >
   Errors of the assistant. That it has no answer, or that a part it needs does not work, is an answer
   and not an error (K05 LLD 7). Codes that every component has are in error-reasons.yaml.
@@ -23,6 +23,7 @@ errors:
     person_message: being_looked_at
     admin_message: >
       An instance of K05 ended without its usual stop while it worked on a question, e.g. for lack of
-      memory. Nobody got an answer. The evidence chain has this reason in the end of the question (f.answer);
-      nobody else gets it. Look at the last log lines of the instance.
-    alert: warning
+      memory. Nobody got an answer; the end of the question in the evidence chain (f.answer) has this
+      reason. No request gets this code: the counter mycelvion.k05.questions.lost shows such questions.
+      Look at the last log lines of the instance.
+    alert: none
