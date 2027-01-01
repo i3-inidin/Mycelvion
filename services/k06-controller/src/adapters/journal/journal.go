@@ -33,7 +33,7 @@ const (
 	about = "k06.session"
 )
 
-// Journal writes entries. It implements postgres.Journal and cases.Proofs.
+// Journal writes entries. It implements postgres.Journal, cases.Proofs and cases.Answers.
 type Journal struct {
 	chain *evidence.Writer
 	relay *outbox.Relay
@@ -64,6 +64,7 @@ type fields struct {
 	Refused   marks.Mark     `json:"refused,omitzero"`
 	EndReason session.Reason `json:"end_reason,omitzero"`
 	Steps     *int           `json:"steps,omitzero"`
+	Answer    wire.Hash      `json:"answer_hash,omitzero"`
 }
 
 // of returns the fields that every entry about a session has.
@@ -80,6 +81,16 @@ func (j *Journal) Started(ctx context.Context, begins *session.Session) error {
 	written.Isolation = begins.Room.Isolation
 	_, err := j.chain.Write(ctx, evidence.Entry{
 		Type: about, Key: string(begins.ID) + "/" + string(session.Began), Fields: written,
+	})
+	return err
+}
+
+// Answered implements cases.Answers. An agent answers once in a session, so a repeat is no second entry.
+func (j *Journal) Answered(ctx context.Context, test *session.Session, answer wire.Hash) error {
+	written := of(test, session.Answered)
+	written.Answer = answer
+	_, err := j.chain.Write(ctx, evidence.Entry{
+		Type: about, Key: string(test.ID) + "/" + string(session.Answered), Fields: written,
 	})
 	return err
 }

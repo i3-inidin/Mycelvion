@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	// noting is the time to write down that a test could not begin, also when K08 waits no longer.
+	// noting is the time to write down what has happened, also when whoever has asked waits no longer.
 	noting = 10 * time.Second
 
 	// The codes of the errors that keep a test from beginning.
@@ -51,7 +51,7 @@ type Limits struct {
 
 // Desk takes the tests of K08.
 type Desk struct {
-	Sessions Sessions
+	Sessions Kept
 	// Rooms is nil as long as the installation has no runtime for sandboxes. Then there are no tests.
 	Rooms  sandbox.Runtime
 	Proofs Proofs

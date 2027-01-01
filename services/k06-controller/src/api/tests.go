@@ -39,7 +39,7 @@ func (t *tests) start(ctx context.Context, request *server.Request) (*server.Ans
 	if err != nil {
 		return nil, explain(err)
 	}
-	return server.JSON(http.StatusCreated, cases.Show(made)), nil
+	return t.shown(ctx, http.StatusCreated, made)
 }
 
 // get shows a test.
@@ -51,7 +51,16 @@ func (t *tests) get(ctx context.Context, request *server.Request) (*server.Answe
 	if err != nil {
 		return nil, explain(err)
 	}
-	return server.JSON(http.StatusOK, cases.Show(found)), nil
+	return t.shown(ctx, http.StatusOK, found)
+}
+
+// shown answers with a test.
+func (t *tests) shown(ctx context.Context, status int, test *session.Session) (*server.Answer, error) {
+	shown, err := t.desk.Show(ctx, test)
+	if err != nil {
+		return nil, err
+	}
+	return server.JSON(status, shown), nil
 }
 
 // stop ends a test.

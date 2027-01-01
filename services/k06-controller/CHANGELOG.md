@@ -8,8 +8,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 - The unit as a hull: identity, contracts, halts, evidence and events; its operations are not built yet.
 - Front agents start no session while the operator feature `front.agents` is off in their area (`k06.forbidden.feature_off`).
-
-- Tests of agents begin, are shown and are stopped: `startTest`, `getTest` and `stopTest`. What the agent does in a test is not built yet, and without a runtime for sandboxes no test begins.
+- Tests of agents begin, are shown and are stopped: `startTest`, `getTest` and `stopTest`. Without a runtime for sandboxes no test begins.
+- What the agent of a test can do: plan, ask a model, search, read with tools, try actions, ask its person and answer. `getTest` returns all of it in the transcript, with what the test does not show. Nothing calls it yet; that is for `k06-proxy`.
 - A port for the runtime of sandboxes, with what each of them has to give.
 - A database of its own. Sessions end when their time is over or something halts them, what they leave open is closed, and tests are deleted a day after their end.
 

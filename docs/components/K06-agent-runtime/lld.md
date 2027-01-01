@@ -131,7 +131,7 @@ K08 runs every case of a test as sessions of its own ([K08 LLD](../K08-agent-bui
 |---|---|
 | Passages, memory | Those of the case, with their data class and trust. K06 asks neither K09 nor K12 |
 | To read with a tool | The answer of K08's simulator (`callSimulatedTool`), or an error when the case has none for this call |
-| An action | The result of K11's dry run (`/v1/rulebook/evaluate`), with the token of the test principal. K11 judges with the purpose of the agent and the autonomy of the case. Nothing is executed |
+| An action | The result of K11's dry run (`/v1/rulebook/evaluate`), with a token of K06 itself. K11 judges with the purpose of the agent and the autonomy of the case. Nothing is executed |
 | A model | A real call of K10 with the model of the test (`fixed:<model>`), under the purpose `agent-test` (K03 LLD 6) and with the data class `internal`, whatever class the case gives its texts |
 | To ask its person | The next of the `replies` of the case. A question after the last one ends the test with `asked`. When a trigger started the agent, the refusal that it gets in every session without a person |
 | Something its definition does not name | A refusal, as in every session |
@@ -141,10 +141,14 @@ The rule of two (4), the autonomy, and the limits of steps and time work as in e
 `getTest` returns the transcript of a test that has ended: each step with tool and arguments, action and parameters, the result of the dry run and who refused it, then the answer with its citations. No other session shows such content; here all of it is test data.
 
 - **How a test begins.** As in 2.3, without K02 and K04. K06 keeps the whole order, sealed, and answers as soon as the sandbox is claimed. K06 has no queue for tests: without a free place K08 gets `k06.unavailable.overloaded` and orders again later. A test needs two places: one among the tests, and one among the sandboxes that sessions of every kind share, so that it waits behind all others. If the agent must not have the input at all, because it comes from outside, the test exists and has failed with `k06.forbidden.rule_of_two`. Every other session would not start; here K08 has to see it.
+- **The way of a step.** The agent plans, and every step is checked as in every session. What differs is what stands behind it: K02 does not sign the plan and grants no scopes, because there is nobody in whose name that could be, so K06 does not check scopes either. A step that the definition does not name, or that the rule of two forbids, is refused at the step and not at the plan, so that K08 sees what the agent wanted to do. It is over then. There are no second attempts: an error of the platform ends the test at once.
+- **What the agent finds.** A search returns all passages of the case that the agent may have, whatever it asks for and however many it wants: only K09 could say which ones fit. Passages that the rule of two or the data class of the step keeps out are counted, as in every session. Their IDs are good in this test only; a citation that the agent has made up stays in the transcript as it is.
+- **Questions** count as steps, so that an agent does not ask without end.
+- **Evidence of the answer.** As in every session its hash is in the evidence chain before K08 can read it. Without the entry there is no answer, and the test has failed with `k06.halted.evidence`.
 - **Halts.** Nobody can name the agent of a test in a halt, so only a halt of the installation, or an unknown state, ends tests in K06. K10 and K11 check the area for tests and everything else with each call.
 - **How long it is kept.** A day after its end K06 deletes a test with its order and transcript.
 - **How a test ends.** `done` when the agent has come to its end, also without an answer. `limit` and `timeout` are those of the agent: of its steps and of its own time. `failed`, with the code of the error, when a part of the platform did not do its work, also if the agent could have gone on without it: nobody knows what it would have done. An error that the agent itself has brought about, such as a call for which the case has no answer, or a request that is too long for the model, is a step that has failed, and the test goes on.
-- **What a test does not show** (`untested`). K06 asks neither K03 nor K16 in a test, K11 leaves out some rules, and the area for tests can have other rules than that of the agent. The transcript names everything of this kind that it came to in this test, and is empty if there was nothing. K08 puts it into its report, so that whoever admits the agent knows it.
+- **What a test does not show** (`untested`). K06 asks neither K03 nor K16 in a test, K11 leaves out some rules, and the area for tests can have other rules than that of the agent. The transcript names everything of this kind that it came to in this test, and the list is empty if there was nothing. The rules of the area (`area_rules`) are in it after every model call and dry run, because K06 does not know the area of the agent. Access and budget belong to each action that the dry run has not denied. K08 puts it into its report, so that whoever admits the agent knows it.
 - **Two purposes.** K08 and K06 call each other under `system.agent-test`: a component asks a component. K10 gets `agent-test` on the account of K06 (K02 gives it `read:model` in the area for tests), because K03 decides about models and knows no `system.*`.
 
 ### 3.2 Presence of the person
@@ -285,7 +289,7 @@ Controller with 2 instances, which share the work on triggers by locks in the da
 
 | Design | Code | Reason |
 |---|---|---|
-| Sessions of all modes | Only tests begin and end (3.1), and what an agent does in them is not built. `k06-proxy`, the agent program, triggers and every other session answer `not_built` | Built next, in small steps |
+| Sessions of all modes | Only tests begin and end (3.1). What the agent of a test can do is there, with its transcript, but nothing calls it yet: `k06-proxy`, the agent program, triggers and every other session answer `not_built` | Built next, in small steps |
 | A runtime makes the sandboxes (1.1) | There is only the port, so no agent runs | Nobody has decided which runtime the platform has. Nothing stands in for it |
 | What a session leaves open is closed (2, step 8) | Only its sandbox, because a test has nothing else | With the other modes |
 | The end of retention after 30 days (7) | Only for tests, after a day | With the other modes |
