@@ -16,7 +16,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
-	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+	"github.com/i3-inidin/Mycelvion/libs/go-installation"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/outside"
 )
 

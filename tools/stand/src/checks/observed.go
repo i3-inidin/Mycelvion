@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-installation"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
-	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
 )
 
 const (

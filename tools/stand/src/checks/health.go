@@ -8,9 +8,9 @@ import (
 	"fmt"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-installation"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
-	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
 )
 
 // contracts returns the interfaces that a unit answers: the one that every unit has, and those that its

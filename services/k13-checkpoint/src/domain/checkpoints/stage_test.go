@@ -54,6 +54,10 @@ type stage struct {
 	// keys signs, and published are the keys of all versions.
 	keys      *checkpointtest.Signer
 	published []jose.PublicKey
+	// remembered is what the unit still takes for the keys that sign and count, or nil if it knows those of K18.
+	remembered *checkpointtest.Signer
+	// read is when the unit read the remembered keys, a moment after its look has begun.
+	read time.Time
 	// down is the name of the operation that fails.
 	down  string
 	heard []string
@@ -163,6 +167,9 @@ func (s *stage) SigningKeys(ctx context.Context) (classical, postQuantum jose.Ke
 	if err := s.use("keys"); err != nil {
 		return jose.KeyInfo{}, jose.KeyInfo{}, err
 	}
+	if s.remembered != nil {
+		return s.remembered.SigningKeys(ctx)
+	}
 	return s.keys.SigningKeys(ctx)
 }
 
@@ -171,13 +178,27 @@ func (s *stage) SignBoth(ctx context.Context, of jose.DualRequest) (classical, p
 	if err := s.use("sign"); err != nil {
 		return nil, nil, err
 	}
+	if s.remembered != nil {
+		s.remembered = nil // the client of K18 reads the keys again when K18 refuses one
+		return nil, nil, jose.ErrKeyReplaced
+	}
 	return s.keys.SignBoth(ctx, of)
 }
 
-func (s *stage) Published(context.Context) (jose.KeySet, error) {
+func (s *stage) Published(_ context.Context, since time.Time) (jose.KeySet, error) {
 	defer s.mu.Unlock()
 	if err := s.use("published"); err != nil {
 		return jose.KeySet{}, err
+	}
+	if s.remembered != nil && s.read.IsZero() {
+		time.Sleep(time.Millisecond)
+		s.read = time.Now()
+	}
+	if !since.Before(s.read) {
+		s.remembered = nil
+	}
+	if s.remembered != nil {
+		return jose.NewKeySet(s.remembered.Keys...)
 	}
 	return jose.NewKeySet(s.published...)
 }

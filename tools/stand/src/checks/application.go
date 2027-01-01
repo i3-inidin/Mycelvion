@@ -18,9 +18,9 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-installation"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/eventstream"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
-	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/outside"
 )
 

@@ -17,9 +17,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-identity"
 	"github.com/i3-inidin/Mycelvion/libs/go-identity/localca"
+	"github.com/i3-inidin/Mycelvion/libs/go-installation"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
-	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
 )
 
 const (

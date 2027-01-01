@@ -238,6 +238,61 @@ func TestOldCheckpointsCountAfterAChangeOfKeys(t *testing.T) {
 	})
 }
 
+// K18 changes the keys while the unit remembers the old ones. After a usual change it goes on with the same look.
+// After an emergency rotation the last checkpoint does not count any more. The new key signs nothing then, although
+// the unit has looked at that checkpoint with the keys that it remembers.
+func TestAKeyIsReplacedBetweenTheCheckAndTheSignature(t *testing.T) {
+	for name, test := range map[string]struct {
+		locked bool
+		state  checkpoints.State
+		sizes  []uint64
+	}{
+		"usual change":       {false, checkpoints.Ready, []uint64{8, 9}},
+		"emergency rotation": {true, checkpoints.Delayed, []uint64{8}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			of := newStage(t)
+			of.grow(8)
+			run(t, of, func(t *testing.T, running *checkpoints.Signer) {
+				old, next := of.keys, checkpointtest.New(t, "2")
+				of.set(func() {
+					of.keys, of.remembered, of.published = next, old, next.Keys
+					if !test.locked {
+						of.published = slices.Concat(old.Keys, next.Keys)
+					}
+				})
+				of.grow(1)
+				time.Sleep(later)
+				events := []string{of.created(8)}
+				if !test.locked {
+					events = append(events, of.created(9))
+				}
+				of.expect(t, running, test.state, test.sizes, events...)
+			})
+		})
+	}
+}
+
+// The other process has signed with a new key that this one has not heard of.
+func TestACheckpointByANewKeyIsCheckedWithNewKeys(t *testing.T) {
+	of := newStage(t)
+	of.grow(8)
+	run(t, of, func(t *testing.T, running *checkpoints.Signer) {
+		old, next := of.keys, checkpointtest.New(t, "2")
+		of.grow(1)
+		known := knownBy(t, next, installation, treeOf(1, of.tree, 9))
+		known.Keys = next.Keys
+		known.Created = wire.Now()
+		of.set(func() {
+			of.keys, of.remembered, of.published = next, old, slices.Concat(old.Keys, next.Keys)
+			of.insert(known.Signed)
+		})
+		of.grow(1)
+		time.Sleep(later)
+		of.expect(t, running, checkpoints.Ready, []uint64{8, 9, 10}, of.created(8), of.created(10))
+	})
+}
+
 func TestACheckpointCountsAlsoWhenNobodyHearsOfIt(t *testing.T) {
 	of := newStage(t)
 	of.grow(8)

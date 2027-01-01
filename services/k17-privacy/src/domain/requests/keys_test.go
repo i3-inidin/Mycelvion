@@ -143,6 +143,17 @@ func TestKeysGoASecondTimeAfterTheErasureInK02(t *testing.T) {
 	}
 }
 
+// K18 answers with the certificate of the last time when nothing has come since.
+func TestTwoOrdersWithOneCertificateAreProvenOnce(t *testing.T) {
+	first, second := Certificate{ID: wire.NewID()}, Certificate{ID: wire.NewID()}
+	request := Request{Keys: []Key{
+		{Certificate: first}, {Certificate: second}, {State: KeyMissing}, {Certificate: first},
+	}}
+	if found := request.Certificates(); !slices.Equal(found, []wire.ID{first.ID, second.ID}) {
+		t.Errorf("certificates %q", found)
+	}
+}
+
 func TestOnlyAnErasureDestroysKeys(t *testing.T) {
 	for _, kind := range Kinds {
 		if kind == Erasure {
