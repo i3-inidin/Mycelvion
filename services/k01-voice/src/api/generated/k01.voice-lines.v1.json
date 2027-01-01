@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-voice-lines.openapi.yaml by tools/contracts/generate.py",
  "contract": "k01.voice-lines.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "k01"
  ],
@@ -375,8 +375,7 @@
      "data_class": {
       "type": "string",
       "enum": [
-       "confidential",
-       "restricted"
+       "confidential"
       ],
       "default": "confidential"
      },
