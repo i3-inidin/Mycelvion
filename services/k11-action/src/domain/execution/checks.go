@@ -110,7 +110,7 @@ func (j *job) isAdmitted(ctx context.Context) error {
 		return err
 	}
 	acting := declaration.ActorOf(j.order.Call.Token)
-	if why := declaration.Unusable(admission, tool, j.declared.Action, acting); why != "" {
+	if why := declaration.Unusable(admission, tool, target, j.declared.Action, acting); why != "" {
 		return fmt.Errorf("%w: %s", declaration.ErrDenied, why)
 	}
 	j.manifest, j.resource, j.way = admission.Manifest, target.Resource, wayTo(tool, version, admission.Manifest)

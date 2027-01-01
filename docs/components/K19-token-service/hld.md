@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.2 (what comes from where 2, interfaces 4, lifetime K19-D3, epochs K19-D4, K03 is asked again K19-D5, calls without an access token K19-D6) |
+| **Status** | Draft |
 | **Build stage** | 2 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K19, 3.3 (H3), I-03, I-16, I-17; [ADR-0004](../../decisions/ADR-0004.md), [ADR-0014](../../decisions/ADR-0014.md), [ADR-0017](../../decisions/ADR-0017.md), [ADR-0020](../../decisions/ADR-0020.md), [ADR-0034](../../decisions/ADR-0034.md), [ADR-0038](../../decisions/ADR-0038.md); analysis 2.6 (Custos `capability.v1`), 3.7 (Actarius grant), 9.3–9.4 (Sigillarch); [K11 HLD](../K11-action-gateway/hld.md) |
 | **LLD** | [lld.md](lld.md) |

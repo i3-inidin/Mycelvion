@@ -16,6 +16,14 @@
       "data_class": "internal"
     },
     {
+      "name": "smtp:mailbox/agents",
+      "tool": "mail-gateway",
+      "kind": "mailbox",
+      "area": "default",
+      "data_class": "internal",
+      "resource": "agents@example.org"
+    },
+    {
       "name": "erp:company-01",
       "tool": "erp-payments",
       "kind": "erp-payment",

@@ -280,24 +280,87 @@ $defs:
     properties:
       keys:
         type: array
+        items: { $ref: "#/$defs/Jwk" }
+  Jwk:
+    type: object
+    required: [kty, kid, alg, use]
+    properties:
+      kty: { type: string }
+      kid:
+        description: Key reference with version
+        type: string
+      alg: { type: string }
+      use:
+        type: string
+        const: sig
+      crv: { type: string }
+      x: { type: string }
+      y: { type: string }
+      pub:
+        description: Public key for ML-DSA (kty AKP, RFC 9964)
+        type: string
+      x-mycelvion-state:
+        type: string
+        enum: [active, verify_only]
+  LockedKeys:
+    type: object
+    required: [locked]
+    properties:
+      locked:
+        type: array
         items:
           type: object
-          required: [kty, kid, alg, use]
+          required: [key]
           properties:
-            kty: { type: string }
-            kid:
-              description: Key reference with version
-              type: string
-            alg: { type: string }
-            use:
-              type: string
-              const: sig
-            crv: { type: string }
-            x: { type: string }
-            y: { type: string }
-            pub:
-              description: Public key for ML-DSA (kty AKP, RFC 9964)
-              type: string
-            x-mycelvion-state:
-              type: string
-              enum: [active, verify_only]
+            key:
+              description: The public key as it was in the key set, without x-mycelvion-state
+              $ref: "#/$defs/Jwk"
+            locked_at:
+              description: >
+                When K18 has locked it, or locked it again after a restore. Missing for a few seconds,
+                while a halt names the version and the lock is not written yet; ask again then. It
+                says nothing about signatures: a leak can be older than the lock.
+              $ref: "common.yaml#/$defs/Timestamp"
+  ConfirmRequest:
+    type: object
+    required: [purpose, signatures]
+    properties:
+      purpose: { $ref: "#/$defs/PurposeName" }
+      signatures:
+        description: All signatures of one call, one for each algorithm of the purpose, in any order
+        type: array
+        minItems: 1
+        maxItems: 2
+        items:
+          type: object
+          required: [key, input, signature]
+          properties:
+            key:
+              description: The version that is said to have signed
+              $ref: "common.yaml#/$defs/KeyRef"
+            input:
+              description: >
+                What the journal keeps of the input: SHA-256 of `message` or of the 64 bytes of `mu`;
+                for ES256 and ES384 the `hash` itself
+              $ref: "common.yaml#/$defs/Hash"
+              pattern: "^(sha256:[0-9a-f]{64}|sha384:[0-9a-f]{96})$"
+            signature:
+              description: SHA-256 of the signature, of its bytes and not of their base64url form
+              $ref: "common.yaml#/$defs/Hash"
+              pattern: "^sha256:[0-9a-f]{64}$"
+          additionalProperties: false
+    additionalProperties: false
+  ConfirmResult:
+    type: object
+    required: [result]
+    properties:
+      result:
+        description: "`made` only if one entry of the journal has all of them"
+        type: string
+        enum: [made, not_found]
+      time:
+        description: With `made`, the time of the entry
+        $ref: "common.yaml#/$defs/Timestamp"
+      journal:
+        description: With `made`, the place of the entry
+        $ref: "#/$defs/JournalRef"

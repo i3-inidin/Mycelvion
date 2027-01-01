@@ -54,6 +54,8 @@ type Room struct {
 	Reservation wire.ID
 	// Short are the limits with too little room.
 	Short []string
+	// Evidence is the entry of K16 about its answer.
+	Evidence wire.EvidenceRef
 }
 
 // Limits asks K16.
@@ -81,8 +83,8 @@ type Order struct {
 
 // Tokens asks K19.
 type Tokens interface {
-	// Issue signs the decision and gets the action token for it. ErrDenied means that K03 says no by now,
-	// and ErrStepUsed that the attempt had its token.
+	// Issue signs the decision and gets the action token for it. ErrDenied means that K03 says no by now, with
+	// its entry in a DeniedError, and ErrStepUsed that the attempt had its token.
 	Issue(ctx context.Context, order Order) (Token, error)
 	// Revoke ends a token, and reports whether it had been used before.
 	Revoke(ctx context.Context, token wire.ID) (used bool, err error)
