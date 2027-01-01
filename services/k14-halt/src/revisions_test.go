@@ -62,7 +62,8 @@ func TestTwoReleasesAtOnce(t *testing.T) {
 	var both sync.WaitGroup
 	for index, person := range people {
 		both.Go(func() {
-			if code := instances[index+1].ask(person, "releaseHalt", page.ID, consent(page), &answers[index]); code != "" {
+			code := instances[index+1].ask(person, "releaseHalt", page.ID, consent(page), &answers[index])
+			if code != "" {
 				t.Errorf("the release by %s: %q", person, code)
 			}
 		})

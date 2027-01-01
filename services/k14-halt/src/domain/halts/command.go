@@ -28,14 +28,14 @@ type Command struct {
 	At wire.Timestamp `json:"at"`
 	// Form is set by the leader to the form that this version writes.
 	Form    int      `json:"form,omitzero"`
-	Found   *Found         `json:"found,omitzero"`
-	Order   *Order         `json:"order,omitzero"`
-	Confirm *Confirm       `json:"confirm,omitzero"`
-	Approve *Approve       `json:"approve,omitzero"`
-	Signal  *Signal        `json:"signal,omitzero"`
-	Anomaly *Anomaly       `json:"anomaly,omitzero"`
-	Roles   *Roles         `json:"roles,omitzero"`
-	Sent    *Sent          `json:"sent,omitzero"`
+	Found   *Found   `json:"found,omitzero"`
+	Order   *Order   `json:"order,omitzero"`
+	Confirm *Confirm `json:"confirm,omitzero"`
+	Approve *Approve `json:"approve,omitzero"`
+	Signal  *Signal  `json:"signal,omitzero"`
+	Anomaly *Anomaly `json:"anomaly,omitzero"`
+	Roles   *Roles   `json:"roles,omitzero"`
+	Sent    *Sent    `json:"sent,omitzero"`
 	// Late says that K13 takes entries again after some had to wait.
 	Late *Origin `json:"late,omitzero"`
 }
