@@ -14,10 +14,10 @@ import (
 )
 
 // passes moves the clock.
-func (s *stage) passes(time time.Duration) {
+func (s *stage) passes(span time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.clock = s.clock.Add(time)
+	s.clock = s.clock.Add(span)
 }
 
 // ends ends a session.
@@ -29,9 +29,12 @@ func (s *stage) ends(id wire.ID) {
 	})
 }
 
-// asTest makes a start that of a test.
+// asTest makes a start that of a test. K08 names no area and nobody, and a test waits for nobody.
 func asTest(start *session.Start) {
-	start.Mode, start.Case = session.Test, &session.Case{Name: "first", Repetition: 1}
+	start.Mode, start.Starter = session.Test, session.Starter{Component: "k08"}
+	start.Case = &session.Case{TestRun: wire.NewID(), Name: "first", Repetition: 1, Model: "large-3"}
+	start.Area, start.Person, start.Agent, start.Deployment, start.Delegation = "", "", "", "", ""
+	start.Mandate, start.Limits.Wait = session.Mandate{}, 0
 }
 
 func TestWhatIsLeftIsClosedUntilItHasWorked(t *testing.T) {
@@ -50,7 +53,8 @@ func TestWhatIsLeftIsClosedUntilItHasWorked(t *testing.T) {
 	if found, err := stage.Close(t.Context(), work); found || err != nil {
 		t.Errorf("at once again: %v, %v", found, err)
 	}
-	if since, err := stage.Open(t.Context()); err != nil || !since.Equal(stage.now()) {
+	// The stage has an Open of its own, that of the box.
+	if since, err := stage.Sessions.Open(t.Context()); err != nil || !since.Equal(stage.now()) {
 		t.Errorf("open since %s, %v", since, err)
 	}
 	stage.passes(time.Second)
@@ -58,7 +62,7 @@ func TestWhatIsLeftIsClosedUntilItHasWorked(t *testing.T) {
 	if found, err := stage.Close(t.Context(), work); !found || err != nil || calls != 2 {
 		t.Errorf("%v, %v after %d calls", found, err, calls)
 	}
-	if since, err := stage.Open(t.Context()); err != nil || !since.IsZero() {
+	if since, err := stage.Sessions.Open(t.Context()); err != nil || !since.IsZero() {
 		t.Errorf("open since %s, %v", since, err)
 	}
 }
