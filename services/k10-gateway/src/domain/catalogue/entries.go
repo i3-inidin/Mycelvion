@@ -86,6 +86,9 @@ func (p Provider) fixed() [][2]string {
 // onlyWithdrawnBy reports whether the next state of a provider differs in nothing but that it is withdrawn.
 func (p Provider) onlyWithdrawnBy(next Provider) bool {
 	p.State, p.Revision = Withdrawn, next.Revision
+	if len(p.EgressHosts) == 0 && len(next.EgressHosts) == 0 {
+		next.EgressHosts = p.EgressHosts // an empty list says the same as none
+	}
 	return reflect.DeepEqual(p, next)
 }
 

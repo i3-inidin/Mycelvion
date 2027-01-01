@@ -214,8 +214,8 @@ func (a *Administration) keepModel(
 	})
 }
 
-// Record adds the result of a test set. The routing uses it from then on, so it is a change of the
-// model like any other.
+// Record adds the result of a test set. The routing uses it from then on, so it is proven like a change. The
+// revision stays: it is for people, and who withdraws a model must not be late because it was measured.
 func (a *Administration) Record(ctx context.Context, records Records, model string, result Result) (*Model, error) {
 	before, err := records.Model(ctx, model)
 	if err != nil {
@@ -232,11 +232,6 @@ func (a *Administration) Record(ctx context.Context, records Records, model stri
 		return nil, a.problems.New("conflict.revision")
 	}
 	if err := records.KeepResult(ctx, model, result); err != nil {
-		return nil, err
-	}
-	next := *before
-	next.Revision++
-	if err := records.KeepModel(ctx, next); err != nil {
 		return nil, err
 	}
 	kept, err := records.Model(ctx, model)

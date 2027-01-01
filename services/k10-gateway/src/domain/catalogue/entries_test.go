@@ -40,7 +40,7 @@ func TestOnlyAWithdrawalChangesNothingElse(t *testing.T) {
 	sold := Provider{ID: "example", Endpoint: "https://api.example.com/v1", RetentionDays: &before, Revision: 4}
 	sold.State = Available
 	gone := sold
-	gone.State, gone.RetentionDays, gone.Revision = Withdrawn, &after, 0
+	gone.State, gone.RetentionDays, gone.Revision, gone.EgressHosts = Withdrawn, &after, 0, []string{}
 	if !sold.onlyWithdrawnBy(gone) {
 		t.Error("a provider that is withdrawn counts as another one")
 	}

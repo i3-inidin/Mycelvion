@@ -2112,7 +2112,7 @@
     }
    },
    "k10-model.Revision": {
-    "description": "Changes with every change of the entry. A change names the revision it is based on in the header If-Match, so nobody undoes the change of somebody else unnoticed.\n",
+    "description": "Changes with every change that a person makes to the entry, not with a quality result. A change names the revision it is based on in the header If-Match, so nobody undoes the change of somebody else unnoticed.\n",
     "type": "integer",
     "minimum": 1
    },
