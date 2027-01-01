@@ -1,4 +1,4 @@
-// What a manifest gives: patch versions change nothing but text (K04 LLD 2.2).
+// What a manifest gives: patch versions change nothing but text that no agent reads (K04 LLD 2.2).
 
 package manifest
 
@@ -12,10 +12,11 @@ import (
 )
 
 // texts are the members of each kind that give nobody a right. A skill has none: its text is all there
-// is to review (K04 LLD 4).
+// is to review (K04 LLD 4). Neither has a tool: an agent reads what it says about itself and about its reading
+// operations, and a changed description can lead an agent astray.
 var texts = map[string][]string{
 	"agent":           {"description", "instructions"},
-	"tool":            {"description"},
+	"tool":            {},
 	"knowledge_space": {"description"},
 	"model":           {"description", "model_card"},
 	"app":             {"description"},

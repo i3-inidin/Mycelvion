@@ -42,8 +42,8 @@ LIMIT 1 FOR UPDATE OF test SKIP LOCKED`
 	transcriptOf  = "SELECT transcript FROM test WHERE id = $1"
 	answeredCalls = "SELECT id FROM call WHERE test = $1 AND answered"
 	// keepCall adds nothing to a test that has ended at K06, also when the judge still looks at it.
-	keepCall = `INSERT INTO call (id, test, tool, arguments, answered)
-SELECT $1::text, test.id, $3::text, $4::text, $5::boolean FROM test JOIN test_run ON test_run.id = test.run
+	keepCall = `INSERT INTO call (id, test, tool, operation, arguments, answered)
+SELECT $1::text, test.id, $3::text, $4::text, $5::text, $6::boolean FROM test JOIN test_run ON test_run.id = test.run
 WHERE test.id = $2 AND test.state = 'running' AND test.finding IS NULL AND test_run.state = 'running'`
 )
 
@@ -202,8 +202,8 @@ func (b *Builder) Session(ctx context.Context, session wire.ID) (*runs.Test, err
 // Keep implements runs.Calls.
 func (b *Builder) Keep(ctx context.Context, call runs.Call) (kept bool, err error) {
 	err = b.store.Write(ctx, func(tx pgx.Tx) error {
-		done, err := tx.Exec(ctx, keepCall, string(call.ID), string(call.Test), call.Tool, string(call.Arguments),
-			call.Answered)
+		done, err := tx.Exec(ctx, keepCall, string(call.ID), string(call.Test), call.Tool, call.Operation,
+			string(call.Arguments), call.Answered)
 		kept = done.RowsAffected() > 0
 		return err
 	})

@@ -22,6 +22,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Changed
 
+- `k08.builder.v1` 0.11: an agent gets its tools in a test as K04 has admitted them, with what it can read with each. Without an admission of a tool, or without a tool for one of its action types, no run begins (`k08.conflict.tools`). The report names the versions of the tools, and those with which the agent reads only in tests, because nobody can do that in operation yet. Publishing needs a run with the versions that are admitted then. **Breaking:** a call at the simulator names the reading operation.
+- `k08.test-case.v1` 0.4: **breaking:** the response of a tool names the reading operation that it answers. A check can name one, and K08 warns about one that the tool does not have.
 - `k08.builder.v1` 0.10: the report on a test run says what its tests do not show about the agent in operation, with the cases, and which models of the definition no test has used. The proof of the verdict covers it.
 - `k08.test-case.v1` 0.3: a case can have the replies of the person for an agent that asks. **Breaking:** no case can expect a refusal by K03, because nobody asks K03 in a test, so such a check could never pass.
 - K06 gets the purpose of the agent and the model of each test. All models of the definition take turns.

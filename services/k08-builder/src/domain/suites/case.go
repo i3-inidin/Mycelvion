@@ -97,9 +97,10 @@ type Passage struct {
 	Space string `json:"space,omitzero"`
 }
 
-// ToolResponse is what the simulator answers to a call of a tool that fits When.
+// ToolResponse is what the simulator answers when the agent reads something with a tool and its arguments fit When.
 type ToolResponse struct {
 	Tool      string         `json:"tool"`
+	Operation string         `json:"operation"`
 	When      string         `json:"when,omitzero"`
 	Response  jsontext.Value `json:"response"`
 	DataClass string         `json:"data_class,omitzero"`

@@ -34,6 +34,7 @@ type Script struct {
 // Call is the call of a tool.
 type Call struct {
 	Tool      string
+	Operation string
 	Arguments map[string]any
 }
 
@@ -88,12 +89,14 @@ func (r *Runtime) call(about wire.ID, call Call) map[string]any {
 	r.mu.Unlock()
 	ctx, end := callctx.With(context.Background(), callctx.NewCall(purpose))
 	defer end()
-	step := map[string]any{"kind": "tool", "tool": call.Tool, "arguments": call.Arguments, "result": "ok"}
+	step := map[string]any{
+		"kind": "tool", "tool": call.Tool, "operation": call.Operation, "arguments": call.Arguments, "result": "ok",
+	}
 	var answer struct {
 		Call wire.ID `json:"call"`
 	}
 	_, err := simulator.Call(ctx, "callSimulatedTool", client.Input{Body: map[string]any{
-		"test": about, "tool": call.Tool, "arguments": call.Arguments,
+		"test": about, "tool": call.Tool, "operation": call.Operation, "arguments": call.Arguments,
 	}}, &answer)
 	if err != nil {
 		step["result"], step["error"] = "failed", "k06.internal.unexpected"

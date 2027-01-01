@@ -153,10 +153,11 @@
     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
    },
    "k08-test-case.ToolResponse": {
-    "description": "What the simulator answers to a call of a tool that reads. The first response whose tool and condition fit counts; a call that none fits is an error for the agent.\n",
+    "description": "What the simulator answers to a call of a tool that reads. The first response whose tool, operation and condition fit counts; a call that none fits is an error for the agent.\n",
     "type": "object",
     "required": [
      "tool",
+     "operation",
      "response"
     ],
     "additionalProperties": false,
@@ -164,9 +165,12 @@
      "tool": {
       "$ref": "#/$defs/k04-registry.Subject"
      },
+     "operation": {
+      "$ref": "#/$defs/k04-manifest.ReadingName"
+     },
      "when": {
       "$ref": "#/$defs/k08-test-case.Expression",
-      "description": "On arguments; without it, every call of the tool"
+      "description": "On arguments; without it, every call of the operation"
      },
      "response": {
       "description": "What the tool returns: any JSON value"
@@ -180,6 +184,11 @@
       "default": "external"
      }
     }
+   },
+   "k04-manifest.ReadingName": {
+    "description": "The name under which the tool itself has it, e.g. that of a tool of an MCP server",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9_.-]{1,128}$"
    },
    "k08-test-case.Expression": {
     "description": "Condition in the Common Expression Language (CEL). It sees one variable: arguments, the arguments of a tool call; parameters, the parameters of an action; or output, the answer read as JSON.\n",
@@ -268,6 +277,14 @@
      },
      "tool": {
       "$ref": "#/$defs/k04-registry.Subject"
+     },
+     "operation": {
+      "description": "What the agent reads with it; without this member every operation counts",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k04-manifest.ReadingName"
+       }
+      ]
      },
      "where": {
       "$ref": "#/$defs/k08-test-case.Expression",

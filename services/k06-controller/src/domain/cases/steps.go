@@ -31,7 +31,7 @@ type Generated struct {
 
 // Simulator answers for the tools that read; adapters/simulator does. The error is a Mistake or a Breakdown.
 type Simulator interface {
-	Use(ctx context.Context, test wire.ID, tool string, arguments jsontext.Value) (Simulated, error)
+	Use(ctx context.Context, test wire.ID, tool, operation string, arguments jsontext.Value) (Simulated, error)
 }
 
 // Simulated is what a tool returns in a case.
@@ -159,22 +159,23 @@ func (c *Calls) reach(test *session.Session, class string) (marks.Reach, error) 
 	return test.Reach(classes, class)
 }
 
-// Read returns what a tool that only reads answers in the case. The action of the step is the name of the tool.
+// Read returns what a reading operation of a tool answers in the case. The action of the step is the name of the
+// tool.
 func (c *Calls) Read(
-	ctx context.Context, id wire.ID, use session.Use, arguments jsontext.Value,
+	ctx context.Context, id wire.ID, use session.Use, operation string, arguments jsontext.Value,
 ) (jsontext.Value, error) {
 	agent, err := c.agent(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	about := content{Tool: use.Action, Arguments: arguments}
+	about := content{Tool: use.Action, Operation: operation, Arguments: arguments}
 	test, err := c.enter(ctx, id, turn{
 		use: use, about: about, named: slices.Contains(agent.Tools, use.Action), patience: asking,
 	})
 	if err != nil {
 		return nil, err
 	}
-	answer, err := c.Simulator.Use(ctx, id, use.Action, arguments)
+	answer, err := c.Simulator.Use(ctx, id, use.Action, operation, arguments)
 	if err != nil {
 		return nil, c.fail(ctx, id, about, err)
 	}

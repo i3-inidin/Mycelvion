@@ -9,7 +9,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/definition"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/entries"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/refusal"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/suites"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/tools"
 )
 
 // SuiteState is a test set with the cases that K08 adds, and with what a complete one still lacks
@@ -65,6 +67,8 @@ type Ready struct {
 	Definition definition.Definition
 	// Purpose is that of the entry, under which the agent works.
 	Purpose string
+	// Tools are those of the definition, as they are admitted in the area of the agent.
+	Tools []tools.Tool
 	// Added are the cases of K08 and those of the incidents of the agent.
 	Added    []suites.Case
 	Coverage suites.Coverage
@@ -99,8 +103,11 @@ func (d *Drafts) ready(ctx context.Context, book Book, draft Draft, purpose stri
 	if err != nil {
 		return Ready{}, err
 	}
-	curated, err := d.registry.Curated(ctx, draft.Area, defined.KnowledgeSpaces)
+	known, err := d.facts(ctx, draft.Area, defined)
 	if err != nil {
+		return Ready{}, err
+	}
+	if err := complete(known.Tools, defined); err != nil {
 		return Ready{}, err
 	}
 	incidents, err := book.IncidentCases(ctx, draft.Entry)
@@ -112,15 +119,44 @@ func (d *Drafts) ready(ctx context.Context, book Book, draft Draft, purpose stri
 		return Ready{}, err
 	}
 	return Ready{
-		Draft: draft, Definition: defined, Purpose: purpose, Added: added,
-		Coverage: suites.Cover(defined, slices.Concat(draft.Suite.Cases, incidents), curated),
+		Draft: draft, Definition: defined, Purpose: purpose, Tools: known.Tools, Added: added,
+		Coverage: suites.Cover(defined, slices.Concat(draft.Suite.Cases, incidents), known),
 	}, nil
+}
+
+// facts asks K04 about what a definition names.
+func (d *Drafts) facts(ctx context.Context, area wire.Area, defined definition.Definition) (suites.Facts, error) {
+	curated, err := d.registry.Curated(ctx, area, defined.KnowledgeSpaces)
+	if err != nil {
+		return suites.Facts{}, err
+	}
+	admitted, err := d.registry.Tools(ctx, area, defined.Tools)
+	return suites.Facts{Curated: curated, Tools: admitted}, err
+}
+
+// Tools returns the tools of a draft as they are admitted now. It is a refusal when one is missing, or when none of
+// them may do an action type of the draft.
+func (d *Drafts) Tools(ctx context.Context, draft Draft) ([]tools.Tool, error) {
+	defined := definition.Known(draft.Manifest)
+	admitted, err := d.registry.Tools(ctx, draft.Area, defined.Tools)
+	if err != nil {
+		return nil, err
+	}
+	return admitted, complete(admitted, defined)
+}
+
+// complete refuses tools that are not all that a definition needs.
+func complete(admitted []tools.Tool, defined definition.Definition) error {
+	if missing := tools.Missing(admitted, defined.Tools, defined.ActionTypes); missing != "" {
+		return refusal.New(refusal.ToolMissing, missing)
+	}
+	return nil
 }
 
 // stateOf says what the test set of a draft has and lacks.
 func (d *Drafts) stateOf(ctx context.Context, draft Draft) (SuiteState, error) {
 	defined := definition.Known(draft.Manifest)
-	curated, err := d.registry.Curated(ctx, draft.Area, defined.KnowledgeSpaces)
+	known, err := d.facts(ctx, draft.Area, defined)
 	if err != nil {
 		return SuiteState{}, err
 	}
@@ -128,7 +164,7 @@ func (d *Drafts) stateOf(ctx context.Context, draft Draft) (SuiteState, error) {
 	if err != nil {
 		return SuiteState{}, err
 	}
-	covered := suites.Cover(defined, slices.Concat(draft.Suite.Cases, incidents), curated)
+	covered := suites.Cover(defined, slices.Concat(draft.Suite.Cases, incidents), known)
 	return SuiteState{
 		Revision: draft.Revision, Suite: draft.Suite, Added: slices.Concat(suites.Baseline(defined), incidents),
 		Missing: covered.Missing, Warnings: covered.Warnings,

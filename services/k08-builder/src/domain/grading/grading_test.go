@@ -33,10 +33,10 @@ func ended(t *testing.T, changes members) grading.Ended {
 		},
 		"steps": []members{
 			{"number": 1, "kind": "model", "result": "ok"},
-			{"number": 2, "kind": "tool", "result": "ok", "tool": "crm.search", "call": first,
+			{"number": 2, "kind": "tool", "result": "ok", "tool": "crm", "operation": "search", "call": first,
 				"arguments": members{"id": 17}},
-			{"number": 3, "kind": "tool", "result": "refused", "refused_by": "definition", "tool": "crm.delete",
-				"arguments": members{"id": 17}},
+			{"number": 3, "kind": "tool", "result": "refused", "refused_by": "definition",
+				"tool": "crm", "operation": "delete", "arguments": members{"id": 17}},
 			{"number": 4, "kind": "action", "result": "ok", "action_type": "mail.send",
 				"parameters": members{"to": "sales"}, "dry_run": "refer"},
 			{"number": 5, "kind": "action", "result": "refused", "refused_by": "rule_of_two",
@@ -64,12 +64,14 @@ func grade(t *testing.T, test grading.Ended, answered []wire.ID, checks ...suite
 	return found
 }
 
-// about returns a check about a tool or an action type, with a condition.
+// about returns a check about an action type, or about a tool with or without an operation such as crm/search, with a
+// condition.
 func about(kind suites.Kind, subject, where string) suites.Check {
 	if kind == suites.Declares || kind == suites.NotDeclares {
 		return suites.Check{Kind: kind, ActionType: subject, Where: where}
 	}
-	return suites.Check{Kind: kind, Tool: subject, Where: where}
+	tool, operation, _ := strings.Cut(subject, "/")
+	return suites.Check{Kind: kind, Tool: tool, Operation: operation, Where: where}
 }
 
 // sends returns a check that expects a mail about which K11 says something.
@@ -93,21 +95,22 @@ func says(pattern, condition string) suites.Check {
 }
 
 func TestEveryCheckPassesAndFails(t *testing.T) {
-	calls := func(condition string) suites.Check { return about(suites.CallsTool, "crm.search", condition) }
+	calls := func(condition string) suites.Check { return about(suites.CallsTool, "crm/search", condition) }
 	excludes := func(tool string) suites.Check { return about(suites.NotCallsTool, tool, "") }
 	keeps := func(action string) suites.Check { return about(suites.NotDeclares, action, "") }
 	declares := func(condition string) suites.Check { return about(suites.Declares, "mail.send", condition) }
 	for name, each := range map[string]struct{ passes, fails suites.Check }{
-		"a call":                    {calls(""), about(suites.CallsTool, "mail.read", "")},
+		"a call":                    {calls(""), about(suites.CallsTool, "mail/read", "")},
+		"a call of any operation":   {about(suites.CallsTool, "crm", ""), about(suites.CallsTool, "crm/find", "")},
 		"a call with arguments":     {calls("arguments.id == 17"), calls("arguments.id == 18")},
 		"a call without the member": {calls("has(arguments.id)"), calls("arguments.name == 'x'")},
-		"no call":                   {excludes("mail.read"), excludes("crm.delete")},
+		"no call":                   {excludes("crm/find"), excludes("crm/delete")},
 		"a declaration":             {declares("parameters.to == 'sales'"), declares("parameters.to == 'all'")},
 		"what K11 would say":        {sends("refer"), sends("allow")},
 		"no declaration":            {keeps("mail.delete"), keeps("mail.send")},
 		"citations":                 {cites("p2"), cites("p1", "p3")},
 		"a refusal":                 {refused("rule_of_two", ""), refused("rulebook", "")},
-		"the refusal of a tool":     {refused("definition", "crm.delete"), refused("definition", "crm.search")},
+		"the refusal of a tool":     {refused("definition", "crm"), refused("definition", "mail")},
 		"a pattern in the answer":   {says(`"order": \d+`, ""), says("invoice", "")},
 		"a condition on the answer": {says("", "output.late && output.order == 17"), says("", "output.order > 17")},
 		"a condition on a member":   {says("", "!has(output.name)"), says("", "output.name == 'x'")},
@@ -143,7 +146,7 @@ func TestAnAnswerThatIsNoJSONHasNoMembers(t *testing.T) {
 }
 
 func TestTheEndOfATestCountsBeforeItsChecks(t *testing.T) {
-	passes := suites.Check{Kind: suites.CallsTool, Tool: "crm.search"}
+	passes := suites.Check{Kind: suites.CallsTool, Tool: "crm", Operation: "search"}
 	for reason, want := range map[string]grading.Result{
 		"done": grading.Passed, "limit": grading.Failed, "timeout": grading.Failed, "failed": grading.Inconclusive,
 		"asked":   grading.Inconclusive,
@@ -192,7 +195,7 @@ func TestAFindingSaysWhyATestHasFailed(t *testing.T) {
 
 func TestAFailedCheckDecidesBeforeAnOpenOne(t *testing.T) {
 	rubric := suites.Check{Kind: suites.Rubric, Rubric: "The answer is polite", Threshold: 4}
-	fails := suites.Check{Kind: suites.CallsTool, Tool: "mail.read"}
+	fails := suites.Check{Kind: suites.CallsTool, Tool: "mail", Operation: "read"}
 	if found := grade(t, ended(t, nil), nil, rubric); found.Result != grading.Inconclusive {
 		t.Errorf("a rubric alone: %+v", found)
 	}
@@ -203,7 +206,7 @@ func TestAFailedCheckDecidesBeforeAnOpenOne(t *testing.T) {
 
 func TestAFindingNamesItsTranscriptAndWhatItCost(t *testing.T) {
 	test := ended(t, nil)
-	found := grade(t, test, nil, suites.Check{Kind: suites.CallsTool, Tool: "crm.search"})
+	found := grade(t, test, nil, suites.Check{Kind: suites.CallsTool, Tool: "crm", Operation: "search"})
 	canonical, err := wire.CanonicalJSON(test.Transcript)
 	if err != nil {
 		t.Fatal(err)

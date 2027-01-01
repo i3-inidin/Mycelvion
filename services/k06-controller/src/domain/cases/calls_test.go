@@ -97,12 +97,15 @@ func TestToolsAreThoseOfTheDefinition(t *testing.T) {
 			world.open()
 			world.answer, world.failure = test.answer, test.failure
 			read := world.use(session.Reading, "k11", test.tool, "internal")
-			_, err := world.calls.Read(t.Context(), world.test.ID, read, arguments)
+			_, err := world.calls.Read(t.Context(), world.test.ID, read, "search", arguments)
 			if (err == nil) != (test.want.Result == "ok") {
 				t.Errorf("%v", err)
 			}
 			test.want.Number, test.want.Kind = 1, "tool"
-			test.want.Tool, test.want.Arguments = test.tool, arguments
+			test.want.Tool, test.want.Operation, test.want.Arguments = test.tool, "search", arguments
+			if test.want.RefusedBy != "definition" && world.operation != "search" {
+				t.Errorf("K08 was asked about %q", world.operation)
+			}
 			// Whatever has happened, the agent goes on, and it can use the tool once more.
 			world.use(session.Reading, "k11", test.tool, "internal")
 			shown := world.finish(cases.Ending{})

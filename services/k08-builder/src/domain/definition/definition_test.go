@@ -32,22 +32,22 @@ func manifest(t *testing.T, changes map[string]any) []byte {
 
 func TestReadingADefinition(t *testing.T) {
 	found, err := definition.Read(manifest(t, map[string]any{
-		"tools": []string{"crm.search"}, "max_runtime": "PT10M", "people_related": true,
+		"tools": []string{"crm"}, "max_runtime": "PT10M", "people_related": true,
 		"about_people": []string{"availability"},
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(found.Tools, []string{"crm.search"}) || !found.PeopleRelated ||
+	if !slices.Equal(found.Tools, []string{"crm"}) || !found.PeopleRelated ||
 		time.Duration(found.MaxRuntime) != 10*time.Minute || found.Autonomy != "assist" {
 		t.Errorf("definition %+v", found)
 	}
 }
 
 func TestReadingWhatIsThereAlready(t *testing.T) {
-	found := definition.Known([]byte(`{"tools":["crm.search"],"people_related":true,"models":"large-3",
+	found := definition.Known([]byte(`{"tools":["crm"],"people_related":true,"models":"large-3",
 		"knowledge_spaces":["hand book"],"max_runtime":"PT","other":1}`))
-	if !slices.Equal(found.Tools, []string{"crm.search"}) || !found.PeopleRelated || found.Models != nil ||
+	if !slices.Equal(found.Tools, []string{"crm"}) || !found.PeopleRelated || found.Models != nil ||
 		found.KnowledgeSpaces != nil || found.MaxRuntime != 0 {
 		t.Errorf("definition %+v", found)
 	}

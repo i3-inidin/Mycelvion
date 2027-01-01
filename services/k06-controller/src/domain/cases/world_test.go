@@ -49,10 +49,11 @@ type world struct {
 	unproven error
 	answer   cases.Simulated
 	verdict  cases.Verdict
-	// model and action are what the last call was about, and answers counts the entries about answers.
-	model   string
-	action  cases.Action
-	answers int
+	// model, operation and action are what the last call was about, and answers counts the entries about answers.
+	model     string
+	operation string
+	action    cases.Action
+	answers   int
 }
 
 // begin returns a world whose test has begun, with the manifest of the agent and the order changed.
@@ -90,6 +91,10 @@ func ordered(t *testing.T, manifest, change map[string]any) cases.Order {
 		"test_run": wire.NewID(), "case": "first", "repetition": 1, "model": "large-3", "manifest": agent,
 		"purpose": "act-on-behalf", "autonomy": "supervised",
 		"input": map[string]any{"kind": "message", "text": "Move the meeting."},
+		"tools": []cases.Tool{
+			{Name: "calendar@1.2.0", ActionTypes: []string{"calendar.change"}},
+			{Name: "crm@1.4.0", Reads: []cases.Operation{{Name: "search", Parameters: nothing}}},
+		},
 	}
 	maps.Copy(whole, change)
 	written, err := json.Marshal(whole)
@@ -221,7 +226,10 @@ func (w *world) Generate(_ context.Context, model string, _ jsontext.Value) (cas
 }
 
 // Use implements cases.Simulator.
-func (w *world) Use(context.Context, wire.ID, string, jsontext.Value) (cases.Simulated, error) {
+func (w *world) Use(
+	_ context.Context, _ wire.ID, _, operation string, _ jsontext.Value,
+) (cases.Simulated, error) {
+	w.operation = operation
 	return w.answer, w.failure
 }
 

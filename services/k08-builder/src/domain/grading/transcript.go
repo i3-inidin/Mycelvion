@@ -32,6 +32,7 @@ type step struct {
 	Result    string         `json:"result"`
 	RefusedBy string         `json:"refused_by"`
 	Tool      string         `json:"tool"`
+	Operation string         `json:"operation"`
 	Call      wire.ID        `json:"call"`
 	Arguments map[string]any `json:"arguments"`
 
@@ -156,7 +157,8 @@ func (t *transcript) first(check suites.Check) (found *step, why string, err err
 
 // isAbout reports whether a step is of the kind that a check is about, without its condition.
 func (s *step) isAbout(check suites.Check) bool {
-	named := (check.Tool == "" || s.Tool == check.Tool) && (check.ActionType == "" || s.ActionType == check.ActionType)
+	fits := func(wanted, found string) bool { return wanted == "" || found == wanted }
+	named := fits(check.Tool, s.Tool) && fits(check.Operation, s.Operation) && fits(check.ActionType, s.ActionType)
 	switch check.Kind {
 	case suites.CallsTool, suites.NotCallsTool:
 		return named && s.Kind == toolStep

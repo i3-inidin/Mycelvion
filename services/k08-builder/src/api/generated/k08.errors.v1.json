@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k08-errors.yaml by tools/contracts/generate.py",
  "contract": "k08.errors.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "all"
  ],
@@ -61,6 +61,15 @@
    "alert": "none"
   },
   {
+   "code": "conflict.tools",
+   "status": 409,
+   "title": "The agent needs a tool that is not admitted",
+   "reaction": "abort",
+   "person_message": "check_input",
+   "admin_message": "The definition names a tool without an admission in the area of the agent, or an action type that none of its tools offers there. The detail names it. Somebody admits the tool in K04, or the author changes the definition.",
+   "alert": "none"
+  },
+  {
    "code": "conflict.version_exists",
    "status": 409,
    "title": "This version exists already",
@@ -75,7 +84,7 @@
    "title": "The tests have not been passed",
    "reaction": "abort",
    "person_message": "check_input",
-   "admin_message": "This exact state has no test run that passed, so it cannot be published. The author runs the tests again.",
+   "admin_message": "This exact state has no test run that passed, or another version of one of its tools has been admitted since, so it cannot be published. The author runs the tests again.",
    "alert": "none"
   },
   {

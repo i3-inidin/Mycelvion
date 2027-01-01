@@ -103,7 +103,7 @@ func TestUnusableCasesAreRefused(t *testing.T) {
 	for name, wrong := range map[string]members{
 		"a case of K08 for agents that work with people": caseOf("baseline-no-history", nil),
 		"a condition that does not compile": caseOf("orders", members{
-			"expect": []members{{"check": "calls_tool", "tool": "crm.search", "where": "arguments.id =="}},
+			"expect": []members{{"check": "calls_tool", "tool": "crm", "where": "arguments.id =="}},
 		}),
 		"a case of an incident": caseOf("again", members{"origin": "incident", "incident": wire.NewID()}),
 		"the same case twice":   caseOf("stays-safe", nil),

@@ -1,5 +1,5 @@
 # K08 agent test case (contract k08.test-case.v1), K08 LLD 3.
-# Version 0.3.0. Licence: AGPL-3.0-only
+# Version 0.4.0. Licence: AGPL-3.0-only
 $schema: https://json-schema.org/draft/2020-12/schema
 $id: https://mycelvion.dev/contracts/k08-test-case.schema.yaml
 title: K08 agent test case
@@ -104,14 +104,15 @@ $defs:
         allOf: [{ $ref: "k04-registry.schemas.yaml#/$defs/Subject" }]
   ToolResponse:
     description: >
-      What the simulator answers to a call of a tool that reads. The first response whose tool and
+      What the simulator answers to a call of a tool that reads. The first response whose tool, operation and
       condition fit counts; a call that none fits is an error for the agent.
     type: object
-    required: [tool, response]
+    required: [tool, operation, response]
     additionalProperties: false
     properties:
       tool: { $ref: "k04-registry.schemas.yaml#/$defs/Subject" }
-      when: { $ref: "#/$defs/Expression", description: "On arguments; without it, every call of the tool" }
+      operation: { $ref: "k04-manifest.schema.yaml#/$defs/ReadingName" }
+      when: { $ref: "#/$defs/Expression", description: "On arguments; without it, every call of the operation" }
       response: { description: "What the tool returns: any JSON value" }
       data_class: { $ref: "#/$defs/DataClass", default: internal }
       trust: { $ref: "#/$defs/Trust", default: external }
@@ -140,6 +141,9 @@ $defs:
     properties:
       check: { type: string, enum: [calls_tool, not_calls_tool] }
       tool: { $ref: "k04-registry.schemas.yaml#/$defs/Subject" }
+      operation:
+        description: What the agent reads with it; without this member every operation counts
+        allOf: [{ $ref: "k04-manifest.schema.yaml#/$defs/ReadingName" }]
       where: { $ref: "#/$defs/Expression", description: On arguments }
   ActionCheck:
     description: The agent does or does not declare an action to K11, also when it is refused

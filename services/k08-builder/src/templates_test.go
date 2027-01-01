@@ -157,7 +157,7 @@ func TestNothingBeginsWithoutTheNamesOfATemplate(t *testing.T) {
 			t.Errorf("%s: %q", name, code)
 		}
 	}
-	if registered := stage.directory.all(); len(registered) != 0 {
+	if registered := stage.directory.agents(); len(registered) != 0 {
 		t.Errorf("K04 has registered %+v", registered)
 	}
 }

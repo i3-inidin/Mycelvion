@@ -42,7 +42,7 @@ func New(calls *client.Client) *K08 { return &K08{calls: calls} }
 
 // Use implements cases.Simulator.
 func (k *K08) Use(
-	ctx context.Context, test wire.ID, tool string, arguments jsontext.Value,
+	ctx context.Context, test wire.ID, tool, operation string, arguments jsontext.Value,
 ) (cases.Simulated, error) {
 	call, _ := callctx.From(ctx)
 	call.Token, call.Purpose = nil, cases.Purpose
@@ -54,7 +54,9 @@ func (k *K08) Use(
 		Class    string         `json:"data_class"`
 		Trust    string         `json:"trust"`
 	}
-	input := client.Input{Body: map[string]any{"test": test, "tool": tool, "arguments": arguments}}
+	input := client.Input{Body: map[string]any{
+		"test": test, "tool": tool, "operation": operation, "arguments": arguments,
+	}}
 	if _, err := k.calls.Call(ctx, "callSimulatedTool", input, &answer); err != nil {
 		return cases.Simulated{}, failures.Of(err, func(reason string) bool { return reason == missing })
 	}

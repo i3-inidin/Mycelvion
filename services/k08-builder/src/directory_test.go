@@ -6,6 +6,7 @@ import (
 	"context"
 	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"sync"
 	"testing"
@@ -29,6 +30,9 @@ type listed struct {
 	Created wire.Timestamp `json:"created"`
 
 	key string
+	// admitted is the version in force, and allowed are the action types of its admission.
+	admitted string
+	allowed  []string
 }
 
 // directory shows an entry to its owner, its responsible person and the auditor, as the rules of a new
@@ -159,24 +163,25 @@ func (d *directory) publish(request *server.Request) (*server.Answer, error) {
 	return server.JSON(http.StatusCreated, d.versions[name]), nil
 }
 
-// check says that every knowledge space with an entry is admitted, in its version 1.0.0.
+// check says which version of an entry is admitted. An agent never is, because K08 does not ask about one.
 func (d *directory) check(request *server.Request) (*server.Answer, error) {
 	for _, each := range d.entries {
 		if each.Kind == request.Query.Get("kind") && each.Subject == request.Query.Get("subject") &&
-			string(each.Area) == request.Query.Get("area") {
+			string(each.Area) == request.Query.Get("area") && each.admitted != "" {
 			return server.JSON(http.StatusOK, members{
-				"admitted": true, "state": "admitted", "entry": each.ID, "version": "1.0.0", "max_age": 60,
+				"admitted": true, "state": "admitted", "entry": each.ID, "version": each.admitted, "max_age": 60,
+				"limits": members{"action_types": append([]string{}, each.allowed...)},
 			}), nil
 		}
 	}
 	return server.JSON(http.StatusOK, members{"admitted": false, "state": "none", "max_age": 60}), nil
 }
 
-// all returns the entries so far.
-func (d *directory) all() []listed {
+// agents returns the agents so far.
+func (d *directory) agents() []listed {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return append([]listed(nil), d.entries...)
+	return slices.DeleteFunc(slices.Clone(d.entries), func(each listed) bool { return each.Kind != "agent" })
 }
 
 // change changes an entry.
@@ -229,12 +234,25 @@ func (d *directory) versionOf(entry wire.ID, number string) members {
 // addSpace adds an admitted knowledge space.
 func (d *directory) addSpace(name, writers string) {
 	d.t.Helper()
-	id := wire.NewID()
-	d.mu.Lock()
-	d.entries = append(d.entries, listed{Entry: entries.Entry{
-		ID: id, Kind: "knowledge_space", Area: "works", Owner: colleague, Responsible: colleague,
+	d.admit("knowledge_space", name, "1.0.0", members{"writers": writers})
+}
+
+// admit adds an entry with an admitted version, or replaces the admitted version of one that is there.
+func (d *directory) admit(kind, name, number string, manifest members, allowed ...string) wire.ID {
+	d.t.Helper()
+	made := listed{Entry: entries.Entry{
+		ID: wire.NewID(), Kind: kind, Area: "works", Owner: colleague, Responsible: colleague,
 		Purpose: "answer-question", Risk: "limited", State: "active",
-	}, Subject: name, Name: name, Created: wire.Now()})
+	}, Subject: name, Name: name, Created: wire.Now(), admitted: number, allowed: allowed}
+	d.mu.Lock()
+	place := slices.IndexFunc(d.entries, func(each listed) bool { return each.Kind == kind && each.Subject == name })
+	if place < 0 {
+		d.entries = append(d.entries, made)
+	} else {
+		made.ID = d.entries[place].ID
+		d.entries[place] = made
+	}
 	d.mu.Unlock()
-	d.addVersion(id, "1.0.0", members{"writers": writers}, nil)
+	d.addVersion(made.ID, number, manifest, nil)
+	return made.ID
 }

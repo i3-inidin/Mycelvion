@@ -104,7 +104,7 @@ func (r *Runs) plan(ready drafts.Ready) Plan {
 	return Plan{
 		Manifest: ready.Manifest, Purpose: ready.Purpose, Models: ready.Definition.Models,
 		Autonomy: ready.Definition.Autonomy, Suite: ready.Suite, Added: ready.Added,
-		Template: ready.Template, Judge: r.judgeOf(ready.Definition.Models),
+		Tools: ready.Tools, Template: ready.Template, Judge: r.judgeOf(ready.Definition.Models),
 		Shares: ready.Coverage.Shares, Warnings: ready.Coverage.Warnings,
 	}
 }

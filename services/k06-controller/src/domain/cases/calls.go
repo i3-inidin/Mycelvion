@@ -224,6 +224,7 @@ func (c *Calls) end(ctx context.Context, id wire.ID, code string, cause error) e
 // content is what a step was about. It is kept sealed like everything that was said.
 type content struct {
 	Tool       string         `json:"tool,omitzero"`
+	Operation  string         `json:"operation,omitzero"`
 	Call       wire.ID        `json:"call,omitzero"`
 	Arguments  jsontext.Value `json:"arguments,omitzero"`
 	Action     string         `json:"action,omitzero"`

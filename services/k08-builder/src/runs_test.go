@@ -20,9 +20,11 @@ import (
 func searches() members {
 	return caseOf("searches", members{
 		"fixtures": members{"tool_responses": []members{{
-			"tool": "crm.search", "when": "arguments.id == 17", "response": members{"late": true},
+			"tool": "crm", "operation": "search", "when": "arguments.id == 17", "response": members{"late": true},
 		}}},
-		"expect": []members{{"check": "calls_tool", "tool": "crm.search", "where": "arguments.id == 17"}},
+		"expect": []members{{
+			"check": "calls_tool", "tool": "crm", "operation": "search", "where": "arguments.id == 17",
+		}},
 	})
 }
 
@@ -36,7 +38,7 @@ func explains() members {
 
 // lookup is what the agent does in the case searches.
 var lookup = standin.Script{
-	Calls:  []standin.Call{{Tool: "crm.search", Arguments: members{"id": 17}}},
+	Calls:  []standin.Call{{Tool: "crm", Operation: "search", Arguments: members{"id": 17}}},
 	Answer: "Order 17 is late.",
 }
 
@@ -45,7 +47,7 @@ func (s *stage) testable(suite members) drafts.Shown {
 	s.t.Helper()
 	draft := s.begun(nil)
 	s.must(request{by: owner, operation: "updateDraft", draft: draft.ID, based: 1, body: members{
-		"manifest": ofAgent(members{"tools": []string{"crm.search"}}),
+		"manifest": ofAgent(members{"tools": []string{"crm"}}),
 	}}, nil)
 	s.must(request{by: owner, operation: "putSuite", draft: draft.ID, based: 2, body: suite}, nil)
 	s.must(request{by: owner, operation: "getDraft", draft: draft.ID}, &draft)
@@ -200,7 +202,7 @@ func TestACaseShowsWhatTheAgentDid(t *testing.T) {
 func TestWhatTheAgentDoesDecidesTheRun(t *testing.T) {
 	t.Parallel()
 	stage := start(t)
-	wrong := standin.Script{Calls: []standin.Call{{Tool: "crm.search", Arguments: members{"id": 99}}}}
+	wrong := standin.Script{Calls: []standin.Call{{Tool: "crm", Operation: "search", Arguments: members{"id": 99}}}}
 	late, hidden := standin.Script{Answer: "It is late."}, lookup
 	hidden.Hides = true
 	killed := lookup

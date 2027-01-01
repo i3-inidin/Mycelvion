@@ -125,12 +125,12 @@ Only the person the agent acts for creates the delegation and signs the standing
 
 ### 3.1 Tests of agents
 
-K08 runs every case of a test as sessions of its own ([K08 LLD](../K08-agent-builder/lld.md) 4). It starts them with `startTest`, on its own account and with the purpose `system.agent-test`. The request has all that the session needs: the definition, which nobody has registered or admitted yet, the purpose of the agent's entry in K04, the model that answers in this test, the input and the data of the case. So there is no agent at K02, no delegation and no person.
+K08 runs every case of a test as sessions of its own ([K08 LLD](../K08-agent-builder/lld.md) 4). It starts them with `startTest`, on its own account and with the purpose `system.agent-test`. The request has all that the session needs: the definition, which nobody has registered or admitted yet, its tools as they are admitted (K08 LLD 4.5), the purpose of the agent's entry in K04, the model that answers in this test, the input and the data of the case. So there is no agent at K02, no delegation and no person. K06 refuses a request in which a tool of the definition is missing or there twice, or in which none of its tools may do an action type of the definition (`k06.invalid.request`): the agent would be another one than in operation.
 
 | The agent wants | It gets |
 |---|---|
 | Passages, memory | Those of the case, with their data class and trust. K06 asks neither K09 nor K12 |
-| To read with a tool | The answer of K08's simulator (`callSimulatedTool`), or an error when the case has none for this call |
+| To read with a tool | The answer of K08's simulator (`callSimulatedTool`) to a reading operation of the tool, or an error when the case has none for this call |
 | An action | The result of K11's dry run (`/v1/rulebook/evaluate`), with a token of K06 itself. K11 judges with the purpose of the agent and the autonomy of the case. Nothing is executed |
 | A model | A real call of K10 with the model of the test (`fixed:<model>`), under the purpose `agent-test` (K03 LLD 6) and with the data class `internal`, whatever class the case gives its texts |
 | To ask its person | The next of the `replies` of the case. A question after the last one ends the test with `asked`. When a trigger started the agent, the refusal that it gets in every session without a person |
@@ -138,7 +138,7 @@ K08 runs every case of a test as sessions of its own ([K08 LLD](../K08-agent-bui
 
 The rule of two (4), the autonomy, and the limits of steps and time work as in every session, because they are what is tested. Test sessions wait behind all others when the sandboxes are full. They have no events, because an event names the agent by its pseudonym at K02, and there is none; their entries in the evidence chain have the mode `test`.
 
-`getTest` returns the transcript of a test that has ended: each step with tool and arguments, action and parameters, the result of the dry run and who refused it, then the answer with its citations. No other session shows such content; here all of it is test data.
+`getTest` returns the transcript of a test that has ended: each step with tool, reading operation and arguments, action and parameters, the result of the dry run and who refused it, then the answer with its citations. No other session shows such content; here all of it is test data.
 
 - **How a test begins.** As in 2.3, without K02 and K04. K06 keeps the whole order, sealed, and answers as soon as the sandbox is claimed. K06 has no queue for tests: without a free place K08 gets `k06.unavailable.overloaded` and orders again later. A test needs two places: one among the tests, and one among the sandboxes that sessions of every kind share, so that it waits behind all others. If the agent must not have the input at all, because it comes from outside, the test exists and has failed with `k06.forbidden.rule_of_two`. Every other session would not start; here K08 has to see it.
 - **The way of a step.** The agent plans, and every step is checked as in every session. What differs is what stands behind it: K02 does not sign the plan and grants no scopes, because there is nobody in whose name that could be, so K06 does not check scopes either. A step that the definition does not name, or that the rule of two forbids, is refused at the step and not at the plan, so that K08 sees what the agent wanted to do. It is over then. There are no second attempts: an error of the platform ends the test at once.

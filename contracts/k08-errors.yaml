@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k08.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.2.0
+version: 0.3.0
 description: >
   Errors of the agent builder and the tests (K08 LLD 8). Codes that every component has are in
   error-reasons.yaml.
@@ -60,6 +60,16 @@ errors:
       A run before publishing needs a case for each rule of a complete test set (K08 LLD 5). The detail
       names what is missing; the author adds the cases.
     alert: none
+  - code: conflict.tools
+    status: 409
+    title: The agent needs a tool that is not admitted
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The definition names a tool without an admission in the area of the agent, or an action type that none
+      of its tools offers there. The detail names it. Somebody admits the tool in K04, or the author changes
+      the definition.
+    alert: none
   - code: conflict.version_exists
     status: 409
     title: This version exists already
@@ -75,8 +85,8 @@ errors:
     reaction: abort
     person_message: check_input
     admin_message: >
-      This exact state has no test run that passed, so it cannot be published. The author runs the
-      tests again.
+      This exact state has no test run that passed, or another version of one of its tools has been admitted
+      since, so it cannot be published. The author runs the tests again.
     alert: none
   - code: conflict.run_active
     status: 409

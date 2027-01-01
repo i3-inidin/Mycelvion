@@ -1,6 +1,6 @@
 # K04 manifest (contract k04.manifest.v1), K04 LLD 2.1.
 # What a version in the registry says about itself, per kind. K04 checks it when a version is
-# registered and refuses members it does not know. Version 0.3.0. Licence: AGPL-3.0-only
+# registered and refuses members it does not know. Version 0.4.0. Licence: AGPL-3.0-only
 $schema: https://json-schema.org/draft/2020-12/schema
 $id: https://mycelvion.dev/contracts/k04-manifest.schema.yaml
 title: K04 manifest
@@ -165,10 +165,12 @@ $defs:
   Tool:
     description: A target system or service that K11 and the agent runtime reach (K11 LLD 2)
     type: object
-    required: [description, protocol, endpoint, tool_class, action_types, outcome]
+    required: [description, protocol, endpoint, tool_class]
     additionalProperties: false
     properties:
-      description: { $ref: "#/$defs/Description" }
+      description:
+        description: Agents read it, so that every change of it needs a new admission (K04 LLD 2.2)
+        allOf: [{ $ref: "#/$defs/Description" }]
       protocol: { type: string, enum: [mcp, rest, microsoft-graph, smtp] }
       endpoint: { type: string, format: uri, maxLength: 500, pattern: "^(https|smtp)://" }
       tool_class: { type: string, enum: [A, B, C], description: What the target can prove (K11 LLD 2.1) }
@@ -177,8 +179,22 @@ $defs:
         description: Action types it offers
         minItems: 1
         allOf: [{ $ref: "#/$defs/ActionTypes" }]
+      reads:
+        description: >
+          What an agent can read with it. An agent gets exactly this text, in tests and in operation, and never
+          what the server of the tool says about itself at that moment
+        type: array
+        minItems: 1
+        maxItems: 50
+        items: { $ref: "#/$defs/ReadingOperation" }
       outcome: { $ref: "#/$defs/Outcome" }
       about_people: { $ref: "#/$defs/AboutPeople" }
+    anyOf:
+      - required: [action_types]
+      - required: [reads]
+    dependentRequired:
+      action_types: [outcome]
+      outcome: [action_types]
     allOf:
       - description: Nothing can be reconciled with a target of class C (ADR-0034)
         if: { properties: { tool_class: { const: C } } }
@@ -189,6 +205,33 @@ $defs:
             tool_class: { const: B }
             outcome: { properties: { guarantee: { const: verifiable } } }
         then: { properties: { outcome: { required: [correlation_field, log_max_lag_s] } } }
+  ReadingOperation:
+    description: >
+      One thing that an agent can look up with a tool. It changes nothing in the target; whatever does is an
+      action type. K04 refuses a manifest in which two have the same name, and says which
+    type: object
+    required: [name, description, parameters]
+    additionalProperties: false
+    properties:
+      name: { $ref: "#/$defs/ReadingName" }
+      description: { type: string, minLength: 1, maxLength: 500 }
+      parameters:
+        description: >
+          JSON Schema (2020-12) of the arguments of a call, complete in itself. Every $ref begins with #/, and
+          it has no $schema, $id, $anchor, $dynamicRef, $dynamicAnchor, $recursiveRef or $vocabulary: whoever
+          takes it over from an MCP server takes them out. K04 refuses a manifest with another schema, with more
+          than 8 KiB for one, or with more than 64 KiB for all reading operations, each as canonical JSON, and
+          names the operation
+        type: object
+        required: [type, properties, additionalProperties]
+        properties:
+          type: { const: object }
+          properties: { type: object }
+          additionalProperties: { const: false }
+  ReadingName:
+    description: The name under which the tool itself has it, e.g. that of a tool of an MCP server
+    type: string
+    pattern: "^[A-Za-z0-9_.-]{1,128}$"
   Outcome:
     description: What K11 may conclude when the answer of the target is lost (ADR-0034, K11 LLD 2.4)
     type: object

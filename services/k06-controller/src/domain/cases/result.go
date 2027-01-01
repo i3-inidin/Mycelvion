@@ -63,6 +63,7 @@ type Step struct {
 	Question  string         `json:"question,omitzero"`
 	RefusedBy string         `json:"refused_by,omitzero"`
 	Tool      string         `json:"tool,omitzero"`
+	Operation string         `json:"operation,omitzero"`
 	Call      wire.ID        `json:"call,omitzero"`
 	Arguments jsontext.Value `json:"arguments,omitzero"`
 	// Action is the type of the action, and DryRun what K11 would say about it.
@@ -120,8 +121,8 @@ func transcript(test *session.Session, steps []session.Step, said map[wire.ID]st
 		}
 		made.Steps[index] = Step{
 			Number: step.Number, Kind: step.Kind, Result: step.Result, Error: step.Reason, RefusedBy: step.By,
-			Question: about.Question, Tool: about.Tool, Call: about.Call, Arguments: about.Arguments,
-			Action: about.Action, Parameters: about.Parameters, DryRun: about.DryRun,
+			Question: about.Question, Tool: about.Tool, Operation: about.Operation, Call: about.Call,
+			Arguments: about.Arguments, Action: about.Action, Parameters: about.Parameters, DryRun: about.DryRun,
 		}
 		if about.Model != "" && !slices.Contains(made.Models, about.Model) {
 			made.Models = append(made.Models, about.Model)

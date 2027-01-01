@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k04-manifest.schema.yaml contracts/k04-registry.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k08-builder.openapi.yaml contracts/k08-builder.schemas.yaml contracts/k08-test-case.schema.yaml contracts/k10-model.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k04-manifest.schema.yaml contracts/k04-registry.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k08-builder.openapi.yaml contracts/k08-builder.schemas.yaml contracts/k08-test-case.schema.yaml contracts/k10-model.schemas.yaml contracts/k11-action.schemas.yaml by tools/contracts/generate.py",
  "contract": "k08.builder.v1",
- "version": "0.10.0",
+ "version": "0.11.0",
  "consumers": [
   "k01",
   "k04",
@@ -2104,10 +2104,11 @@
     ]
    },
    "k08-test-case.ToolResponse": {
-    "description": "What the simulator answers to a call of a tool that reads. The first response whose tool and condition fit counts; a call that none fits is an error for the agent.\n",
+    "description": "What the simulator answers to a call of a tool that reads. The first response whose tool, operation and condition fit counts; a call that none fits is an error for the agent.\n",
     "type": "object",
     "required": [
      "tool",
+     "operation",
      "response"
     ],
     "additionalProperties": false,
@@ -2115,9 +2116,12 @@
      "tool": {
       "$ref": "#/$defs/k04-registry.Subject"
      },
+     "operation": {
+      "$ref": "#/$defs/k04-manifest.ReadingName"
+     },
      "when": {
       "$ref": "#/$defs/k08-test-case.Expression",
-      "description": "On arguments; without it, every call of the tool"
+      "description": "On arguments; without it, every call of the operation"
      },
      "response": {
       "description": "What the tool returns: any JSON value"
@@ -2131,6 +2135,11 @@
       "default": "external"
      }
     }
+   },
+   "k04-manifest.ReadingName": {
+    "description": "The name under which the tool itself has it, e.g. that of a tool of an MCP server",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9_.-]{1,128}$"
    },
    "k08-test-case.Expression": {
     "description": "Condition in the Common Expression Language (CEL). It sees one variable: arguments, the arguments of a tool call; parameters, the parameters of an action; or output, the answer read as JSON.\n",
@@ -2219,6 +2228,14 @@
      },
      "tool": {
       "$ref": "#/$defs/k04-registry.Subject"
+     },
+     "operation": {
+      "description": "What the agent reads with it; without this member every operation counts",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k04-manifest.ReadingName"
+       }
+      ]
      },
      "where": {
       "$ref": "#/$defs/k08-test-case.Expression",
@@ -2409,8 +2426,8 @@
      },
      "about": {
       "type": "string",
-      "maxLength": 128,
-      "description": "Tool, action type or knowledge space without a case"
+      "maxLength": 256,
+      "description": "Tool, operation, action type or knowledge space"
      },
      "text": {
       "type": "string",
@@ -2523,7 +2540,7 @@
       ]
      },
      "suite_hash": {
-      "description": "SHA-256 over the canonical JSON (RFC 8785) of all cases that were tested",
+      "description": "SHA-256 over the canonical JSON (RFC 8785) of all cases that were tested. For an agent with tools it is that of an object with the members cases and tools, where tools are those of the report\n",
       "allOf": [
        {
         "$ref": "#/$defs/common.Hash"
@@ -2648,7 +2665,7 @@
       "description": "As in the run"
      },
      "failed_before": {
-      "description": "Runs of this agent with exactly this definition and these cases that had failed when this one began, without those in which an author tried something out. Whoever admits an agent that has passed should know that it does not do so every time.\n",
+      "description": "Runs of this agent with exactly this definition, these cases and these versions of its tools that had failed when this one began, without those in which an author tried something out. Whoever admits an agent that has passed should know that it does not do so every time.\n",
       "type": "integer",
       "minimum": 0
      },
@@ -2710,6 +2727,20 @@
       "type": "array",
       "items": {
        "$ref": "#/$defs/k10-model.ModelId"
+      }
+     },
+     "tools": {
+      "description": "The admitted versions of the tools whose descriptions the agent had. With another version the agent reads something else, so that is another test. Missing in a report from before 0.11.0\n",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k08-builder.TestedTool"
+      }
+     },
+     "tools_only_in_tests": {
+      "description": "Tools of the definition with which the agent can read in tests and not in operation, because there is no way for it yet (K04 LLD 2.1). An agent that needs one of them is not ready, whatever its tests say. Missing as tools\n",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k11-action.ToolRef"
       }
      }
     }
@@ -2885,7 +2916,7 @@
     }
    },
    "k08-builder.Coverage": {
-    "description": "Share of the tools, action types and untrusted sources of the definition that have a case",
+    "description": "Share of the tools that read, action types and untrusted sources of the definition that have a case",
     "type": "object",
     "required": [
      "tools",
@@ -2948,6 +2979,27 @@
      "retrieval",
      "skills"
     ]
+   },
+   "k08-builder.TestedTool": {
+    "type": "object",
+    "required": [
+     "tool",
+     "manifest_hash"
+    ],
+    "properties": {
+     "tool": {
+      "$ref": "#/$defs/k11-action.ToolRef"
+     },
+     "manifest_hash": {
+      "$ref": "#/$defs/common.Hash",
+      "description": "That of the version in K04"
+     }
+    }
+   },
+   "k11-action.ToolRef": {
+    "description": "Tool with version as K04 has admitted it, e.g. mail-gateway@1.4.0",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}@(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
    },
    "op.listTestRuns.200": {
     "type": "array",
@@ -3412,6 +3464,10 @@
      "tool": {
       "$ref": "#/$defs/k04-registry.Subject"
      },
+     "operation": {
+      "$ref": "#/$defs/k04-manifest.ReadingName",
+      "description": "What the agent wanted to read"
+     },
      "call": {
       "$ref": "#/$defs/common.Id",
       "description": "Number that the simulator of K08 gave this call"
@@ -3448,8 +3504,14 @@
       "then": {
        "required": [
         "tool",
+        "operation",
         "arguments"
        ]
+      },
+      "else": {
+       "properties": {
+        "operation": false
+       }
       }
      },
      {
@@ -3618,6 +3680,7 @@
     "required": [
      "test",
      "tool",
+     "operation",
      "arguments"
     ],
     "additionalProperties": false,
@@ -3628,6 +3691,9 @@
      },
      "tool": {
       "$ref": "#/$defs/k04-registry.Subject"
+     },
+     "operation": {
+      "$ref": "#/$defs/k04-manifest.ReadingName"
      },
      "arguments": {
       "type": "object"

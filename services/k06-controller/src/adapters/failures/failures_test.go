@@ -138,16 +138,17 @@ func TestToolsAnswerAsTheCaseSays(t *testing.T) {
 	k08, calls := plays(t, "k08", "callSimulatedTool", simulator.Contract, simulator.Provider)
 	asked, test, call := simulator.New(calls), wire.NewID(), wire.NewID()
 	k08.answer = members{"call": call, "response": members{"free": true}, "data_class": "internal", "trust": "internal"}
-	got, err := asked.Use(during(t), test, "calendar", jsontext.Value(`{"day":"Monday"}`))
+	got, err := asked.Use(during(t), test, "calendar", "list", jsontext.Value(`{"day":"Monday"}`))
 	if err != nil || got.Call != call || string(got.Response) != `{"free":true}` || got.Class != "internal" {
 		t.Errorf("%+v, %v", got, err)
 	}
-	if k08.body["test"] != string(test) || k08.body["tool"] != "calendar" || k08.purpose != cases.Purpose {
+	if k08.body["test"] != string(test) || k08.body["tool"] != "calendar" || k08.body["operation"] != "list" ||
+		k08.purpose != cases.Purpose {
 		t.Errorf("K08 was asked %+v for %s", k08.body, k08.purpose)
 	}
 	for code, agent := range map[string]bool{"invalid.no_response": true, "invalid.not_found": false} {
 		k08.code = code
-		_, err = asked.Use(during(t), test, "calendar", jsontext.Value(`{}`))
+		_, err = asked.Use(during(t), test, "calendar", "list", jsontext.Value(`{}`))
 		blames(t, err, "k08."+code, agent)
 	}
 }
@@ -183,6 +184,6 @@ func TestRulesJudgeForThePurposeOfTheAgent(t *testing.T) {
 func TestNobodyAnswers(t *testing.T) {
 	kernel := trusttest.New(t)
 	calls := kernel.Client("k06-proxy", simulator.Provider("https://127.0.0.1:1"), nil)
-	_, err := simulator.New(calls).Use(during(t), wire.NewID(), "calendar", jsontext.Value(`{}`))
+	_, err := simulator.New(calls).Use(during(t), wire.NewID(), "calendar", "list", jsontext.Value(`{}`))
 	blames(t, err, "k06.unavailable.provider", false)
 }

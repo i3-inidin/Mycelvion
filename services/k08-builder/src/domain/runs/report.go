@@ -9,6 +9,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/grading"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/suites"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/tools"
 )
 
 // Report is what all tests of a run have shown (Report in the contract).
@@ -32,6 +33,10 @@ type Report struct {
 	// definition that no test has used.
 	Untested       []Untested `json:"untested"`
 	UntestedModels []string   `json:"untested_models"`
+	// Tools are the versions whose texts the agent had. OnlyInTests are those of them with which it cannot read in
+	// operation yet, so that nobody takes an agent that needs them for ready.
+	Tools       []tools.Tested `json:"tools"`
+	OnlyInTests []string       `json:"tools_only_in_tests"`
 }
 
 // Untested is something that the tests do not show, with the cases in which it came to that (UntestedIn in the
@@ -146,7 +151,7 @@ func (r Run) judged(tests []Test) Run {
 	made := Report{
 		ManifestHash: r.ManifestHash, SuiteHash: r.SuiteHash, FailedBefore: r.Plan.FailedBefore, Cases: []CaseReport{},
 		Threshold: r.Plan.Suite.Threshold, Coverage: r.Plan.Shares, Warnings: r.Plan.Warnings, Models: []string{},
-		Untested: untestedIn(tests),
+		Untested: untestedIn(tests), Tools: tools.Versions(r.Plan.Tools), OnlyInTests: tools.OnlyInTests(r.Plan.Tools),
 	}
 	for _, about := range r.Plan.Cases() {
 		own := slices.DeleteFunc(slices.Clone(tests), func(test Test) bool { return test.Case != about.ID })

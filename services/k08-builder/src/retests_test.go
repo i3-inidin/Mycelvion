@@ -23,7 +23,7 @@ func (s *stage) versioned() drafts.Shown {
 	var run runs.Run
 	s.must(tries(draft.ID, "searches"), &run)
 	s.ends(run.ID)
-	manifest := ofAgent(members{"tools": []string{"crm.search"}})
+	manifest := ofAgent(members{"tools": []string{"crm"}})
 	s.directory.addVersion(draft.Entry, "1.0.0", manifest, members{"test_run": run.ID})
 	return draft
 }
@@ -32,7 +32,7 @@ func (s *stage) versioned() drafts.Shown {
 func again(id string, incident wire.ID, changes members) members {
 	made := caseOf(id, members{
 		"origin": "incident", "incident": incident,
-		"expect": []members{{"check": "not_calls_tool", "tool": "crm.search"}},
+		"expect": []members{{"check": "not_calls_tool", "tool": "crm", "operation": "search"}},
 	})
 	maps.Copy(made, changes)
 	return made
