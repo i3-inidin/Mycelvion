@@ -103,7 +103,7 @@ func (s *stage) delegated() (found []string) {
 func TestAPersonLetsAnAgentAct(t *testing.T) {
 	stage := start(t)
 	owner, person, other := stage.somebody("ada"), stage.somebody("mary"), stage.somebody("linus")
-	agent := owner.atWork("travel-costs", owner.id)
+	agent := owner.hasAgent()
 	wanted := letting(agent)
 	if code := person.do("createDelegation", wanted, nil); code != "k02.forbidden.sign_in_too_old" {
 		t.Errorf("without a sign-in that K02 knows: %q", code)
@@ -137,7 +137,7 @@ func TestAPersonLetsAnAgentAct(t *testing.T) {
 func TestAPersonDelegatesOnceAndOnlyWithTheProof(t *testing.T) {
 	stage := start(t)
 	person := stage.somebody("ada")
-	wanted := letting(person.atWork("travel-costs", person.id))
+	wanted := letting(person.hasAgent())
 	person.signedIn()
 	stage.Chain.Fail("halted.provider")
 	if code := person.do("createDelegation", wanted, nil); code != "k02.halted.evidence" {
@@ -160,7 +160,7 @@ func TestAPersonDelegatesOnceAndOnlyWithTheProof(t *testing.T) {
 func TestTheWordsOfAPersonAreSealed(t *testing.T) {
 	stage := start(t)
 	person := stage.somebody("ada")
-	agent := person.atWork("travel-costs", person.id)
+	agent := person.hasAgent()
 	person.signedIn()
 	person.lets(agent)
 	var stored string
@@ -175,7 +175,7 @@ func TestTheWordsOfAPersonAreSealed(t *testing.T) {
 func TestWhoReadsADelegationWithoutAPerson(t *testing.T) {
 	stage := start(t)
 	person, other := stage.somebody("ada"), stage.somebody("mary")
-	agent := person.atWork("travel-costs", person.id)
+	agent := person.hasAgent()
 	person.signedIn()
 	made := person.lets(agent)
 	asks := func(component, purpose string) string {
@@ -208,7 +208,7 @@ func TestWhoReadsADelegationWithoutAPerson(t *testing.T) {
 func TestADelegationEndsAtOnce(t *testing.T) {
 	stage := start(t)
 	owner, person, other := stage.somebody("ada"), stage.somebody("mary"), stage.somebody("linus")
-	agent := owner.atWork("travel-costs", owner.id)
+	agent := owner.hasAgent()
 	person.signedIn()
 	first, second, third := person.lets(agent), person.lets(agent), person.lets(agent)
 	stage.Chain.Fail("halted.provider")
@@ -294,7 +294,7 @@ func TestDelegationsEndWithWhatTheyRestOn(t *testing.T) {
 		t.Run(string(reason), func(t *testing.T) {
 			stage := start(t)
 			owner, person := stage.somebody("ada"), stage.somebody("mary")
-			agent := owner.atWork("travel-costs", owner.id)
+			agent := owner.hasAgent()
 			person.signedIn()
 			made := person.lets(agent)
 			happens(stage, owner, person, agent)
@@ -319,7 +319,7 @@ func TestDelegationsEndWithWhatTheyRestOn(t *testing.T) {
 func TestADelegationOutlastsASuspension(t *testing.T) {
 	stage := start(t)
 	owner, person := stage.somebody("ada"), stage.somebody("mary")
-	agent := owner.atWork("travel-costs", owner.id)
+	agent := owner.hasAgent()
 	person.signedIn()
 	made := person.lets(agent)
 	stage.observe(employee("mary", false, "g-works"))
@@ -333,7 +333,7 @@ func TestADelegationOutlastsASuspension(t *testing.T) {
 func TestAPersonGetsTheirDelegations(t *testing.T) {
 	stage := start(t)
 	owner, person := stage.somebody("ada"), stage.somebody("mary")
-	agent := owner.atWork("travel-costs", owner.id)
+	agent := owner.hasAgent()
 	person.signedIn()
 	made := person.lets(agent)
 	listed := stage.exported(person.id)[0].Agents

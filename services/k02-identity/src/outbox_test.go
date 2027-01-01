@@ -20,7 +20,7 @@ func TestNoDecisionAboutADelegationIsProvenFromTheOutbox(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			stage := start(t)
 			owner, person := stage.somebody("ada"), stage.somebody("mary")
-			agent := owner.atWork("travel-costs", owner.id)
+			agent := owner.hasAgent()
 			person.signedIn()
 			person.lets(agent)
 			stage.Chain.Fail("halted.provider")

@@ -16,7 +16,7 @@ import (
 func TestAPersonFindsAndEndsTheirDelegationsWhileTheKeyIsHalted(t *testing.T) {
 	stage := start(t)
 	owner, person := stage.somebody("ada"), stage.somebody("mary")
-	agent := owner.atWork("travel-costs", owner.id)
+	agent := owner.hasAgent()
 	person.signedIn()
 	silent := letting(agent)
 	silent.Body.(map[string]any)["reason"] = map[string]string{"code": "travel"}
