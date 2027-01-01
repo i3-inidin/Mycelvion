@@ -237,7 +237,7 @@ func TestWhoEndsADelegation(t *testing.T) {
 	}
 }
 
-// K14 can halt the key with which the words are sealed. What takes something away from an agent does not wait for it.
+// K18 can be away with the key of the words. What takes something away from an agent does not wait for it.
 func TestADelegationEndsWhileItsWordsCannotBeRead(t *testing.T) {
 	bench := newBench()
 	bench.locked = true

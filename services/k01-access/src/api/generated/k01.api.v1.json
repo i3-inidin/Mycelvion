@@ -4407,6 +4407,10 @@
          "closed"
         ]
        },
+       "words_withheld": {
+        "description": "True when there is a text of the reason that nobody can read now, because its key is halted (K14). Only the person who delegates gets this, and the text again after the halt.\n",
+        "type": "boolean"
+       },
        "sign_in": {
         "description": "Proof of the fresh IDM sign-in (at most 5 minutes old) that created, widened or last confirmed the delegation; never the assertion itself.\n",
         "type": "object",

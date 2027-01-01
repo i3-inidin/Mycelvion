@@ -881,6 +881,11 @@ export type Delegation = DelegationNew & ({
   /** pending before the delegation begins; only an active one permits anything */
   readonly state: "pending" | "active" | "review_overdue" | "expired" | "revoked" | "closed";
   /**
+   * True when there is a text of the reason that nobody can read now, because its key is halted
+   * (K14). Only the person who delegates gets this, and the text again after the halt.
+   */
+  readonly words_withheld?: boolean;
+  /**
    * Proof of the fresh IDM sign-in (at most 5 minutes old) that created, widened or last confirmed
    * the delegation; never the assertion itself.
    */

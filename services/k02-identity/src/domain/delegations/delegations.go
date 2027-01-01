@@ -30,7 +30,7 @@ type Filter struct {
 // Records are the delegations for reading.
 type Records interface {
 	// Delegation returns nil when there is none. The words of the reason are only there when the reader is
-	// the delegator.
+	// the delegator. While their key is halted, the delegation says that they are withheld.
 	Delegation(ctx context.Context, id wire.ID, reader wire.Pseudonym) (*Delegation, error)
 	// Delegations returns what a filter lets through, in the order of their identifiers.
 	Delegations(ctx context.Context, filter Filter) ([]Delegation, error)

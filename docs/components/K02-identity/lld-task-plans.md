@@ -180,6 +180,7 @@ A standing order may carry an `event` rule instead of a schedule: the type of an
 | L02-9 | Plans with many small read steps | Allow a read step to cover a bounded set of resources (frame as in K19) instead of one step per item; decide with the K06 LLD |
 | L02-11 | K02 cannot see how a step ended: K13 shows an entry only to its writer or for the token of a person, and `retry_of` names a `t.step` of a crossing | K13 lets K02 (and K19, which refuses the retry of an action) read entries of type `t.step` by their number, with their certificate |
 | L02-12 | K16 takes reservations from K06 and K10 only, so K02 cannot reserve for a plan (4, check 4) | K06 reserves for the session before it asks for the grant, and K02 checks nothing about money; K16 decides again at every call anyway |
+| L02-24 | After a restore the delegations of somebody who was erased since the backup are `active` again until K17 has said whom to erase again, and K02 is ready without K17 ([part 1](lld.md), 3.7) | After its start K02 gives no task grant and no token from a delegation before K17 has answered once. To be built with the task grants |
 
 ---
 

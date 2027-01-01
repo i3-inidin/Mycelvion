@@ -19,7 +19,7 @@ const (
 	silentReview = 7 * 24 * time.Hour
 	// tolerance is how far the clock of whoever asks may be behind (K02 LLD 8).
 	tolerance = 30 * time.Second
-	// nobody reads the words of a delegation that is to end, so it ends also while their key cannot be used.
+	// nobody reads the words of a delegation that is to end, so it ends also while K18 does not answer.
 	nobody wire.Pseudonym = ""
 )
 

@@ -91,9 +91,11 @@ type Delegation struct {
 	Area      wire.Area      `json:"area"`
 	Terms
 	// State is that of the moment at which somebody has read the delegation.
-	State  State  `json:"state"`
-	SignIn SignIn `json:"sign_in"`
-	IDM    Class  `json:"idm_class"`
+	State State `json:"state"`
+	// Withheld says that the person has given words for the reason that nobody can read now.
+	Withheld bool   `json:"words_withheld,omitzero"`
+	SignIn   SignIn `json:"sign_in"`
+	IDM      Class  `json:"idm_class"`
 	// ReviewDue is zero when nobody has to confirm it.
 	ReviewDue     wire.Timestamp `json:"review_due,omitzero"`
 	RevokedAt     wire.Timestamp `json:"revoked_at,omitzero"`

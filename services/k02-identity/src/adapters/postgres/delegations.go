@@ -13,6 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/names"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/delegations"
 )
 
@@ -81,36 +82,59 @@ func (d *Delegations) Hidden(ctx context.Context, filter delegations.Filter) (hi
 	return hidden, err
 }
 
-// To returns what a person has let agents do, with their own words.
+// To returns what a person has let agents do, always with their own words: whoever asks for their data gets all
+// of it, or an error.
 func (d *Delegations) To(
 	ctx context.Context, person wire.Pseudonym, agents []wire.Pseudonym,
 ) ([]delegations.Delegation, error) {
-	return d.read(ctx, person, delegationsTo, string(person), list(agents))
-}
-
-// read returns what a query finds. The words of a reason are opened for the delegator alone, and after the
-// transaction, because K18 may have to unwrap a key for them.
-func (d *Delegations) read(
-	ctx context.Context, reader wire.Pseudonym, query string, arguments ...any,
-) ([]delegations.Delegation, error) {
-	var rows []delegationRow
-	err := d.store.Read(ctx, func(tx pgx.Tx) (err error) {
-		rows, err = all(ctx, tx, delegationOf, query, arguments...)
-		return err
-	})
+	rows, err := d.rows(ctx, delegationsTo, string(person), list(agents))
 	if err != nil {
 		return nil, err
 	}
 	found := make([]delegations.Delegation, len(rows))
 	for index, row := range rows {
-		if row.Delegator == reader {
-			if row.Reason.Text, err = open(ctx, d.words, row); err != nil {
-				return nil, err
-			}
+		if row.Reason.Text, err = open(ctx, d.words, row); err != nil {
+			return nil, err
 		}
 		found[index] = row.Delegation
 	}
 	return found, nil
+}
+
+// read returns what a query finds, with the words of a reason for the delegator alone. While their key is halted,
+// a delegation says that they are withheld, because people want to end delegations above all then.
+func (d *Delegations) read(
+	ctx context.Context, reader wire.Pseudonym, query string, arguments ...any,
+) ([]delegations.Delegation, error) {
+	rows, err := d.rows(ctx, query, arguments...)
+	if err != nil {
+		return nil, err
+	}
+	found, halted := make([]delegations.Delegation, len(rows)), false
+	for index, row := range rows {
+		if row.words != nil && row.Delegator == reader {
+			if !halted {
+				row.Reason.Text, err = open(ctx, d.words, row)
+				halted = names.KeyHalted(err)
+			}
+			if err != nil && !halted {
+				return nil, err
+			}
+			row.Withheld = halted
+		}
+		found[index] = row.Delegation
+	}
+	return found, nil
+}
+
+// rows returns what a query finds. Words are opened after this transaction, because K18 may have to unwrap a key
+// for them.
+func (d *Delegations) rows(ctx context.Context, query string, arguments ...any) (found []delegationRow, err error) {
+	err = d.store.Read(ctx, func(tx pgx.Tx) error {
+		found, err = all(ctx, tx, delegationOf, query, arguments...)
+		return err
+	})
+	return found, err
 }
 
 // delegationRow is a delegation as it is stored. The words of the reason are still sealed.

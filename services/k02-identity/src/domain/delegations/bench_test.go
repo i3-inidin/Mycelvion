@@ -35,8 +35,8 @@ const (
 // errSilent is what everybody gets while K03 does not answer.
 var errSilent = errors.New("no answer")
 
-// errLocked is what reading the words of a delegation gives while their key is halted.
-var errLocked = errors.New("the key is halted")
+// errLocked is what reading the words of a delegation gives while K18 does not answer.
+var errLocked = errors.New("no key")
 
 // bench plays everything that the rules work with. It is the book of its changes as well.
 type bench struct {

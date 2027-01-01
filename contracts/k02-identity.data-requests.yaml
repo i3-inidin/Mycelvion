@@ -11,7 +11,7 @@ data-requests-person:
     summary: What K02 has about the person of an access request, only for K17 (K02 LLD 3.7)
     description: >
       The entry of the person in the directory with their names, their sessions, and the agents that they
-      answer for or have reviewed (GDPR Art. 15); at most 200 agents at a time. K02 knows the request from
+      answer for, have reviewed or let act for them (GDPR Art. 15); at most 200 agents at a time. K02 knows the request from
       the event k17.request.opened; the certificate names K17, the purpose is system.data-requests. A
       request that K17 has not sent, or that is not one for access, is answered like one that does not
       exist. Other people are not named, except the manager of the person, by pseudonym.
@@ -80,7 +80,7 @@ data-requests-person:
                   maxItems: 200
                   items:
                     type: object
-                    required: [agent, name, area, state, owner, responsible, reviews]
+                    required: [agent, name, area, state, owner, responsible, reviews, delegations]
                     properties:
                       agent: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
                       name: { type: string }
@@ -98,6 +98,11 @@ data-requests-person:
                             kind: { type: string, enum: [qualification, oversight] }
                             result: { type: string, enum: [passed, conditions, failed] }
                             time: { $ref: "common.yaml#/$defs/Timestamp" }
+                      delegations:
+                        description: >
+                          What the person lets the agent do or has let it do, always with their own words
+                        type: array
+                        items: { $ref: "k02-identity.schemas.yaml#/$defs/Delegation" }
                 next: { type: string, description: The after of the next page; missing on the last one }
       "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
