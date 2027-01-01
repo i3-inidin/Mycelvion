@@ -5,7 +5,6 @@ package execution
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"fmt"
 	"slices"
 	"strings"
@@ -16,37 +15,17 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/declaration"
-	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/installation"
 )
 
 // checksToken is the class of tools that check action token and receipt themselves (K11 LLD 2.1).
 const checksToken = "A"
 
-// Way is how to reach a tool.
-type Way struct {
-	// Adapter is the unit that reaches it, by the name in its certificate.
-	Adapter string
-	// Tool is the ID of the tool, and Version the declared one.
-	Tool    string
-	Version string
-	// Endpoint is that of the guardian, if there is one. Guardian is its name.
-	Endpoint string
-	Guardian string
-	// IdempotencyHeader and CorrelationField are where the tool takes the key and the correlation value.
-	IdempotencyHeader string
-	CorrelationField  string
-}
-
 // Shipment is one action as its adapter gets it.
 type Shipment struct {
-	Way       Way
+	declaration.Planned
+
 	Execution wire.ID
-	Action    string
 	Mode      string
-	Target    string
-	// Resource is what the tool calls the target.
-	Resource   string
-	Parameters jsontext.Value
 	// Token and Receipt name people and agents, so they are there only for who checks them: a guardian, or a
 	// tool of class A.
 	Token   string
@@ -63,31 +42,20 @@ type Outcome struct {
 	Status    string
 }
 
-// wayTo returns the way to a tool, with what its manifest says and what the operator has configured.
-func wayTo(tool installation.Tool, version string, manifest installation.Manifest) Way {
-	way := Way{
-		Adapter: tool.Adapter, Tool: tool.ID, Version: version, Endpoint: manifest.Endpoint,
-		IdempotencyHeader: manifest.Outcome.IdempotencyHeader, CorrelationField: manifest.Outcome.CorrelationField,
-	}
-	if tool.Guardian != nil {
-		way.Endpoint, way.Guardian = tool.Guardian.Endpoint, tool.Guardian.Name
-	}
-	return way
-}
-
-// planned returns what is known of the action before its token is used.
-func (j *job) planned() Shipment {
-	return Shipment{
-		Way: j.way, Action: j.declared.Action, Mode: j.kind.Mode, Target: j.declared.Target,
-		Resource: j.resource, Parameters: j.parameters.JSON(), Correlation: j.declared.Token.ID,
-		Key: fmt.Sprintf("%s/%d", j.declared.Attempt.Plan, j.declared.Attempt.Step),
+// planned returns the action as its adapter is asked about it, before its token is used.
+func (j *job) planned() declaration.Planned {
+	return declaration.Planned{
+		Way: j.way, Action: j.declared.Action, Target: j.declared.Target, Resource: j.resource,
+		Parameters: j.parameters.JSON(),
 	}
 }
 
 // shipment returns what the adapter gets.
 func (j *job) shipment() Shipment {
-	sent := j.planned()
-	sent.Execution = j.execution.ID
+	sent := Shipment{
+		Planned: j.planned(), Execution: j.execution.ID, Mode: j.kind.Mode, Correlation: j.declared.Token.ID,
+		Key: fmt.Sprintf("%s/%d", j.declared.Attempt.Plan, j.declared.Attempt.Step),
+	}
 	if j.way.Guardian != "" || j.manifest.Class == checksToken {
 		sent.Token, sent.Receipt = j.order.Token, &j.execution.Receipt.Signed
 	}

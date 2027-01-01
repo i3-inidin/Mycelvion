@@ -33,7 +33,7 @@ An agent, a workflow or K12 declares an action and gets an action token, a denia
 
 | Contract | Version | Role |
 |---|---|---|
-| `k11.action.v1` | 0.15 | provided |
+| `k11.action.v1` | 0.16 | provided |
 | `k11.events.v1` | 0.9 | published; `k11.step.refused` not yet |
 | `k11.action-types.v1` | 0.7 | embedded; the types of actions of the product |
 | `k11.configuration.v1` | 0.2 | read; what the operator connects with K11 |
@@ -67,7 +67,7 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 | `MYCELVION_K11_K11_ADAPTER_<PROTOCOL>_ADDRESS`, e.g. `MYCELVION_K11_K11_ADAPTER_REST_ADDRESS` | Address of an adapter. Each one that a tool in the configuration names needs its own, or the unit does not start |
 | `MYCELVION_K11_CONFIGURATION_FILE` | The document of `k11.configuration.v1`: the domains of the organisation, the tools with their adapters and guardians, and the targets. [`tests/configuration.json`](tests/configuration.json) is an example. Only one tool can have a guardian for now, and the name of the guardian is `k20`; otherwise the unit does not start |
 
-An action is only allowed when K03 has a policy for it, K04 has admitted the tool, and the area has a limit in K16 for everything the action counts in. Nothing of that comes with the product.
+An action is only allowed when K03 has a policy for it, K04 has admitted the tool, the area has a limit in K16 for everything the action counts in, and the adapter of the tool runs and could send it. Nothing of that comes with the product.
 
 ## Operations
 
@@ -75,7 +75,7 @@ Health as in every unit. The report says when `events of actions`, `evidence of 
 
 At its start the unit waits for `rules in force`: K18 has to sign every version of a rule that is new in the installation, and K13 has to take the entry about it. An older program than the rules in force ends with the error `a rule is in force that this program does not have`; start the version that the installation had before.
 
-K11 waits 2 seconds for K04 and K16 and 10 seconds for K19. A decision ends after 30 seconds at the latest. Every two seconds the unit looks for attempts and referrals whose time is over, and for executions that nobody finishes.
+K11 waits 2 seconds for K04 and K16 and 10 seconds for K19 and for an adapter that says whether it could send an action. A decision ends after 30 seconds at the latest. Every two seconds the unit looks for attempts and referrals whose time is over, and for executions that nobody finishes.
 
 An execution has two minutes at the latest, and at the end of the unit it gets only as long as every request. So a unit that stops while a tool is slow leaves an action behind whose outcome nobody knows. Another instance, or the next one, settles it after the two minutes as `unresolved`, or as `failed` when K19 says that its token was not used. Nothing is sent again. Whoever calls `execute` therefore has to wait a little longer than two minutes, or it sees a lost answer for an action that is done; the same request then gets the outcome.
 

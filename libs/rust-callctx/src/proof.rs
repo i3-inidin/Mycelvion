@@ -1,7 +1,6 @@
 //! The check of proofs of possession for access tokens (`DPoP`, RFC 9449): the caller signs method,
 //! address and token with the key the token is bound to, so a stolen token is useless.
 
-use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
 use aws_lc_rs::digest::{SHA256, digest};
@@ -14,6 +13,8 @@ use mycelvion_jose_pq::{Algorithm, verify};
 use mycelvion_wire::{Id, read};
 use serde::Deserialize;
 
+use crate::TokenFault;
+use crate::replays::{MOST, Replays};
 use crate::verifier::SKEW;
 
 /// Carries the proof of possession.
@@ -23,10 +24,7 @@ pub(crate) const PROOF: HeaderName = HeaderName::from_static("dpop");
 pub(crate) const KIND: &str = "dpop+jwt";
 
 /// The age of a proof in seconds.
-const MAX_AGE: i64 = 60;
-
-/// Bounds the memory of seen proofs; more would mean more than a thousand calls a second.
-const MAX_SEEN: usize = 100_000;
+pub(crate) const MAX_AGE: i64 = 60;
 
 /// The payload of a proof.
 #[derive(Deserialize)]
@@ -39,10 +37,19 @@ struct Claims {
 }
 
 /// Checks proofs and accepts each one once.
-#[derive(Default)]
 pub(crate) struct Proofs {
-    /// The end of the time in which a proof could be shown again.
-    seen: Mutex<HashMap<String, i64>>,
+    /// How many proofs are remembered at most.
+    pub(crate) limit: usize,
+    seen: Mutex<Replays>,
+}
+
+impl Default for Proofs {
+    fn default() -> Self {
+        Self {
+            limit: MOST,
+            seen: Mutex::default(),
+        }
+    }
 }
 
 impl Proofs {
@@ -54,48 +61,39 @@ impl Proofs {
         token: &str,
         thumbprint: &str,
         now: i64,
-    ) -> Result<(), String> {
-        let mut given = request.headers.get_all(PROOF).iter();
-        let (Some(text), None) = (given.next(), given.next()) else {
-            return Err("there is not exactly one proof of possession".to_owned());
-        };
-        let text = text.to_str().map_err(|_| "proof of possession: no text")?;
-        let message = verify(text, KIND, &[Algorithm::MlDsa65], |header| {
-            let offered = header.key.clone()?;
-            (offered.thumbprint() == thumbprint).then_some(offered)
-        })
-        .map_err(|error| format!("proof of possession: {error}"))?;
-        let proof: Claims =
-            read(&message.payload).map_err(|error| format!("proof of possession: {error}"))?;
-        let wanted = address(request);
-        if proof.htm != request.method.as_str() || Some(proof.htu) != wanted {
-            return Err("proof for another request".to_owned());
-        }
-        if proof.ath != token_hash(token) {
-            return Err("proof for another token".to_owned());
-        }
-        if now.saturating_sub(proof.iat) > MAX_AGE || proof.iat.saturating_sub(now) > SKEW {
-            return Err("proof is not from now".to_owned());
-        }
-        if !self.is_first(format!("{thumbprint}/{}", proof.jti), now) {
-            return Err("proof was used before".to_owned());
-        }
-        Ok(())
-    }
-
-    /// Reports whether a proof is seen for the first time. When the memory is full, the proof is
-    /// refused, because it could not be told from a repeated one later.
-    fn is_first(&self, proof: String, now: i64) -> bool {
+    ) -> Result<(), TokenFault> {
+        let proof = read_proof(request, token, thumbprint, now).map_err(TokenFault::Refused)?;
+        let id = format!("{thumbprint}/{}", proof.jti);
         let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
-        if seen.len() >= MAX_SEEN {
-            seen.retain(|_, end| *end >= now);
-        }
-        if seen.len() >= MAX_SEEN || seen.contains_key(&proof) {
-            return false;
-        }
-        seen.insert(proof, now + MAX_AGE + 2 * SKEW);
-        true
+        seen.add(&id, proof.iat, now, self.limit)
     }
+}
+
+/// Checks everything about a proof but whether it was used before.
+fn read_proof(request: &Parts, token: &str, thumbprint: &str, now: i64) -> Result<Claims, String> {
+    let mut given = request.headers.get_all(PROOF).iter();
+    let (Some(text), None) = (given.next(), given.next()) else {
+        return Err("there is not exactly one proof of possession".to_owned());
+    };
+    let text = text.to_str().map_err(|_| "proof of possession: no text")?;
+    let message = verify(text, KIND, &[Algorithm::MlDsa65], |header| {
+        let offered = header.key.clone()?;
+        (offered.thumbprint() == thumbprint).then_some(offered)
+    })
+    .map_err(|error| format!("proof of possession: {error}"))?;
+    let proof: Claims =
+        read(&message.payload).map_err(|error| format!("proof of possession: {error}"))?;
+    let wanted = address(request);
+    if proof.htm != request.method.as_str() || Some(proof.htu.as_str()) != wanted.as_deref() {
+        return Err("proof for another request".to_owned());
+    }
+    if proof.ath != token_hash(token) {
+        return Err("proof for another token".to_owned());
+    }
+    if now.saturating_sub(proof.iat) > MAX_AGE || proof.iat.saturating_sub(now) > SKEW {
+        return Err("proof is not from now".to_owned());
+    }
+    Ok(proof)
 }
 
 /// Returns the address of a request as a proof names it: without query and fragment.

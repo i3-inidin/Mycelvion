@@ -41,6 +41,10 @@ pub enum TokenFault {
     /// available. The component halts then (ADR-0014).
     #[error("access token cannot be verified")]
     Unverifiable(#[source] Cause),
+    /// The token counts, but its proof cannot be remembered, because too many calls with a proof
+    /// have come in the last two minutes. The call is refused without a word against its token.
+    #[error("no place for another proof of possession, {0} are remembered")]
+    Overloaded(usize),
 }
 
 /// Gives the verification keys of `k02.access-token`, at most five minutes old.
@@ -93,6 +97,14 @@ impl Verifier {
         })
     }
 
+    /// Remembers at most this many proofs of possession, and not as many as come with 2,000 calls a
+    /// second.
+    #[must_use]
+    pub fn remembering(mut self, proofs: usize) -> Self {
+        self.proofs.limit = proofs;
+        self
+    }
+
     /// Returns the token of a request, or `None` when the request has none.
     ///
     /// # Errors
@@ -121,12 +133,9 @@ impl Verifier {
         let keys = keys.map_err(TokenFault::Unverifiable)?;
         let now = now.time().unix_timestamp();
         let token = self.read(text, &keys).map_err(TokenFault::Refused)?;
-        check_times(&token, now)
-            .and_then(|()| {
-                let thumbprint = &token.confirmation.jkt;
-                self.proofs.check(request, text, thumbprint, now)
-            })
-            .map_err(TokenFault::Refused)?;
+        check_times(&token, now).map_err(TokenFault::Refused)?;
+        let thumbprint = &token.confirmation.jkt;
+        self.proofs.check(request, text, thumbprint, now)?;
         self.check_cutoffs(&token)?;
         Ok(Some(token))
     }

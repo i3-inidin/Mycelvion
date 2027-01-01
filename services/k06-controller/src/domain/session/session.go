@@ -141,6 +141,8 @@ type Session struct {
 	EndReason Reason    `json:"end_reason,omitzero"`
 	// Fault is the code of the error that did not let the session start.
 	Fault string `json:"fault,omitzero"`
+	// Error is the code of the error with which a session has failed, with the component that had it.
+	Error string `json:"error,omitzero"`
 
 	// Revision counts the changes, for whoever waits for the next one. The store sets it.
 	Revision int64 `json:"-"`

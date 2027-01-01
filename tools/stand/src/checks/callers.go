@@ -30,7 +30,7 @@ import (
 
 const (
 	// entrance is the component that people come in by, and clientID its name at K02.
-	entrance = "k01"
+	entrance = containers.Entrance
 	clientID = "s-" + entrance
 
 	identityContract = "k02.identity.v1"

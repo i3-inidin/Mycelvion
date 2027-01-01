@@ -51,9 +51,11 @@ The controller starts no container itself. It has one port for sandboxes, with a
 | Limits | Processor, memory, processes and wall time of the class |
 | Life | One session. Deleted at its end, never used again |
 
-An adapter says which of these it enforces. If one is missing, or the adapter cannot say, the session does not start: `k06.unavailable.sandbox`. There is no weaker way out. The same answer comes when the runtime of the sandboxes is away.
+An adapter says which of these it enforces. If one is missing, or the adapter cannot say, the session does not start: `k06.unavailable.sandbox`. There is no weaker way out. The same answer comes when the runtime of the sandboxes is away. An installation that has no such runtime at all answers `k06.unavailable.not_built`.
 
 Sandboxes may wait before they are claimed (a warm pool per class; default 5 for `session`, 0 for `test`). One that waits has no key, no token and no data. It makes its key after the claim, because the ticket comes only then. The state of a session is in the database of K06; what the runtime of the sandboxes reports is never the truth about a session.
+
+A sandbox has the ID of its session as its name, so K06 knows it also when the answer to the claim was lost. Once a minute the controller asks for the list and deletes every sandbox with the name of a session that has ended or does not exist.
 
 ADR-0019 names `kubernetes-sigs/agent-sandbox` for installations on Kubernetes: a `SandboxTemplate` per class, a `SandboxWarmPool`, one `SandboxClaim` per session. It fits this port, and so does any other runtime that meets the table.
 
@@ -138,6 +140,9 @@ The rule of two (4), the autonomy, and the limits of steps and time work as in e
 
 `getTest` returns the transcript of a test that has ended: each step with tool and arguments, action and parameters, the result of the dry run and who refused it, then the answer with its citations. No other session shows such content; here all of it is test data.
 
+- **How a test begins.** As in 2.3, without K02 and K04. K06 keeps the whole order, sealed, and answers as soon as the sandbox is claimed. K06 has no queue for tests: without a free place K08 gets `k06.unavailable.overloaded` and orders again later. A test needs two places: one among the tests, and one among the sandboxes that sessions of every kind share, so that it waits behind all others. If the agent must not have the input at all, because it comes from outside, the test exists and has failed with `k06.forbidden.rule_of_two`. Every other session would not start; here K08 has to see it.
+- **Halts.** Nobody can name the agent of a test in a halt, so only a halt of the installation, or an unknown state, ends tests in K06. K10 and K11 check the area for tests and everything else with each call.
+- **How long it is kept.** A day after its end K06 deletes a test with its order and transcript.
 - **How a test ends.** `done` when the agent has come to its end, also without an answer. `limit` and `timeout` are those of the agent: of its steps and of its own time. `failed`, with the code of the error, when a part of the platform did not do its work, also if the agent could have gone on without it: nobody knows what it would have done. An error that the agent itself has brought about, such as a call for which the case has no answer, or a request that is too long for the model, is a step that has failed, and the test goes on.
 - **What a test does not show** (`untested`). K06 asks neither K03 nor K16 in a test, K11 leaves out some rules, and the area for tests can have other rules than that of the agent. The transcript names everything of this kind that it came to in this test, and is empty if there was nothing. K08 puts it into its report, so that whoever admits the agent knows it.
 - **Two purposes.** K08 and K06 call each other under `system.agent-test`: a component asks a component. K10 gets `agent-test` on the account of K06 (K02 gives it `read:model` in the area for tests), because K03 decides about models and knows no `system.*`.
@@ -168,7 +173,7 @@ The K04 admission names which two the agent may combine (`rule_of_two`). Before 
 
 - If the call would set a flag the profile does not allow, or a third flag, the proxy refuses with `k06.forbidden.rule_of_two`, writes `k06.session` (`blocked`) and emits `k06.session.blocked`. The agent receives the refusal as a tool result and may continue.
 - For K09 reads, the proxy leaves out the passages that would set a forbidden flag, or whose data class is above that of the step, and says how many (part 2, 4), so that reads succeed with less instead of failing.
-- Every forwarded request carries `Mycelvion-Session: ui=0|1; sd=0|1; ee=0|1`. Crossings accept the header only on mTLS connections from the proxy's SPIFFE ID and pass it to K03 as context `session`. K03's baseline forbids an action when `untrusted_input` and `sensitive_data` are set, and a sensitive read when `untrusted_input` and `external_effect` are set.
+- Every forwarded request carries `Mycelvion-Session: ui=0|1; sd=0|1; ee=0|1`. Entries in the evidence chain have the same without spaces, such as `ui=0;sd=1;ee=0`. Crossings accept the header only on mTLS connections from the proxy's SPIFFE ID and pass it to K03 as context `session`. K03's baseline forbids an action when `untrusted_input` and `sensitive_data` are set, and a sensitive read when `untrusted_input` and `external_effect` are set.
 
 ### 4.1 Structured extraction
 
@@ -276,7 +281,18 @@ Controller with 2 instances, which share the work on triggers by locks in the da
 
 ---
 
-## 10. Open points
+## 10. Deviations
+
+| Design | Code | Reason |
+|---|---|---|
+| Sessions of all modes | Only tests begin and end (3.1), and what an agent does in them is not built. `k06-proxy`, the agent program, triggers and every other session answer `not_built` | Built next, in small steps |
+| A runtime makes the sandboxes (1.1) | There is only the port, so no agent runs | Nobody has decided which runtime the platform has. Nothing stands in for it |
+| What a session leaves open is closed (2, step 8) | Only its sandbox, because a test has nothing else | With the other modes |
+| The end of retention after 30 days (7) | Only for tests, after a day | With the other modes |
+
+---
+
+## 11. Open points
 
 | No. | Point | Proposal |
 |---|---|---|

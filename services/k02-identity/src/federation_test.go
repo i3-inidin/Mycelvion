@@ -48,6 +48,7 @@ func connectedWith(t *testing.T, issuer, anchor string, more map[string]any) str
 		"clients": []any{map[string]any{
 			"name": "k01", "redirects": []string{home}, "scopes": []string{"read:knowledge", "read:model"},
 		}},
+		"audiences": []any{map[string]any{"name": "k01", "for": []string{"k02", "k09"}}},
 	})
 	if err != nil {
 		t.Fatal(err)

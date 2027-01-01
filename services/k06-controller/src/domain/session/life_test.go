@@ -98,8 +98,9 @@ func TestASessionThatDidNotStartSaysWhy(t *testing.T) {
 	if silent.EndIfDue(start.Add(quiet-1)) || !silent.EndIfDue(start.Add(quiet)) {
 		t.Errorf("a sandbox that does not come: %s", silent.State)
 	}
-	if silent.EndReason != session.Failed || silent.Fault != "unavailable.sandbox" {
-		t.Errorf("%s, %s", silent.EndReason, silent.Fault)
+	if silent.EndReason != session.Failed || silent.Fault != "unavailable.sandbox" ||
+		silent.Error != "k06.unavailable.sandbox" {
+		t.Errorf("%s, %s, %s", silent.EndReason, silent.Fault, silent.Error)
 	}
 	refused := starting(t)
 	refused.Fail("forbidden.delegation", start)
@@ -272,5 +273,20 @@ func TestTheEndClosesWhatIsOpen(t *testing.T) {
 		if err := made.Release(start); !errors.Is(err, session.ErrEnded) {
 			t.Errorf("the result of a call after the end: %v", err)
 		}
+	}
+}
+
+func TestASandboxThatComesAfterTheEndHasToGo(t *testing.T) {
+	made, later := starting(t), start.Add(time.Second)
+	made.Claimed(later)
+	if made.Seen != later || len(made.Take().Closings) != 0 {
+		t.Errorf("%+v", made)
+	}
+	made.End(session.Stopped, later)
+	closed := made.Take().Closings
+	made.Claimed(later)
+	again := made.Take()
+	if len(again.Facts) != 0 || len(again.Closings) != 1 || again.Closings[0] != closed[len(closed)-1] {
+		t.Errorf("%+v, then %+v", closed, again)
 	}
 }

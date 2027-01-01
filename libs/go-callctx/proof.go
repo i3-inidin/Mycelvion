@@ -4,6 +4,7 @@
 package callctx
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -11,7 +12,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"sync"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
@@ -24,8 +24,6 @@ const HeaderProof = "DPoP"
 const (
 	proofType   = "dpop+jwt"
 	proofMaxAge = 60 * time.Second
-	// maxProofs bounds the memory of seen proofs; more would mean more than a thousand calls a second.
-	maxProofs = 100_000
 )
 
 // proofClaims is the payload of a proof.
@@ -72,8 +70,11 @@ func prove(ctx context.Context, request *http.Request, tokenHash string, signer 
 	return nil
 }
 
-// Proofs checks proofs of possession and accepts each one once.
+// Proofs checks proofs of possession and accepts each one once. Its zero value is ready.
 type Proofs struct {
+	// Limit is how many proofs it remembers at most. Zero means as many as come with 2,000 calls a second.
+	Limit int
+
 	seen replays
 }
 
@@ -129,10 +130,8 @@ func (p *Proofs) check(
 		return fmt.Errorf("proof for another token: %w", ErrToken)
 	case now.Sub(issued) > proofMaxAge || issued.After(now.Add(skew)):
 		return fmt.Errorf("proof is not from now: %w", ErrToken)
-	case !p.seen.first(message.Key.Thumbprint()+"/"+string(proof.ID), now):
-		return fmt.Errorf("proof was used before: %w", ErrToken)
 	}
-	return nil
+	return p.seen.add(message.Key.Thumbprint()+"/"+string(proof.ID), proof.IssuedAt, now, cmp.Or(p.Limit, maxProofs))
 }
 
 // proofAddress returns the address a proof names: without query and fragment.
@@ -144,32 +143,4 @@ func proofAddress(host string, target *url.URL) string {
 func tokenHash(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return base64.RawURLEncoding.EncodeToString(sum[:])
-}
-
-// replays remembers proofs until they are too old to be accepted anyway.
-type replays struct {
-	mu   sync.Mutex
-	seen map[string]time.Time
-}
-
-// first reports whether a proof is seen for the first time. When the memory is full, the proof is
-// refused, because it could not be told from a repeated one later.
-func (r *replays) first(id string, now time.Time) bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.seen == nil {
-		r.seen = map[string]time.Time{}
-	}
-	if len(r.seen) >= maxProofs {
-		for other, end := range r.seen {
-			if end.Before(now) {
-				delete(r.seen, other)
-			}
-		}
-	}
-	if _, repeated := r.seen[id]; repeated || len(r.seen) >= maxProofs {
-		return false
-	}
-	r.seen[id] = now.Add(proofMaxAge + 2*skew)
-	return true
 }

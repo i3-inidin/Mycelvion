@@ -107,6 +107,7 @@ func open(ctx context.Context, base *unit.Base, kernel *trust.Kernel) (*parts, e
 	if err != nil {
 		return nil, err
 	}
+	desk.Adapters = adapters
 	desk.Detector = detect.New(desk.Installation.Domains)
 	records, err := keep(ctx, base, keys.Box(keptWith),
 		journal.Others{Bus: bus, Chain: chain, Limits: limits, Notes: postgres.Notes{}})
