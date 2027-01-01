@@ -202,7 +202,10 @@ async fn an_entry_of_a_newer_release_ends_the_reading() {
     let ended = reader.since(&call, KIND, start).await.unwrap_err();
     assert_eq!(ended.code(), "k18.halted.evidence");
     let reason = Foreign::behind(&ended).unwrap().to_string();
-    let expected = format!("this release does not know version {} of the type", current + 1);
+    let expected = format!(
+        "this release does not know version {} of the type",
+        current + 1
+    );
     assert!(reason.ends_with(&expected), "{reason}");
 }
 

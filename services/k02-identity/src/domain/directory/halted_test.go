@@ -134,6 +134,45 @@ func gone(people *directorytest.People, subject directory.Subject) bool {
 	return person.Left()
 }
 
+func TestAKnownPersonSignsInWithoutTheKeyOfTheNames(t *testing.T) {
+	for name, test := range map[string]struct {
+		// known says whether the person was here before, and suspended whether an IDM has suspended them.
+		known, suspended bool
+		groups           []string
+		refused          error
+		unnamed          bool
+	}{
+		"known":                    {true, false, []string{"g-staff", "g-new"}, nil, true},
+		"in no allowed group now":  {true, false, []string{"g-new"}, directory.ErrNotAllowed, true},
+		"suspended":                {true, true, []string{"g-staff"}, directory.ErrInactive, false},
+		"new":                      {false, false, []string{"g-staff"}, directory.ErrNamesHalted, false},
+		"new, in no allowed group": {false, false, []string{"g-new"}, directory.ErrNotAllowed, false},
+	} {
+		open, halted, people := bothWays(t, directory.Rule{})
+		if test.known {
+			observe(t, open, ada(directory.SignIn, true, "g-staff"))
+		}
+		if test.suspended {
+			observe(t, open, ada(directory.Reconcile, false, "g-staff"))
+		}
+		subject := ada("", true).Subject
+		before := people.All[subject]
+		seen := ada("", false, test.groups...)
+		seen.Names.Display = "Somebody else"
+		person, unnamed, err := halted.SignIn(t.Context(), seen)
+		if !errors.Is(err, test.refused) || unnamed != test.unnamed || (person != nil) != test.known {
+			t.Errorf("%s: %+v, %v, %v", name, person, unnamed, err)
+		}
+		after := people.All[subject]
+		if _, here := people.All[subject]; here != test.known || after.Names != before.Names {
+			t.Errorf("%s: afterwards %+v", name, after)
+		}
+		if test.unnamed && len(after.Groups) != len(test.groups) {
+			t.Errorf("%s: the groups are %v", name, after.Groups)
+		}
+	}
+}
+
 func TestAListingCountsWithoutTheNames(t *testing.T) {
 	open, halted, people := bothWays(t, directory.Rule{Listed: true})
 	first := observe(t, open, ada(directory.SignIn, true, "g-staff", "g-old"))

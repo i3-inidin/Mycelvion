@@ -168,7 +168,7 @@ func TestASignInSaysNothingThatAListingTells(t *testing.T) {
 	follow(t, own, ada("", true, "g-staff"))
 	subject := ada("", true).Subject
 	version := people.All[subject].Version
-	person, err := own.SignIn(t.Context(), ada("", true, "a"))
+	person, _, err := own.SignIn(t.Context(), ada("", true, "a"))
 	if err != nil || person.Version != version || person.Source != directory.Reconcile {
 		t.Errorf("after a sign-in %+v, %v", person, err)
 	}
@@ -179,7 +179,7 @@ func TestASignInSaysNothingThatAListingTells(t *testing.T) {
 	}
 	rules := directory.Rules{issuer: {Allowed: []string{"g-staff"}}}
 	own = directory.New(people, directorytest.Vault{}, areas, rules)
-	person, err = own.SignIn(t.Context(), ada("", true, "g-staff", "a"))
+	person, _, err = own.SignIn(t.Context(), ada("", true, "g-staff", "a"))
 	if err != nil || person.Source != directory.SignIn || len(person.Groups) != 2 {
 		t.Errorf("without the listing %+v, %v", person, err)
 	}

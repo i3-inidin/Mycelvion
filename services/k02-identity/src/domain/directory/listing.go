@@ -61,15 +61,7 @@ func (d *Directory) follow(ctx context.Context, before *Person, seen Observation
 	}
 	after.Source = Reconcile
 	after.setActive(allowed)
-	names, err := d.vault.Seal(ctx, before, seen.Names)
-	switch {
-	case errors.Is(err, ErrNamesHalted):
-		names = before.Names
-	case err != nil:
-		return nil, err
-	}
-	after.Names = names
-	return after.or(before), err
+	return d.name(ctx, before, &after, seen.Names)
 }
 
 // Dismiss records that the IDM does not have a person any more, and reports whether that is new.

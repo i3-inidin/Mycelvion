@@ -168,14 +168,14 @@ func TestOnlyASignInTellsGroupsThatAreNotPushed(t *testing.T) {
 	first := enrol(t, own, ada("", true).Subject, profile("ada"))
 	seen := ada("", true, "a", "b")
 	seen.Names.Display = "Somebody else"
-	person, err := own.SignIn(t.Context(), seen)
+	person, _, err := own.SignIn(t.Context(), seen)
 	if err != nil || len(person.Groups) != 2 || person.Source != directory.SCIM {
 		t.Fatalf("after the sign-in %+v, %v", person, err)
 	}
 	if names, err := own.Names(t.Context(), person); err != nil || names.Display != "Ada" {
 		t.Errorf("a sign-in changed the names of %s to %+v, %v", first.Pseudonym, names, err)
 	}
-	if person, err = own.SignIn(t.Context(), ada("", true)); err != nil || len(person.Groups) != 0 {
+	if person, _, err = own.SignIn(t.Context(), ada("", true)); err != nil || len(person.Groups) != 0 {
 		t.Errorf("without groups at the IDM: %+v, %v", person, err)
 	}
 }

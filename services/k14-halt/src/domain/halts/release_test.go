@@ -94,7 +94,7 @@ func TestStatementMustFit(t *testing.T) {
 // The same consent twice, as after the loss of the leader, changes nothing.
 func TestRepeatOfAnApproval(t *testing.T) {
 	f := newFixture(t)
-	id := f.order(anna, Tool, "mail/send").ID
+	id := f.order(anna, Tool, "mail-gateway").ID
 	approve := Command{Approve: &Approve{
 		Halt: id, Minutes: 15, Cause: cause(anna),
 		Approval:  Approval{Author: anna, Justification: "all is corrected", Approved: wire.At(f.now)},
@@ -113,7 +113,7 @@ func TestRepeatOfAnApproval(t *testing.T) {
 func TestReturnFromObservation(t *testing.T) {
 	f := newFixture(t)
 	agentHalt := f.order(anna, Agent, agent).ID
-	toolHalt := f.order(anna, Tool, "mail/send").ID
+	toolHalt := f.order(anna, Tool, "mail-gateway").ID
 	installation := f.installation().ID
 	for _, id := range []wire.ID{agentHalt, toolHalt} {
 		f.halted(f.approve(anna, id, 15))
@@ -122,7 +122,7 @@ func TestReturnFromObservation(t *testing.T) {
 	f.halted(f.approve(bert, installation, 60))
 	f.left(f.waiting())
 
-	f.order(bert, Tool, "mail/send")
+	f.order(bert, Tool, "mail-gateway")
 	f.phase(agentHalt, Observation)
 	if halt := f.phase(toolHalt, Active); halt.Release != nil || !halt.ObservationUntil.IsZero() {
 		t.Errorf("halt %+v", halt)

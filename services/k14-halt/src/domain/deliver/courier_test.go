@@ -116,9 +116,9 @@ func (s *stage) done(id wire.ID, want bool) {
 func TestAway(t *testing.T) {
 	play(t, toTransport, func(s *stage) {
 		s.change(true, "")
-		s.node.Order(t, halts.Tool, "mail/send")
+		s.node.Order(t, halts.Tool, "mail-gateway")
 		time.Sleep(time.Second)
-		s.node.Order(t, halts.Tool, "crm/update")
+		s.node.Order(t, halts.Tool, "crm-gateway")
 		s.expect(20 * time.Second)
 		s.says("2 wait for the event transport, the oldest for 21s: no answer")
 		if waits := s.courier.Waits(); s.tried != 5 || waits != 21*time.Second {
@@ -138,14 +138,14 @@ func TestAway(t *testing.T) {
 func TestLeader(t *testing.T) {
 	play(t, toTransport, func(s *stage) {
 		s.node.Lead(0)
-		s.node.Order(t, halts.Tool, "mail/send")
+		s.node.Order(t, halts.Tool, "mail-gateway")
 		s.expect(time.Hour)
 		s.says("")
 		s.node.Lead(2)
 		s.expect(time.Second, "k14.halted")
 
 		s.change(true, "")
-		s.node.Order(t, halts.Tool, "crm/update")
+		s.node.Order(t, halts.Tool, "crm-gateway")
 		s.expect(time.Second, "k14.halted")
 		s.says("1 wait for the event transport")
 		s.node.Lead(0)

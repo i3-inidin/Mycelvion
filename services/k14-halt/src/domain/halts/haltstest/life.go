@@ -31,7 +31,7 @@ func Life(t *testing.T) ([]halts.Entry, []halts.Event) {
 	l.pass(10 * time.Minute) // nobody else has agreed to the release
 	l.agree(halt, person)
 	l.agree(halt, another)
-	l.apply(order(halts.Tool, "mail/send")) // brings the halt of the installation back
+	l.apply(order(halts.Tool, "mail-gateway")) // brings the halt of the installation back
 	l.agree(halt, person)
 	l.agree(halt, another)
 	l.pass(15 * time.Minute) // nothing has disturbed the observation
