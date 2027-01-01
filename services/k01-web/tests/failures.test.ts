@@ -19,6 +19,12 @@ test("every failure has its text and the reference for support", () => {
     ["refused", K01.create("unavailable.too_many"), "try_again_later"],
     ["refused", K01.create("internal.unexpected"), "being_looked_at"],
     ["refused", K01.create("forbidden.foreign_page"), "other_session"],
+    ["refused", K01.create("halted.halt"), "paused"],
+    ["refused", K01.create("halted.halt_state"), "halts_unknown"],
+    ["refused", K01.create("halted.undecided"), "undecided"],
+    ["refused", K01.create("conflict.halt_state"), "halt_changed"],
+    ["refused", K01.create("conflict.same_person"), "another_person"],
+    ["refused", K01.create("conflict.halt_limit"), "too_many_halts"],
     ["bad_answer", new Error("another type"), "reload"],
     ["unreachable", new Error("no way"), "no_connection"],
   ];

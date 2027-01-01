@@ -1,5 +1,5 @@
 {
- "$comment": "@generated from contracts/k04-manifest.schema.yaml contracts/k04-registry.schemas.yaml contracts/k07-definition.schema.yaml contracts/k11-action-package.schema.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/k03-decision.schemas.yaml contracts/k04-manifest.schema.yaml contracts/k04-registry.schemas.yaml contracts/k07-definition.schema.yaml contracts/k11-action-package.schema.yaml by tools/contracts/generate.py",
  "contract": "k04.manifest.v1",
  "version": "",
  "consumers": [
@@ -1125,6 +1125,14 @@
        "$ref": "#/$defs/k07-definition.Field"
       }
      },
+     "inputs_data_class": {
+      "description": "Highest data class of what a run is started with, also by a trigger. Without it the inputs count as content without a label in k03.catalogues.v1 (K07 LLD 8.1)\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k03-decision.DataClass"
+       }
+      ]
+     },
      "schemas": {
       "description": "What agents extract, by name; only structured fields (K06 LLD 4.1)",
       "type": "object",
@@ -1173,6 +1181,11 @@
     "type": "string",
     "pattern": "^[a-z][a-z0-9_]{0,63}$"
    },
+   "k03-decision.DataClass": {
+    "description": "Data class of the catalogue (k03-catalogues.yaml), e.g. confidential",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{0,62}$"
+   },
    "k07-definition.Key": {
     "description": "Name of a schema, a form or a template",
     "type": "string",
@@ -1190,6 +1203,14 @@
     "properties": {
      "type": {
       "const": "object"
+     },
+     "data_class": {
+      "description": "Highest data class of what people fill in. Without it that counts as content without a label in k03.catalogues.v1 (K07 LLD 8.1)\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k03-decision.DataClass"
+       }
+      ]
      },
      "description": {
       "type": "string",
@@ -1650,7 +1671,8 @@
            "description": "Where confirmations go, as one action per batch, never into K15 or K16",
            "required": [
             "agent",
-            "scopes"
+            "scopes",
+            "data_class"
            ],
            "allOf": [
             {
@@ -1664,6 +1686,9 @@
             },
             "scopes": {
              "$ref": "#/$defs/k07-definition.scopes"
+            },
+            "data_class": {
+             "$ref": "#/$defs/k07-definition.data_class"
             }
            }
           }
@@ -1697,7 +1722,8 @@
     "description": "What a step needs that acts under a delegation of the person (K07 LLD 3)",
     "required": [
      "agent",
-     "scopes"
+     "scopes",
+     "data_class"
     ],
     "properties": {
      "agent": {
@@ -1715,6 +1741,14 @@
        "type": "string",
        "pattern": "^(read|write|change|delete|disclose):[a-z0-9][a-z0-9./_-]{0,127}$"
       }
+     },
+     "data_class": {
+      "description": "Highest data class of what goes into the step, and for an agent also of what it may read (K07 LLD 8.1). The author declares it, and nothing is assumed when it is missing\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k03-decision.DataClass"
+       }
+      ]
      },
      "retry": {
       "type": "integer",
@@ -1847,6 +1881,14 @@
      "type": "string",
      "pattern": "^(read|write|change|delete|disclose):[a-z0-9][a-z0-9./_-]{0,127}$"
     }
+   },
+   "k07-definition.data_class": {
+    "description": "Highest data class of what goes into the step, and for an agent also of what it may read (K07 LLD 8.1). The author declares it, and nothing is assumed when it is missing\n",
+    "allOf": [
+     {
+      "$ref": "#/$defs/k03-decision.DataClass"
+     }
+    ]
    },
    "document": {
     "title": "K04 manifest",

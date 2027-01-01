@@ -30,11 +30,12 @@ const (
 // done without saying where it could not look.
 const (
 	unsearched = "K09 has not looked for the person in objects of others: it knows only their pseudonym and no " +
-		"name. Whoever knows such objects can have them erased."
+		"name. Whoever knows such objects has them deleted in their source."
 	erased = "K09 has no objects any more that belong to the person. Statements that they have written, answer " +
 		"for or have reviewed stay under the pseudonym, which leads to nobody once K02 has erased the person. "
 	corrected = "K09 has what the sources have. Whoever corrects or removes an object there changes it here as " +
-		"well. A statement is replaced or rejected in K01. "
+		"well. Earlier versions stay for citations until the object is deleted. A statement is replaced or " +
+		"rejected in K01. "
 )
 
 // Desk is where the requests of people are carried out.

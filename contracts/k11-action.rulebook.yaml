@@ -122,9 +122,11 @@ evaluate:
       their own account (purpose system.action-check), with the people it is for in the body; every
       other component needs a token. Without parameters only type, tool and target are checked and
       complete is false. An action that K11 cannot check yet gets the error of its declaration
-      (unavailable.not_built), workflow.start also without parameters. Asks neither K03 nor K16 and
-      promises nothing: the full check runs when the action is declared (K11 LLD 3.6). Writes no
-      evidence: K08 evidences the test run as a whole, K02 the plan, K07 the decision.
+      (unavailable.not_built), workflow.start also without parameters. With parameters it asks the
+      adapter whether the action could be sent, and gets its error like a declaration does
+      (invalid.parameters, unavailable.target). Asks neither K03 nor K16 and promises nothing: the
+      full check runs when the action is declared (K11 LLD 3.6). Writes no evidence: K08 evidences
+      the test run as a whole, K02 the plan, K07 the decision.
     security:
       - { mtls: [] }
       - { mtls: [], accessToken: [] }
@@ -146,4 +148,5 @@ evaluate:
       "403": { $ref: "k11-action.openapi.yaml#/components/responses/Forbidden" }
       "404": { $ref: "k11-action.openapi.yaml#/components/responses/NotFound" }
       "422": { $ref: "k11-action.openapi.yaml#/components/responses/Unprocessable" }
+      "501": { $ref: "k11-action.openapi.yaml#/components/responses/NotBuilt" }
       "503": { $ref: "k11-action.openapi.yaml#/components/responses/Halted" }

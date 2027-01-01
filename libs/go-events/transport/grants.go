@@ -92,19 +92,26 @@ type user struct {
 
 // Configuration returns the configuration of the server in JSON, which it reads as its own form.
 func Configuration(server Server, units []Unit) ([]byte, error) {
-	administrator, err := newUser(server.Installation, server.Administrator, []string{"$JS.API.>"}, nil)
+	users, err := grants(server.Installation, units)
 	if err != nil {
 		return nil, err
 	}
-	users := []user{administrator}
-	for _, each := range units {
-		granted, err := grant(server.Installation, each)
-		if err != nil {
-			return nil, err
-		}
-		users = append(users, granted)
+	known, err := mark(server, users)
+	if err != nil {
+		return nil, err
 	}
-	return json.Marshal(map[string]any{
+	administrator, err := administratorOf(server, known)
+	if err != nil {
+		return nil, err
+	}
+	content := settings(server)
+	content["authorization"] = map[string]any{"users": append([]user{administrator}, users...)}
+	return json.Marshal(content, json.Deterministic(true), jsontext.Multiline(true))
+}
+
+// settings returns what the configuration says besides the users.
+func settings(server Server) map[string]any {
+	return map[string]any{
 		"listen":    "0.0.0.0:4222",
 		"jetstream": map[string]any{"store_dir": server.Store},
 		"tls": map[string]any{
@@ -112,8 +119,25 @@ func Configuration(server Server, units []Unit) ([]byte, error) {
 			"verify_and_map": true, "handshake_first": true, "min_version": "1.3",
 			"curve_preferences": []string{"X25519MLKEM768"}, "timeout": 5,
 		},
-		"authorization": map[string]any{"users": users},
-	}, json.Deterministic(true), jsontext.Multiline(true))
+	}
+}
+
+// administratorOf returns the user who creates streams and consumers, with the given subjects besides.
+func administratorOf(server Server, others ...string) (user, error) {
+	return newUser(server.Installation, server.Administrator, append([]string{"$JS.API.>"}, others...), nil)
+}
+
+// grants returns the users of the units.
+func grants(installation string, units []Unit) ([]user, error) {
+	users := make([]user, len(units))
+	for index, each := range units {
+		granted, err := grant(installation, each)
+		if err != nil {
+			return nil, err
+		}
+		users[index] = granted
+	}
+	return users, nil
 }
 
 // grant returns the user of a unit with exactly the rights its contracts give it.
@@ -145,15 +169,18 @@ func grant(installation string, each Unit) (user, error) {
 	return newUser(installation, each.Workload, publish, subscribe)
 }
 
-// newUser returns a user who may publish and subscribe to the given subjects and get answers.
+// newUser returns a user who may publish and subscribe to the given subjects and get answers. Their order makes
+// no difference.
 func newUser(installation, workload string, publish, subscribe []string) (user, error) {
 	name, err := identity.NewName(installation, workload)
 	if err != nil {
 		return user{}, err
 	}
+	subscribe = append([]string{inbox(workload) + ".>"}, subscribe...)
 	slices.Sort(publish)
+	slices.Sort(subscribe)
 	return user{User: name.URI().String(), Permissions: permissions{
 		Publish:   only(slices.Compact(publish)),
-		Subscribe: only(append([]string{inbox(workload) + ".>"}, subscribe...)),
+		Subscribe: only(slices.Compact(subscribe)),
 	}}, nil
 }

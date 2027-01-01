@@ -128,7 +128,8 @@ func TestATaskShowsTheActionThatComes(t *testing.T) {
 	made := everyKind(t)
 	planned, shown, err := made.Planned(step(t, made, "approve"), run("ORD-000001"))
 	if err != nil || !shown || planned.ActionType != "order.create" || planned.Tool != "shop-gateway" ||
-		planned.Target != "shop:orders" || string(planned.Parameters) != `{"count":3,"order":"ORD-000001"}` {
+		planned.Target != "shop:orders" || planned.DataClass != "internal" ||
+		string(planned.Parameters) != `{"count":3,"order":"ORD-000001"}` {
 		t.Errorf("%+v, %v", planned, err)
 	}
 	_, _, err = made.Planned(step(t, made, "approve"), expressions.Values{})

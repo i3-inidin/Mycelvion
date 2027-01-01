@@ -4,13 +4,13 @@
 
 Finds passages, originals and availability; every hit has its own decision. Design: [HLD](../../docs/components/K09-knowledge-layer/hld.md), [LLD](../../docs/components/K09-knowledge-layer/lld.md).
 
-Built so far are questions by words and by meaning with passages as evidence, passages and originals for citations (LLD 4), the administration of sources and knowledge spaces (LLD 2.3 and 2.4), the deletion log with the erasures that K17 decides about (LLD 3.4), statements that people write, review and list and that questions find like passages (LLD 2.2 and 4.2), and requests of people about their data (LLD 3.7). Not built yet: live search and live checks in the sources, questions of agents (LLD 12). Every other operation answers `k09.unavailable.not_built`.
+Built so far are questions by words and by meaning with passages as evidence, passages and originals for citations (LLD 4), the administration of sources and knowledge spaces (LLD 2.3 and 2.4), the state of the indexes of an area with the work that was given up for them (LLD 3.1), the deletion log with the erasures that K17 decides about (LLD 3.4), statements that people write, review and list and that questions find like passages (LLD 2.2 and 4.2), and requests of people about their data (LLD 3.7). Not built yet: live search and live checks in the sources, questions of agents (LLD 12). Every other operation answers `k09.unavailable.not_built`.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k09.retrieval.v1` | 0.20 | provided: `retrieve`, `getPassage`, `getOriginal`, `createStatement`, `reviewStatement`, `listStatements`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace`, `listDeletions`, `checkReferences`, `listAffected`, `erase`, `exportRecords` |
+| `k09.retrieval.v1` | 0.21 | provided: `retrieve`, `getPassage`, `getOriginal`, `createStatement`, `reviewStatement`, `listStatements`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace`, `getIndexes`, `repeatWork`, `listDeletions`, `checkReferences`, `listAffected`, `erase`, `exportRecords` |
 | `k09.availability.v1` | 0.2 | provided |
 | `k09.events.v1` | 0.3 | published: `k09.source.state`, `k09.statement.changed`; for erased objects `k09.original.deleted` and `k09.derivative.invalidated` |
 | `k03.decision.v1` | 0.6 | called for the rights `read`, `write` and `knowledge.manage` and for the catalogues, with [go-trust](../../libs/go-trust/README.md) |

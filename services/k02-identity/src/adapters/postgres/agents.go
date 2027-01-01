@@ -174,6 +174,9 @@ func (b *book) Save(
 		agent.Evidence = proofs[index]
 	}
 	_, err := b.tx.Exec(ctx, proveAgent, string(agent.ID), agent.Evidence.Sequence, string(agent.Evidence.Hash))
+	if err == nil && agent.State == agents.Retired {
+		err = b.endOf(ctx, agent.ID)
+	}
 	return agent, proofs, err
 }
 

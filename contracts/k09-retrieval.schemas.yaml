@@ -410,6 +410,61 @@ $defs:
         type: string
         enum: [in_force, ended, deleted, unknown]
 
+  # Indexes and the work for them (K09 LLD 3.1)
+  WorkKind:
+    description: >
+      derive reads the text of an item and makes its passages; embed gives them their vectors; publish puts a
+      statement into the indexes; remove takes what is deleted or has ended out of every store
+    type: string
+    enum: [derive, embed, publish, remove]
+  WorkReason:
+    description: >
+      Why work was given up: unreadable when the original is broken, protected or too large, otherwise the
+      code of the last error
+    type: string
+    pattern: "^[a-z][a-z0-9_.]{0,63}$"
+  WorkSelection:
+    description: Work with all that is named here
+    type: object
+    properties:
+      kind: { $ref: "#/$defs/WorkKind" }
+      source: { $ref: "common.yaml#/$defs/Id", description: Work on the items of this source }
+      reason: { $ref: "#/$defs/WorkReason" }
+  Indexes:
+    type: object
+    required: [generation, work, given_up]
+    properties:
+      generation: { type: integer, minimum: 0, description: The generation in use; 0 while the area has none }
+      model: { type: string, description: Model of its vectors; missing while it has none }
+      work:
+        description: >
+          What is left, for each kind. Work about something that a restored database does not know belongs to
+          no area and is not in it
+        type: array
+        items:
+          type: object
+          required: [kind, waiting, refused, given_up]
+          properties:
+            kind: { $ref: "#/$defs/WorkKind" }
+            waiting: { type: integer, minimum: 0, description: Work that is done or tried again by itself }
+            refused:
+              description: Work that waits because no model may be used for its data class
+              type: integer
+              minimum: 0
+            given_up: { type: integer, minimum: 0, description: Work that nobody tries again by themselves }
+      given_up:
+        description: The work that was given up, by what it has in common
+        type: array
+        items:
+          type: object
+          required: [kind, reason, count]
+          properties:
+            kind: { $ref: "#/$defs/WorkKind" }
+            source: { $ref: "common.yaml#/$defs/Id", description: Source of the items }
+            space: { $ref: "#/$defs/SpaceId", description: Knowledge space of the statements }
+            reason: { $ref: "#/$defs/WorkReason" }
+            count: { type: integer, minimum: 1 }
+
   # Data requests (GDPR Art. 15)
   PersonalExport:
     type: object

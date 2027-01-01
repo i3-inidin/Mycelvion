@@ -1,6 +1,6 @@
 // K03 baseline policy set (tier "baseline"), shipped and signed with the product release.
 // Only forbid rules. Customer policy sets cannot weaken them (Cedar: forbid wins).
-// K03 LLD, section 5.1. Version: 11. Licence: AGPL-3.0-only
+// K03 LLD, section 5.1. Version: 12. Licence: AGPL-3.0-only
 
 @id("baseline.area.principal")
 @reason("I-15")
@@ -54,15 +54,19 @@ when { !context.purpose.paths.contains(context.path) };
 forbid (principal, action, resource)
 when { resource has data_class && !context.purpose.data_classes.contains(resource.data_class) };
 
-// A component asks models in the tests of agents, and nothing else. A model has no data class of its own, so
-// the class of the input counts here.
+// A model has no data class of its own, so the class of what it gets counts here.
+@id("baseline.purpose.input-data-class")
+@reason("I-04, I-19")
+forbid (principal, action == Mycelvion::Action::"model.use", resource)
+when { context has data_class && !context.purpose.data_classes.contains(context.data_class) };
+
+// A component asks models in the tests of agents, and nothing else.
 @id("baseline.purpose.agent-test")
 @reason("K08 LLD 4.3: test data only")
 forbid (principal, action, resource)
 when { context.purpose == Mycelvion::Purpose::"agent-test" }
 unless {
-  principal is Mycelvion::Service && action == Mycelvion::Action::"model.use" &&
-  context has data_class && context.purpose.data_classes.contains(context.data_class)
+  principal is Mycelvion::Service && action == Mycelvion::Action::"model.use"
 };
 
 @id("baseline.personal-store.owner")
@@ -75,6 +79,14 @@ unless { resource is Mycelvion::PersonalStore && resource.owner == principal };
 @reason("I-19")
 forbid (principal, action == Mycelvion::Action::"model.use", resource)
 unless { context has data_class && resource has data_classes && resource.data_classes.contains(context.data_class) };
+
+// Special categories of personal data never leave the installation. This relies on K10: it calls a local model
+// only behind a program of the installation, and the location of a provider cannot change (K10 LLD 1.1, 3.1, 5.1).
+@id("baseline.model.special-data-local")
+@reason("GDPR Art. 9 and 10")
+forbid (principal, action == Mycelvion::Action::"model.use", resource)
+when { context has data_class && context.data_class == "personal-special" }
+unless { resource has location && resource.location == "local" };
 
 @id("baseline.approve.person-only")
 @reason("I-06")

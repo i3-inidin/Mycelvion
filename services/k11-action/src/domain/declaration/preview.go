@@ -1,5 +1,5 @@
-// What K11 would say about an action (K11 LLD 3.6). A dry run asks K04 and the rules, but neither K03 nor K16
-// nor K19, and leaves nothing behind. It is no permission.
+// What K11 would say about an action (K11 LLD 3.6). A dry run asks K04, the rules and the adapter of the tool, but
+// neither K03 nor K16 nor K19, and leaves nothing behind. It is no permission.
 
 package declaration
 
@@ -126,6 +126,10 @@ func (q *inquiry) foresee(ctx context.Context) (Preview, error) {
 	}
 	if made.Result == rulebook.Deny {
 		made.Step = StepRules
+		return made, nil
+	}
+	if err := q.canBeSent(ctx); err != nil {
+		return Preview{}, err
 	}
 	return made, nil
 }

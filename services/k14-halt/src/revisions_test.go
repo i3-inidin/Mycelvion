@@ -48,8 +48,8 @@ func TestOldPage(t *testing.T) {
 	instances[2].expect(anna, "releaseHalt", page.ID, consent(back), "observation")
 }
 
-// Two people release the installation at the same time, at different instances and with the same page. Both
-// consents count.
+// Two people release the installation at the same time, at different instances and with the same page. One consent
+// counts. The other person learns that there is one now, looks at it and agrees: nobody blocks anybody.
 func TestTwoReleasesAtOnce(t *testing.T) {
 	t.Parallel()
 	c := newCluster(t, nil)
@@ -58,23 +58,24 @@ func TestTwoReleasesAtOnce(t *testing.T) {
 	page := instances[1].expect(bert, "confirmHalt", pending.ID, seen(pending), "active")
 
 	people := []wire.Pseudonym{anna, bert}
-	answers := make([]halts.Halt, len(people))
+	codes := make([]string, len(people))
 	var both sync.WaitGroup
 	for index, person := range people {
 		both.Go(func() {
-			code := instances[index+1].ask(person, "releaseHalt", page.ID, consent(page), &answers[index])
-			if code != "" {
-				t.Errorf("the release by %s: %q", person, code)
-			}
+			codes[index] = instances[index+1].ask(person, "releaseHalt", page.ID, consent(page), nil)
 		})
 	}
 	both.Wait()
-	states := []halts.Phase{answers[0].State, answers[1].State}
-	slices.Sort(states)
-	if !slices.Equal(states, []halts.Phase{halts.Active, halts.Observation}) {
-		t.Errorf("states %q", states)
+	late := slices.Index(codes, "k14.conflict.halt_changed")
+	if late < 0 || codes[1-late] != "" {
+		t.Fatalf("codes %q", codes)
 	}
-	done := c.expect(anna, "getHalt", page.ID, nil, "observation")
+
+	now := c.expect(people[late], "getHalt", page.ID, nil, "active")
+	if now.Release == nil || len(now.Release.Approvals) != 1 || now.Release.Approvals[0].Author != people[1-late] {
+		t.Fatalf("release %+v", now.Release)
+	}
+	done := instances[0].expect(people[late], "releaseHalt", page.ID, consent(now), "observation")
 	if len(done.Release.Approvals) != len(people) {
 		t.Errorf("release %+v", done.Release)
 	}

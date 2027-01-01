@@ -74,7 +74,8 @@ func (b *Book) begin(at wire.Timestamp, order Order) *Record {
 }
 
 // confirm takes the consent of the second person.
-func (b *Book) confirm(at wire.Timestamp, confirm Confirm) Outcome {
+func (b *Book) confirm(at wire.Timestamp, command Command) Outcome {
+	confirm := command.Confirm
 	record := b.find(confirm.Halt)
 	switch {
 	case record == nil:
@@ -85,7 +86,7 @@ func (b *Book) confirm(at wire.Timestamp, confirm Confirm) Outcome {
 		return Outcome{Fault: WrongState}
 	case record.Authors[0] == confirm.Cause.Principal:
 		return Outcome{Fault: SamePerson}
-	case b.outdated(record, confirm.Revision):
+	case command.outdated(record, confirm.Revision):
 		return Outcome{Fault: Changed}
 	}
 	b.consent(at, record, confirm.Cause)

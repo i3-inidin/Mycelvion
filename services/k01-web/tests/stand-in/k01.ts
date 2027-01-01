@@ -12,8 +12,10 @@ import { setTimeout } from "node:timers/promises";
 import { Contract, type Operation } from "@mycelvion/contract";
 
 import api from "../../src/adapters/k01/generated/k01.api.v1.json" with { type: "json" };
+import type { HaltOrder } from "../../src/adapters/k01/generated/k01.api.v1.ts";
 import web from "../../src/adapters/k01/generated/k01.web.v1.json" with { type: "json" };
 import { lead, linkOfOthers, PROTECTION, refuse, say } from "./answers.ts";
+import { Brake } from "./brake.ts";
 import { Desk } from "./desk.ts";
 import { Letterbox } from "./letterbox.ts";
 
@@ -49,6 +51,8 @@ export class K01 {
   readonly desk = new Desk();
   /** The messages for the person. */
   readonly letterbox = new Letterbox();
+  /** The halts, and who may do what with them. */
+  readonly brake = new Brake();
   /** Operations that fail, with the code of their error; without one there is no answer at all. */
   readonly failing = new Map<string, string | undefined>();
   /** Operations whose answer gets lost after K01 has done what the person wanted. */
@@ -130,13 +134,31 @@ export class K01 {
       refuse(response, this.losing.has(operation.id) ? undefined : "forbidden.signed_out");
     } else {
       this.#checkProof(operation, request);
-      if (operation.request === null) {
+      if (this.brake.knows(operation.id)) {
+        const body = operation.request && (await this.#bodyOf(operation, request));
+        const key = request.headers["idempotency-key"]?.toString();
+        const wish = { path: pathname, searchParams, body, key };
+        if (this.#isOfAnotherArea(operation.id, body)) {
+          refuse(response, "forbidden.denied");
+          return;
+        }
+        this.brake.answer(operation.id, wish, this.person, response);
+      } else if (operation.request === null) {
         const isLink = request.headers["sec-fetch-site"] !== "same-origin";
         await this.#serve(operation, response, pathname, searchParams, isLink);
       } else {
         await this.#take(operation, response, pathname, await this.#bodyOf(operation, request));
       }
     }
+  }
+
+  /** Tells whether somebody wants to halt an area in which they are not. K03 refuses that. */
+  #isOfAnotherArea(operation: string, body: unknown): boolean {
+    return (
+      operation === "orderHalt" &&
+      (body as HaltOrder).scope === "area" &&
+      (body as HaltOrder).target !== this.area
+    );
   }
 
   /** Tells whether a request comes over a session that goes on. */
@@ -218,6 +240,7 @@ export class K01 {
       case "openApplication":
       case "openConversation":
       case "openMessages":
+      case "openHalts":
         await this.#give(response, "index.html");
         return;
       case "getAsset":
@@ -243,17 +266,7 @@ export class K01 {
         say(response, this.letterbox.give(query));
         return;
       case "signOut":
-        if (query.get("only_if_over") === "true") {
-          refuse(response, "conflict.goes_on");
-          return;
-        }
-        this.#isGone = true;
-        if (this.losing.has(id)) {
-          response.destroy();
-          return;
-        }
-        response.setHeader("Set-Cookie", "session=; Path=/; HttpOnly; Max-Age=0");
-        response.writeHead(204).end();
+        this.#signOut(response, query);
         return;
       default:
         refuse(response, "unavailable.not_built");
@@ -276,6 +289,21 @@ export class K01 {
       this.#named = connection ?? undefined;
       lead(response, `${this.elsewhere}/idm${named}`);
     }
+  }
+
+  /** Ends the session. One that goes on stays if the page has only taken it for over. */
+  #signOut(response: ServerResponse, query: URLSearchParams): void {
+    if (query.get("only_if_over") === "true") {
+      refuse(response, "conflict.goes_on");
+      return;
+    }
+    this.#isGone = true;
+    if (this.losing.has("signOut")) {
+      response.destroy();
+      return;
+    }
+    response.setHeader("Set-Cookie", "session=; Path=/; HttpOnly; Max-Age=0");
+    response.writeHead(204).end();
   }
 
   /** Begins a session and leads to the page that the person wanted. */
@@ -312,7 +340,7 @@ export class K01 {
       area: this.area,
       areas: this.areas,
       ...(this.#connection !== undefined && { connection: this.#connection }),
-      halted: [],
+      halted: this.brake.standstills,
       signed_in: at(this.ends - 480 * MINUTE),
       unused_until: at(Math.min(this.unusedUntil, this.ends)),
       ends: at(this.ends),

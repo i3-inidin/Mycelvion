@@ -39,10 +39,10 @@ $defs:
     additionalProperties: false
   Revision:
     description: >
-      Stands for one state of a halt: whenever the halt changes its state, it gets a higher one. The consent
-      of the first person to a release does not change the state. Whoever confirms or releases a halt gives
-      back the one they have seen, so that nobody releases a halt that has come back meanwhile without
-      knowing why.
+      Stands for a halt as it is at one time: whenever it changes, it gets a higher one, also when a first
+      person agrees to its release and when that consent lapses. Whoever confirms or releases a halt gives
+      back the one they have seen, so that nobody releases a halt without knowing that it has come back and
+      why, or that they are the second person and what the first one has said.
     type: integer
     minimum: 1
   HaltConfirmation:
@@ -179,7 +179,7 @@ $defs:
       since:
         description: >
           When the halt came into force; if it has come back from its observation, when it did so the last
-          time. Absent if it was never in force; it can be absent if that was before the first revisions
+          time. Absent if it was never in force; it can be absent if that was before version 0.8 of the contract
         $ref: "common.yaml#/$defs/Timestamp"
       returned: { $ref: "#/$defs/Return" }
       confirm_until:
@@ -197,7 +197,7 @@ $defs:
   Return:
     description: >
       Why the halt came back from its observation, the last time. Absent if it never did; it can be absent if
-      that was before the first revisions. What it was ordered for stands in reason as before.
+      that was before version 0.8 of the contract. What it was ordered for stands in reason as before.
     type: object
     required: [cause]
     properties:
@@ -231,6 +231,9 @@ $defs:
     required: [approvals, observation_minutes]
     properties:
       approvals:
+        description: >
+          Who has agreed and why. While the halt is active, this is the first person, and the halt goes into
+          observation as soon as a second one agrees.
         type: array
         minItems: 1
         maxItems: 2
@@ -264,7 +267,7 @@ $defs:
       installation: { type: string }
       halt: { $ref: "common.yaml#/$defs/Id" }
       revision:
-        description: The state of the halt that the people have seen and released
+        description: The halt as the last person has seen it, with the consent of the first one if there is one
         $ref: "#/$defs/Revision"
       scope: { $ref: "#/$defs/Scope" }
       target: { $ref: "#/$defs/Target" }

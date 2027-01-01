@@ -6,11 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- A destruction certificate of K18 names the versions of the key that it is about (`keys.Certificate.Versions`), and `Names` says whether the one of a sealed thing is among them.
 - A destruction certificate of K18 says where the evidence chain has it (`keys.Certificate.Evidence`), and `Vault.Unrecord` keeps it away in the stand-in. `Vault.Clock` gives the certificates the clock of a test, and `Vault.Forget` lets the stand-in lose a ring as a restore does.
 - Package `lost`: ends what the chain has a beginning of but no end, for all components that announce what they do.
 - Writer for the evidence chain that checks every entry against the catalogue first.
 - Follower of the halt state with stream, polling and a limit of 30 seconds.
 - Stand-ins for K13 and K14 in tests.
+- The stand-in for K13 can stop after a number of entries: `Chain.FailAfter`.
 - The stand-in for K02 has groups: `Issuer.Group`, for units that call `listGroupMembers`.
 - Signatures, verification keys and data keys of K18.
 - Signatures with ES256 for systems outside the platform, for purposes that are registered exceptions.
@@ -25,6 +27,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Decisions about many resources with a data class and the marks of an agent session, which only the session proxy of K06 may send.
 - Package `catalogue`: the data classes and sensitivity labels of K03, followed as long as the unit runs; all classes by rank with their descriptions.
 - Package `catalogue`: the purposes, data classes and sensitivity labels of K03, followed as long as the unit runs. A purpose names its paths.
+- `evidence.Reader.Epoch`: the epoch in which the chain takes entries, for a component that keeps it in its database and so finds a loss of both.
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore.
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore, each with its run.
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore. `After` gives those that follow an entry, so a component that compares its own records with the chain reads each one once; an entry names its run and its epoch.
@@ -52,7 +55,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - An entry that waits in a component can keep the version of its type (`evidence.Entry.Version`) and is sent with it after an update. `evidence.Stored` has the version, and a version that this release does not know ends the reading with `evidence.ErrVersion`. For tests: `trusttest.Chain.Accept` and `trusttest.Aged`.
 - `evidence.Reader` reads the next version of a type, which the catalogue names one release before anybody writes it. The stand-in for K13 takes it too.
 - `trusttest.Visitor.Halted`: a halt stops the sign-in at the stand-in for K02, and the browser comes back with `error_class=halted`.
-- `Vault.HaltWrapping` and `Vault.Release` halt one wrapping key in tests.
+- `Vault.HaltWrapping` and `Vault.Release` halt one wrapping key in tests; `Vault.RenewWrapping` gives it a new version during the halt.
 
 ### Changed
 
@@ -69,6 +72,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- The issuer of `trusttest` answers as K02 does when it can remember no further proof of possession: `temporarily_unavailable`.
 - A component without a current list of revocations asks K02 every two seconds for one, and not only every ten. K13 starts before K02, so after a start of everything it took no entry for up to ten seconds, and nothing worked.
 - After an emergency rotation a component signs with the new key at once. Before, it named the locked one for up to a minute, and people read that the platform was paused or broken. While K18 has no new key, that is a halt (`halted.keys`), also when the halt of the old one has ended.
 - A signature by a key that the component does not have yet is checked with newer keys before it is refused: access tokens, and everything that is checked with `keys.Service.Published`. K18 or K02 is asked ten times in a second at most, whatever names strangers invent, and nobody with a known key waits for that.

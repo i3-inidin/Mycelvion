@@ -38,3 +38,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A personal store could end earlier than 30 days after its person had left when the clock of K02 was behind. K12 keeps
   the time at which it has heard it now, and the store stays for 30 days after that as well. For whoever is noted
   already, the 30 days begin with the update.
+- The personal store of somebody who had left was gone as soon as K18 had accepted the end of their ring. If K18 was
+  put back to an older backup before the evidence chain had that, the ring worked again, nobody asked to destroy it,
+  and older backups of this unit could be opened with it. The store stays now until the certificate of K18 names its
+  entry in the chain, and K12 asks again every ten minutes. Each repeat belongs to the same run: until now K13 refused
+  the proof of a second attempt, so a store whose end had failed once stayed for good. It also stays when a restore of
+  K18 has lost the ring or the newest version of its key, because a later backup can bring it back. The new notice
+  `lost rings` says for how many stores that is so.
+- When run records could not be deleted after that had been proven, K13 refused the proof of the next attempt, so they
+  stayed. That was so at the end of retention, after a deletion in K09 and in an erasure. The entry now belongs to a run
+  that is the same at every attempt. A step that was proven before this update and did not succeed is proven once more.
+- Feedback whose first attempt had failed after its proof was refused for good when it was sent again in another run. Its
+  entry now belongs to the run that is rated.

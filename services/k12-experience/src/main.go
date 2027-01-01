@@ -19,6 +19,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/knowledge"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/personal"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/postgres"
+	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/proofs"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/pseudonyms"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/requests"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/retention"
@@ -98,12 +99,13 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 func follow(base *unit.Base, made *parts, settings config.Config) (*requests.Desk, error) {
 	follower := &knowledge.Follower{
 		Calls:   made.kernel.Client(knowledge.Provider(settings.Knowledge)),
-		Records: made.store, Proofs: made.chain, Log: base.Log, Now: made.now, Pause: made.pause,
+		Records: made.store, Proofs: proofs.Deletions{Chain: made.chain},
+		Log: base.Log, Now: made.now, Pause: made.pause,
 	}
 	if err := follower.Attach(base, made.bus); err != nil {
 		return nil, err
 	}
-	desk := &requests.Desk{Hashes: made.hashes, Proofs: made.chain, Seals: made.box}
+	desk := &requests.Desk{Hashes: made.hashes, Proofs: proofs.Deletions{Chain: made.chain}, Seals: made.box}
 	return desk, desk.Open(base, privacy.Parts{
 		Calls:    made.kernel.Client(privacy.Provider(settings.Privacy)),
 		Database: made.database, Bus: made.bus, Own: api.Experience,
@@ -118,7 +120,7 @@ func retain(base *unit.Base, made *parts, stores *personal.Stores, settings conf
 	}
 	keeper := &retention.Keeper{
 		Holds: holds, People: &identity.People{Calls: made.kernel.Client(identity.Provider(settings.Facts))},
-		Seals: made.box, Proofs: made.chain, Stores: stores, Store: made.store,
+		Seals: made.box, Proofs: proofs.Deletions{Chain: made.chain}, Stores: stores, Store: made.store,
 		Log: base.Log, Now: made.now, Pause: made.pause,
 	}
 	return keeper.Attach(base, made.bus)

@@ -111,7 +111,8 @@ purpose: act-on-behalf
 inputs: { ask: { type: boolean } }
 steps:
   - { id: wanted, kind: condition, when: inputs.ask, then: answer, else: approve }
-  - { id: answer, kind: agent, agent: a-7k2m9x4q8w1e6r5t3y0u2i7o9p, scopes: ["read:knowledge"], input: "'Look'" }
+  - { id: answer, kind: agent, agent: a-7k2m9x4q8w1e6r5t3y0u2i7o9p, scopes: ["read:knowledge"],
+      data_class: internal, input: "'Look'" }
   - id: approve
     kind: task
     title: Approve it
