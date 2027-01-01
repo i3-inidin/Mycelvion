@@ -9,8 +9,9 @@ x-mycelvion-contract: k10.model.v1
 $defs:
   Revision:
     description: >
-      Changes with every change of the entry. A change names the revision it is based on in the
-      header If-Match, so nobody undoes the change of somebody else unnoticed.
+      Changes with every change that a person makes to the entry, not with a quality result. A change
+      names the revision it is based on in the header If-Match, so nobody undoes the change of
+      somebody else unnoticed.
     type: integer
     minimum: 1
   Family:
@@ -34,7 +35,8 @@ $defs:
     pattern: "^k10-[a-z0-9-]{1,59}$"
   CredentialRef:
     description: >
-      Credential of the provider in K18, without a version: K10 always uses the current one. Its
+      Credential of the provider in K18, without a version: K10 always uses the current one. No two
+      providers have the same. Its
       owner is k10-adapter, the unit that calls providers; K18 gives it to nobody else (K18 LLD
       part 3).
     type: string

@@ -271,6 +271,14 @@ func TestQualityResultsDecideTheState(t *testing.T) {
 		t.Errorf("the runner reads %+v (%s)", models, code)
 	}
 
+	// Whoever read the model before it was measured can still withdraw it.
+	sold := first
+	sold.State = catalogue.Withdrawn
+	if _, code := k01.call("changeModel", client.Input{
+		Path: map[string]string{"model": sold.ID}, Header: based(1), Body: sold,
+	}, nil); code != "" {
+		t.Errorf("a measured model cannot be withdrawn: %q", code)
+	}
 	// The next version is another entry, and what the first one has reached does not count for it.
 	first.ID, first.ProviderModel, first.Version = "example/large-2027", "example/large", "2027-01"
 	var next catalogue.Model
