@@ -77,6 +77,9 @@ func (c callers) certified(ctx context.Context, by *keys.Service, made keys.Cert
 	if made.State != keys.Executed {
 		return fmt.Errorf("it is only %s", made.State)
 	}
+	if made.Evidence == (wire.EvidenceRef{}) {
+		return errors.New("it does not name its place in the evidence chain yet")
+	}
 	var said map[string]jsontext.Value
 	var proof struct {
 		Signature jose.SignatureSet `json:"signature"`

@@ -85,6 +85,7 @@ func start(t *testing.T) *stage {
 	t.Helper()
 	made := &stage{Kernel: trusttest.New(t), t: t, heard: &heard{}}
 	made.clock = time.Date(2026, 1, 14, 12, 0, 0, 0, time.UTC)
+	made.Vault.Clock(made.now)
 	made.Rules.Allow(func(asked trusttest.Asked) bool {
 		for _, action := range rights[asked.Subject] {
 			if asked.Action == action && asked.Resource.Type == "PrivacyScope" {
