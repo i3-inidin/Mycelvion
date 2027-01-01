@@ -125,6 +125,21 @@ func (s *Stand) ModelsCredential() (string, error) {
 	return outside.ModelsCredential(s.path("outside"))
 }
 
+// ToolAccess returns what the operator got for the ERP system: the value of the header Authorization.
+func (s *Stand) ToolAccess() (string, error) {
+	return outside.Access(s.path("outside"))
+}
+
+// SharedFiles returns the names of the files that the ERP system has.
+func (s *Stand) SharedFiles(ctx context.Context) ([]string, error) {
+	way, err := s.Way()
+	if err != nil {
+		return nil, err
+	}
+	defer way.CloseIdleConnections()
+	return outside.Files(ctx, way, s.path("outside"))
+}
+
 // awaitOutside waits until the identity provider answers.
 func (s *Stand) awaitOutside(ctx context.Context) error {
 	way, err := s.Way()

@@ -16,6 +16,8 @@ const (
 	Calls Kind = "calls"
 	// Questions are those among them that the assistant answers.
 	Questions Kind = "questions"
+	// Halts are the requests with which people order halts and end them. They are not among the calls.
+	Halts Kind = "halts"
 )
 
 // Who is a person with one of their clients. The web application is one of them.

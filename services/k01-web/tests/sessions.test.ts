@@ -138,6 +138,7 @@ function sessionWith(csrf: string): object {
     person: `p-${"0".repeat(26)}`,
     area: "estonia",
     areas: ["estonia"],
+    halted: [],
     signed_in: "2026-12-31T10:00:00.000Z",
     unused_until: "2026-12-31T10:30:00.000Z",
     ends: "2026-12-31T18:00:00.000Z",
