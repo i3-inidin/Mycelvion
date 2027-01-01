@@ -27,7 +27,7 @@
 # can use it.
 contract: k18.key-rules.v1
 x-mycelvion-consumers: [k18]
-version: 0.8.0
+version: 0.9.0
 rules:
   - purpose: k01.edge-tls
     algorithms: [ES256]
@@ -42,6 +42,8 @@ rules:
     unwrap: [k01]
     rotation_days: 365
     max_per_second: 1000
+    # Seals the sessions of people. Without them nobody gets a token with which K14 ends a halt.
+    continues: [halt]
   - purpose: k02.access-token
     algorithms: [ML-DSA-65]
     sign: [k02]

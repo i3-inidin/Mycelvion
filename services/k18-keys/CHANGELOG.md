@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The entry `k18.key.destroyed` also says how much is destroyed, why, and which versions, each by the hash of its reference. An entry from before counts only while the database still has its certificate.
 - A ring that is being destroyed as a whole gets no new version because it is locked.
 - The way to the database is the library rust-store, which all Rust units share. Settings and behaviour stay the same.
+- K01 can open its sessions during a halt (`k01.data` in the key rules), so that people can end it.
 
 ### Fixed
 

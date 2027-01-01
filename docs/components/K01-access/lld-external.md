@@ -123,5 +123,5 @@ E0 sees no order; E1 sees only the bound reference; the code never appears in th
 | L01-E1 | `k02.identity.v1` has `ExternalParty`, but no operation that creates one or raises its level | An operation of K02 for `k01-front` alone, with its certificate |
 | L01-E2 | `lookupContact`, `redeemContact` and `lookupCredentials` ask for an access token; a caller from outside has none, and the unit has none of a person | Decide with K09: the certificate of `k01-front`, or the token of the front agent's service account |
 | L01-E3 | `k16.budget.v1` has no operation for the caps of a conversation | With the limits (6) |
-| L01-E4 | The key purpose `k01.data` is that of the unit for the organisation's people as well | A key purpose of its own before the unit keeps its first binding |
+| L01-E4 | The key purpose `k01.data` is that of the unit for the organisation's people as well. K18 opens what is sealed with it during a halt too, because people need their sessions to end one (K18 LLD 4.3). With this purpose `k01-front` could open its bindings during a halt as well | A key purpose of its own before the unit keeps its first binding |
 | L01-E5 | Which websites may contain the widget (CORS) | A setting per front agent, with the web chat |
