@@ -25,6 +25,7 @@ type Entry struct {
 	Area        wire.Area      `json:"area"`
 	Owner       wire.Pseudonym `json:"owner"`
 	Responsible wire.Pseudonym `json:"responsible"`
+	Purpose     string         `json:"purpose"`
 	Risk        string         `json:"risk_class"`
 	State       string         `json:"state"`
 }

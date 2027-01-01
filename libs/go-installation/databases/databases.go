@@ -25,7 +25,7 @@ var ErrFileMissing = errors.New("the login exists, but its password is not there
 
 // ErrFileUnfit means that there is a file for the password of a login that is still missing, but that nobody
 // may use what is in it: the program ended while it wrote the file, somebody else wrote it, or others can read
-// it.
+// it. Whoever chose the password of a login could sign in with it.
 var ErrFileUnfit = errors.New("there is no such login yet, and the file for its password cannot be used. No " +
 	"login needs this file: delete it and start again, then the login gets a new password")
 
@@ -44,10 +44,16 @@ type preparation struct {
 // Prepare gives every unit that has a database one login and one database of its own. Server is the connection
 // of an administrator. The password of a login is in <directory>/<workload>/password: Prepare makes it when
 // there is neither a file nor a login, and the server never gets it. A login without its file is an error, and
-// so is a file that Prepare cannot have written before the login. After an error the items say how far it came.
+// so is a file that Prepare cannot have written before the login. Only one preparation works on a server at a
+// time; another one gets ErrAtWork. After an error the items say how far it came.
 func Prepare(
 	ctx context.Context, server *pgx.Conn, workloads []string, directory string,
 ) ([]installation.Item, error) {
+	release, err := alone(ctx, server)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	work := &preparation{server: server, directory: directory}
 	for _, workload := range workloads {
 		if err := work.prepare(ctx, workload); err != nil {

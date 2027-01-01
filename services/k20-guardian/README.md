@@ -44,7 +44,7 @@ The settings of every unit ([rust-service](../../libs/rust-service/README.md)), 
 | `MYCELVION_K20_CONFIGURATION_FILE` | – | File with the document `k20.configuration.v1`: tool, mail domains of the organisation, senders, targets, routes and limits ([LLD](../../docs/components/K20-guardians/lld.md) 5.1). [An example](tests/configuration.json) is that of the test installation |
 | `MYCELVION_K20_K11_ADDRESS` | – | Where K11 is |
 | `MYCELVION_K20_K19_ADDRESS` | – | Where K19 is |
-| `MYCELVION_K20_TOOL_LISTEN` | `:8444` | Where the unit takes the requests to the tool |
+| `MYCELVION_K20_TOOL_LISTEN` | `:8444` | Where the unit takes the requests to the tool. The way for the senders is opened at the port in `unit.json`, so another port needs another rule in the network |
 
 The unit reads the document once, when it starts. A document that does not match its contract, that contradicts itself, or whose trust anchor cannot be read, ends the start.
 

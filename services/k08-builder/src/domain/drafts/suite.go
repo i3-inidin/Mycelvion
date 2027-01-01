@@ -63,6 +63,8 @@ func (d *Drafts) ChangeSuite(
 type Ready struct {
 	Draft
 	Definition definition.Definition
+	// Purpose is that of the entry, under which the agent works.
+	Purpose string
 	// Added are the cases of K08 and those of the incidents of the agent.
 	Added    []suites.Case
 	Coverage suites.Coverage
@@ -70,11 +72,11 @@ type Ready struct {
 
 // Ready returns a draft for a test run, as it is now. K04 has to take its definition.
 func (d *Drafts) Ready(ctx context.Context, book Book, id wire.ID) (Ready, error) {
-	draft, err := d.Unpublished(ctx, book, id)
+	draft, entry, err := d.unpublished(ctx, book, id)
 	if err != nil {
 		return Ready{}, err
 	}
-	return d.ready(ctx, book, draft)
+	return d.ready(ctx, book, draft, entry.Purpose)
 }
 
 // Version returns a version of an agent for new tests, with the test set that it was tested with. It is like a draft
@@ -88,11 +90,11 @@ func (d *Drafts) Version(ctx context.Context, book Book, entry entries.Entry, nu
 	if err != nil {
 		return Ready{}, err
 	}
-	return d.ready(ctx, book, made)
+	return d.ready(ctx, book, made, entry.Purpose)
 }
 
 // ready returns a draft for a test run. An incident can have a case since that has the same ID as one of the author.
-func (d *Drafts) ready(ctx context.Context, book Book, draft Draft) (Ready, error) {
+func (d *Drafts) ready(ctx context.Context, book Book, draft Draft, purpose string) (Ready, error) {
 	defined, err := definition.Read(draft.Manifest)
 	if err != nil {
 		return Ready{}, err
@@ -110,7 +112,7 @@ func (d *Drafts) ready(ctx context.Context, book Book, draft Draft) (Ready, erro
 		return Ready{}, err
 	}
 	return Ready{
-		Draft: draft, Definition: defined, Added: added,
+		Draft: draft, Definition: defined, Purpose: purpose, Added: added,
 		Coverage: suites.Cover(defined, slices.Concat(draft.Suite.Cases, incidents), curated),
 	}, nil
 }

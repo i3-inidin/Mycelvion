@@ -30,7 +30,7 @@ What the check of this version looks at: R-01, and what people confirm for R-12 
 | `k18.installation.v1` | 0.1 | read: where the installation answers |
 | `k18.readiness.v1` | 0.2 | written: the report as a document |
 | `k22.certificates.v1` | 0.1 | consumed, for the certificate of the program |
-| `k18.unit.v1` | 0.13 | read with [go-installation](../../libs/go-installation/README.md): what the units need |
+| `k18.unit.v1` | 0.14 | read with [go-installation](../../libs/go-installation/README.md): what the units need |
 | `k18.unit-health.v1` | 0.1 | consumed: every unit says whether it is ready |
 
 ## Run locally
@@ -112,7 +112,8 @@ None. Everything is on the command line.
 - **What it says** begins with the installation, the time, the version of the program, the directory of the package and the servers. The package has no version of its own yet; the program is from the same release. Keep the text: nothing else records a preparation.
 - **Different.** Nobody knows from outside whether the units can work with it. For a stream, look at the settings that `prepare` names, and either call it with the limits that you want to keep or change the stream with the tools of NATS. For a login or a database, find out who has changed it. When every login may connect to a database, the text has the statement that ends this. When a single other login may, take the right from it (`REVOKE CONNECT`), or the membership that gives it the right.
 - **The passwords.** Whoever runs the units gives each directory only to the units that work with this database, and nobody else. Back them up like every other secret of the installation: without the file of a login `prepare` stops, because it cannot get the password back and makes no new one.
-- **After a crash.** When a login is missing and its file is empty, incomplete or readable for others, `prepare` stops and says so. Delete the file and start again: no login needs it, and there is a new password then. When the login exists, never delete the file; put it back from a backup.
+- **One at a time.** A second `prepare` at the same database server ends at once and has made nothing. Start it again when the first one has ended.
+- **After a crash.** When a login is missing and its file is empty, incomplete, readable for others or not that of the user who starts `prepare`, `prepare` stops and says so. Delete the file and start again: no login needs it, and there is a new password then. When the login exists, never delete the file; put it back from a backup.
 - **Ways.** `prepare` needs a way to K22, to the database server and to the event transport. For the time of the check the program needs a way to every address in the file. No unit has such a way (K18 LLD 6.3), so whoever runs the units opens it for the check and closes it again.
 - **Time.** The check ends after five minutes at the latest. What it has not reached by then is `unknown`.
 - **A unit that is not ready** says since when, and for which other components it waits (K18 LLD 5.6). When many wait for the same one, look at that one first. A unit that waits for nobody has a reason of its own, and its log names it. The check does not wait: a unit that still starts is not ready.
@@ -121,7 +122,7 @@ None. Everything is on the command line.
 
 ## Security notes
 
-- `prepare` makes the passwords with the randomness of the operating system (256 bits) and writes each one once, into a file that only its owner can read. The database server gets a verifier, never the password. No password is in the output, in an error or in a log.
+- `prepare` makes the passwords with the randomness of the operating system (256 bits) and writes each one once, into a file that only its owner can read. The database server gets a verifier, never the password; if it logs the statements of administrators, protect this log like its data (K18 LLD part 5, 1). No password is in the output, in an error or in a log.
 - Files of Windows have no such rights: there, whoever may read the directory of `-passwords` may read the passwords. Set its rights before the first start.
 - `prepare` signs in only at a server that asks for the password with SCRAM-SHA-256. When the rules of the server (`pg_hba.conf`) say `trust` or `password`, it sends none and says what to change.
 - The password of the administrator of the database server opens every database. `prepare` keeps it nowhere; take its file away afterwards.

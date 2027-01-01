@@ -79,6 +79,26 @@ func TestANewLoginGetsOnlyAPasswordOfThisPackage(t *testing.T) {
 	}
 }
 
+// Who may write into the directory must not choose the password of a login.
+func TestANewLoginGetsNoPasswordOfSomebodyElse(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("the files of the system belong to this user")
+	}
+	connection, directory := server(t), t.TempDir()
+	path := filepath.Join(directory, "k05-fifteenth", "password")
+	if err := os.Mkdir(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("/etc/passwd", path); err != nil {
+		t.Fatal(err)
+	}
+	items, err := databases.Prepare(t.Context(), connection, []string{"k05-fifteenth"}, directory)
+	if !errors.Is(err, databases.ErrFileUnfit) || len(items) != 0 ||
+		!strings.Contains(err.Error(), path+" belongs to somebody else") {
+		t.Errorf("it has made %v, %v", items, err)
+	}
+}
+
 func TestPrepareStopsWithoutTheFileOfALogin(t *testing.T) {
 	connection, directory := server(t), t.TempDir()
 	prepare(t, connection, "k05-fourth", directory)

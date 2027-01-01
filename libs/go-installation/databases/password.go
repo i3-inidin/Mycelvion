@@ -5,6 +5,7 @@ package databases
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -21,50 +22,67 @@ func file(directory, workload string) string {
 // firstPassword returns the password for a login that is still missing: a new one that it keeps first, or that
 // of its file, when the program ended after it had written the file and before it could make the login.
 func firstPassword(path string) (string, error) {
-	password, rights, err := readPassword(path)
+	found, err := readPassword(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		password = newPassword()
+		password := newPassword()
 		return password, writePassword(path, password)
 	case err != nil:
 		return "", err
-	case rights&0o077 != 0:
+	case found.foreign:
+		return "", fmt.Errorf("%w: %s belongs to somebody else", ErrFileUnfit, path)
+	case found.rights&0o077 != 0:
 		return "", fmt.Errorf("%w: others than its owner can read %s", ErrFileUnfit, path)
-	case !isOwn(password):
+	case !isOwn(found.password):
 		return "", fmt.Errorf("%w: %s holds no whole password of this program", ErrFileUnfit, path)
 	}
-	return password, nil
+	return found.password, nil
 }
 
 // keptPassword returns the password of a login that exists, and whether everybody can read its file. Who else
 // may read it is the decision of whoever runs the units, because they need it.
 func keptPassword(path string) (password string, open bool, err error) {
-	password, rights, err := readPassword(path)
+	found, err := readPassword(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return "", false, fmt.Errorf("%w: %s is missing", ErrFileMissing, path)
-	case err == nil && password == "":
+	case err == nil && found.password == "":
 		return "", false, fmt.Errorf("%w: %s is empty", ErrFileMissing, path)
 	}
-	return password, rights&0o007 != 0, err
+	return found.password, found.rights&0o007 != 0, err
 }
 
-// readPassword returns the password in a file, and who may use the file. On Windows nobody can tell from the
-// file, so there it has no rights.
-func readPassword(path string) (string, fs.FileMode, error) {
-	information, err := os.Stat(path)
+// kept is a file with a password.
+type kept struct {
+	password string
+	// rights say who may use the file. On Windows nobody can tell from the file, so there it has none.
+	rights fs.FileMode
+	// foreign is true when the file belongs to somebody else than the user of this program.
+	foreign bool
+}
+
+// readPassword returns the password in a file, and whose it is. Both come from the same open file, so nobody can
+// put another one in its place in between.
+func readPassword(path string) (kept, error) {
+	opened, err := os.Open(path) //nolint:gosec // the person who prepares the installation names the directory
 	if err != nil {
-		return "", 0, fmt.Errorf("read a password: %w", err)
+		return kept{}, fmt.Errorf("read a password: %w", err)
 	}
-	text, err := os.ReadFile(path) //nolint:gosec // the person who prepares the installation names the directory
-	if err != nil {
-		return "", 0, fmt.Errorf("read a password: %w", err)
+	information, err := opened.Stat()
+	var text []byte
+	if err == nil {
+		text, err = io.ReadAll(opened)
 	}
-	rights := information.Mode().Perm()
+	if err := errors.Join(err, opened.Close()); err != nil {
+		return kept{}, fmt.Errorf("read a password: %w", err)
+	}
+	found := kept{
+		password: strings.TrimSpace(string(text)), rights: information.Mode().Perm(), foreign: isForeign(information),
+	}
 	if runtime.GOOS == "windows" {
-		rights = 0
+		found.rights = 0
 	}
-	return strings.TrimSpace(string(text)), rights, nil
+	return found, nil
 }
 
 // writePassword keeps a password in a new file that only its owner can read. It never writes into a file that

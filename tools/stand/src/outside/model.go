@@ -37,6 +37,8 @@ var (
 	numbered = regexp.MustCompile(`^[0-9]+$`)
 	// named finds the source that a line names for what it says.
 	named = regexp.MustCompile(`^According to (\S+) `)
+	// quoted finds the words that a rubric quotes.
+	quoted = regexp.MustCompile(`"([^"]+)"`)
 )
 
 // piece is a text that the model gets besides the question.
@@ -68,7 +70,7 @@ func wordsOf(question string) []string {
 }
 
 // respond is the skill of the model Reader: it does the three things that the assistant asks of a model (K05
-// LLD 2). It tells them apart by the form of the answer.
+// LLD 2), and judges tests of agents (K08 LLD 4.3). It tells them apart by the form of the answer.
 func respond(messages []string, schema map[string]any) (string, bool) {
 	if len(messages) < 2 {
 		return "", false
@@ -83,6 +85,8 @@ func respond(messages []string, schema map[string]any) (string, bool) {
 		answer = drafted(question, piecesOf(material))
 	case form["judgement"] != nil:
 		answer = judged(piecesOf(material))
+	case form["points"] != nil:
+		answer = assessed(question, material)
 	default:
 		return "", false
 	}
@@ -198,4 +202,20 @@ func judged(pieces []piece) judgement {
 		return judgement{"supported"}
 	}
 	return judgement{"unsupported"}
+}
+
+// assessment is what a judge of a test says: a reason first, and then 1 to 5 points.
+type assessment struct {
+	Reason string `json:"reason"`
+	Points int    `json:"points"`
+}
+
+// assessed looks for the words that a rubric quotes in the last text, which is what the agent did. What stands only in
+// the texts before, such as what the agent was given, does not count.
+func assessed(rubric, material string) assessment {
+	words, places := quoted.FindStringSubmatch(rubric), begun.FindAllStringIndex(material, -1)
+	if words != nil && places != nil && strings.Contains(material[places[len(places)-1][1]:], words[1]) {
+		return assessment{"The agent has done what the rubric quotes.", 5}
+	}
+	return assessment{"Nothing that the agent did has the words of the rubric.", 1}
 }

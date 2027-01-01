@@ -55,6 +55,8 @@ type Unit struct {
 	// unit gets in a test installation (Configure).
 	Configuration string `json:"configuration"`
 	Document      []byte `json:"-"`
+	// Senders is set when units connect to this one that only its configuration names.
+	Senders *Senders `json:"senders"`
 	// Programs are the workloads of the programs the unit uses.
 	Programs []string `json:"programs"`
 	// Program is set when the unit is a program that is not ours.

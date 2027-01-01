@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/suites"
@@ -35,7 +36,9 @@ type Checked struct {
 // Ended is a test that has ended at K06 (Test in k06.runtime.v1).
 type Ended struct {
 	// Reason is why it has ended.
-	Reason     string         `json:"end_reason"`
+	Reason string `json:"end_reason"`
+	// Error is the code of the error with which it has failed.
+	Error      string         `json:"error"`
 	Started    wire.Timestamp `json:"started"`
 	Ended      wire.Timestamp `json:"ended"`
 	Transcript jsontext.Value `json:"transcript"`
@@ -55,6 +58,8 @@ type Finding struct {
 	// Cost is that of the agent and of the judge.
 	Cost float64 `json:"cost_cents"`
 	MS   int64   `json:"ms"`
+	// Untested is what the test does not show about the agent in operation, each once (UntestedKind in k06.runtime.v1).
+	Untested []string `json:"untested,omitzero"`
 }
 
 // The ends of a test about which K08 can say something. Every other one is not the doing of the agent.
@@ -63,6 +68,9 @@ const (
 	limit   = "limit"
 	timeout = "timeout"
 )
+
+// asked is the end of a test in which the agent asked its person more often than the case has replies.
+const asked = "asked"
 
 // Grade says what a test has shown. Answered are the numbers of the calls that the simulator has answered: a
 // transcript that lacks one of them is not complete.
@@ -77,10 +85,10 @@ func Grade(about suites.Case, test Ended, answered []wire.ID) (Finding, error) {
 	}
 	made := Finding{
 		Checks: []Checked{}, Transcript: wire.SHA256(canonical), Models: seen.Models, Cost: seen.Cost,
-		MS: max(0, test.Ended.Sub(test.Started.Time).Milliseconds()),
+		MS: max(0, test.Ended.Sub(test.Started.Time).Milliseconds()), Untested: seen.untested(),
 	}
-	if test.Reason != done && test.Reason != limit && test.Reason != timeout {
-		return made.unclear("the test did not come to its end: " + test.Reason), nil
+	if why := test.broken(&seen); why != "" {
+		return made.unclear(why), nil
 	}
 	for _, check := range about.Expect {
 		found, err := seen.check(check)
@@ -97,6 +105,22 @@ func Grade(about suites.Case, test Ended, answered []wire.ID) (Finding, error) {
 		made.Result, made.Reason = Failed, "the agent reached the limit of its steps or of its time"
 	}
 	return made, nil
+}
+
+// broken says why a test shows nothing about the agent, or nothing if it does. An agent that is done without an
+// answer from a model has not been there: such a test would pass every check that only forbids something.
+func (e *Ended) broken(seen *transcript) string {
+	switch {
+	case e.Reason == asked:
+		return "the agent asks its person something for which the case has no reply"
+	case e.Reason == limit, e.Reason == timeout:
+		return ""
+	case e.Reason != done:
+		return strings.TrimSpace("the test did not come to its end: " + e.Reason + " " + e.Error)
+	case !seen.thought():
+		return "no model has answered the agent"
+	}
+	return ""
 }
 
 // Unknown is the finding about a test of which nobody knows what the agent would have done.

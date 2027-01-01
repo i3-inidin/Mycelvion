@@ -218,7 +218,6 @@ func TestPrepareNamesOtherLogins(t *testing.T) {
 	contains(t, s.prepare(fail, options...), "different  database k13_acceptor\n",
 		`the login "replica" may connect to it`)
 }
-}
 
 func TestPrepareNeedsToKnowWhatTheUnitsNeed(t *testing.T) {
 	s := newStage(t)

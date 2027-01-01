@@ -42,8 +42,9 @@ func Load(repository fs.FS) (*Installation, error) {
 	return loaded, loaded.check()
 }
 
-// Configure gives every unit that has a configuration the document of its tests, which must fit the contract.
-// Only a test installation takes it; the documents of a real one come from its operator.
+// Configure gives every unit that has a configuration the document of its tests, which must fit the contract
+// and may name only units that there are. Only a test installation takes it; the documents of a real one come
+// from its operator.
 func (i *Installation) Configure(repository fs.FS) error {
 	var faults []error
 	for index := range i.Units {
@@ -55,6 +56,9 @@ func (i *Installation) Configure(repository fs.FS) error {
 		text, err := fs.ReadFile(repository, name)
 		if err == nil {
 			err = i.contracts[unit.Configuration].CheckDocument(text)
+		}
+		if err == nil && unit.Senders != nil {
+			err = i.admit(unit, text)
 		}
 		if err != nil {
 			faults = append(faults, fmt.Errorf("%s: %w", name, err))
@@ -225,59 +229,6 @@ func (i *Installation) Databases() []string {
 		}
 	}
 	return keepers
-}
-
-// Edges describes all connections in the order of the units: who calls and follows whom, who comes in
-// from outside, and which contracts nobody provides yet.
-func (i *Installation) Edges() string {
-	var text strings.Builder
-	for _, unit := range i.Units {
-		switch program := unit.Program; {
-		case program == nil:
-			fmt.Fprintf(&text, "%s (%s) provides %s\n", unit.Name, unit.Workload, strings.Join(unit.Provides, ", "))
-		case program.Everyone:
-			fmt.Fprintf(&text, "%s (%s) is the program %s for every unit\n", unit.Name, unit.Workload, program.Image)
-		default:
-			fmt.Fprintf(&text, "%s (%s) is the program %s\n", unit.Name, unit.Workload, program.Image)
-		}
-		for _, name := range unit.Calls {
-			fmt.Fprintf(&text, "  calls %s at %s\n", name, strings.Join(i.Providers(name), ", "))
-		}
-		if unit.Publishes != "" {
-			fmt.Fprintf(&text, "  publishes %s\n", unit.Publishes)
-		}
-		for _, each := range slices.Concat(unit.Follows, unit.Watches) {
-			fmt.Fprintf(&text, "  follows %s\n", each.Subject)
-		}
-		for _, program := range unit.Programs {
-			fmt.Fprintf(&text, "  uses %s\n", program)
-		}
-		if unit.Program != nil && len(unit.Program.Consumers) > 0 {
-			fmt.Fprintf(&text, "  may be used by %s\n", strings.Join(unit.Program.Consumers, ", "))
-		}
-		if unit.Outside != "" {
-			fmt.Fprintf(&text, "  reaches outside: %s\n", unit.Outside)
-		}
-		if unit.Door != "" {
-			fmt.Fprintf(&text, "  lets in from outside: %s\n", unit.Door)
-		}
-	}
-	fmt.Fprintf(&text, "called, but not provided yet: %s\n", strings.Join(i.Missing(), ", "))
-	return text.String()
-}
-
-// Missing returns the contracts that a unit calls and no unit provides yet.
-func (i *Installation) Missing() []string {
-	var missing []string
-	for _, unit := range i.Units {
-		for _, name := range unit.Calls {
-			if len(i.providers[name]) == 0 {
-				missing = append(missing, name)
-			}
-		}
-	}
-	slices.Sort(missing)
-	return slices.Compact(missing)
 }
 
 // Events returns what every unit does on the event transport.
