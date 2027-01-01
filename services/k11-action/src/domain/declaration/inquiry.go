@@ -224,7 +224,7 @@ func (q *inquiry) mayDo(ctx context.Context) (bool, error) {
 	q.question.Resource = decision.Resource{Type: targetType, ID: q.target.Name, Attributes: attributes}
 	q.question.AmountCents = q.parameters.AmountCents()
 	decided, err := q.Rights.Decide(ctx, q.question)
-	q.access = decided
+	q.access, q.declaration.Decision.Access = decided, decided.Evidence
 	if !decided.Allowed() {
 		q.declaration.Decision.Rules = decided.Rules
 	}
@@ -237,7 +237,8 @@ func (q *inquiry) fits(ctx context.Context) (bool, error) {
 		Quantities: q.parameters.Quantities(), Recipients: q.parameters.Recipients(),
 		Target: q.target.Name, Tool: q.target.Tool,
 	})
-	q.declaration.Reservation, q.declaration.Decision.Rules = room.Reservation, room.Short
+	q.declaration.Reservation = room.Reservation
+	q.declaration.Decision.Rules, q.declaration.Decision.Limits = room.Short, room.Evidence
 	return room.Reservation != "", err
 }
 

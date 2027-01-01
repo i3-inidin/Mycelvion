@@ -156,6 +156,19 @@ func TestWhatARefusalMeans(t *testing.T) {
 	}
 }
 
+func TestADenialNamesTheEntryOfK03(t *testing.T) {
+	s := open(t, 1)
+	s.k19.Fail("issue", "forbidden.denied")
+	_, err := s.issue(s.order(1))
+	refused, named := errors.AsType[*declaration.DeniedError](err)
+	if wanted := (wire.EvidenceRef{Sequence: 1, Hash: wire.SHA256(nil)}); !named || refused.Access != wanted {
+		t.Errorf("%v", err)
+	}
+	if code := codeOf(t, err); code != "k11.forbidden.denied" {
+		t.Errorf("the cause is %s", code)
+	}
+}
+
 func TestATokenWhoseAnswerGotLostIsNotGivenTwice(t *testing.T) {
 	s := open(t, 1)
 	s.k19.Delay("issue", time.Minute)
