@@ -257,7 +257,7 @@
     "pattern": "^https://[^@?#]+$"
    },
    "k10-model.Program": {
-    "description": "Certificate name of the companion in front of a model server that runs inside the installation (K10 LLD 1.1). Such a provider needs no credential.\n",
+    "description": "Certificate name of the companion in front of a model server that runs inside the installation (K10 LLD 1.1). Such a provider needs no credential and has the location local, which no other one has.\n",
     "type": "string",
     "pattern": "^k10-[a-z0-9-]{1,59}$"
    },

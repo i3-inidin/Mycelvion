@@ -22,7 +22,7 @@ The sets are in English and German, in [src/domain/measuring/sets](src/domain/me
 
 | Contract | Version | Role |
 |---|---|---|
-| `k10.model.v1` | 0.5 | called: `listModels`, `generate`, `recordQuality` |
+| `k10.model.v1` | 0.6 | called: `listModels`, `generate`, `recordQuality` |
 | `k02.identity.v1`, `k13.evidence.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 It provides no contract.
