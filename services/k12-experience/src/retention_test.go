@@ -68,6 +68,22 @@ func TestNothingEndsWithoutAnAnswerOfK17(t *testing.T) {
 	o.wait("the notice stays", func() bool { return !o.noticed("retention") })
 }
 
+func TestTheEndOfRunRecordsIsProvenOnceAndRepeated(t *testing.T) {
+	o := opens(t)
+	o.give(t, anna)
+	mend := o.breaks()
+	o.passes(14, 0)
+	o.unit.Log.Attribute(t, "end of retention not finished", "error")
+	if proofs := o.Chain.Entries("l.deletion"); len(proofs) != 1 || o.count("record") != "1" {
+		t.Errorf("after the failure %s records are there, and proven is %v", o.count("record"), proofs)
+	}
+	mend()
+	o.wait("the run record stays", func() bool { return o.count("record") == "0" })
+	if proofs := o.Chain.Entries("l.deletion"); len(proofs) != 1 {
+		t.Errorf("proven: %v", proofs)
+	}
+}
+
 // leaves lets a person leave now. K02 knows it and says so.
 func (o *office) leaves(t *testing.T, person wire.Pseudonym) {
 	t.Helper()

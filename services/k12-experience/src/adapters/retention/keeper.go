@@ -266,11 +266,6 @@ func (k *Keeper) leaver(ctx context.Context, noted postgres.Leaver, now time.Tim
 	case standing != identity.Gone:
 		return nil
 	}
-	// The process is the run as well. K13 takes an entry for a repeat only when its run is the same, too.
-	call := callctx.NewCall(purpose)
-	call.Run = noted.Process
-	ctx, cancel := callctx.With(ctx, call)
-	defer cancel()
 	if _, err := k.Proofs.Write(ctx, deletions.Left(noted.Process)); err != nil {
 		return err
 	}

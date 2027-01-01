@@ -157,3 +157,21 @@ func TestAnErasureWaitsForItsProof(t *testing.T) {
 		t.Errorf("then confirmed: %+v", said)
 	}
 }
+
+func TestAStepOfAnErasureIsProvenOnceAndRepeated(t *testing.T) {
+	o, person := opens(t), privacytest.Somebody()
+	o.give(t, person)
+	mend := o.breaks()
+	request := o.Open(t, privacy.Erasure, person)
+	privacytest.AwaitNotice(t, o.unit.Report, true)
+	if proofs := o.Chain.Entries("l.deletion"); len(proofs) != 1 || !o.has(t, person) {
+		t.Errorf("after the failure something is erased, or proven is %v", proofs)
+	}
+	mend()
+	if said := o.Confirmed(t, request, 1); said.Result != "done" || len(said.Evidence) != 1 || o.has(t, person) {
+		t.Errorf("then confirmed: %+v", said)
+	}
+	if proofs := o.Chain.Entries("l.deletion"); len(proofs) != 1 {
+		t.Errorf("proven: %v", proofs)
+	}
+}

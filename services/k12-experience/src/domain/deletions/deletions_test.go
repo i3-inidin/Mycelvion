@@ -45,10 +45,18 @@ func TestWhatIsAppliedAgain(t *testing.T) {
 func TestTheProofOfAStepIsAlwaysTheSame(t *testing.T) {
 	object, records := wire.NewID(), []wire.ID{wire.NewID(), wire.NewID()}
 	first := deletions.Proof(deletions.Original, object, records)
-	if again := deletions.Proof(deletions.Original, object, records); again.Key != first.Key {
-		t.Error("a repeat has an entry of its own")
+	again := deletions.Proof(deletions.Original, object, records)
+	if again.Key != first.Key || deletions.Run(again) != deletions.Run(first) {
+		t.Error("a repeat has an entry or a run of its own")
 	}
-	if other := deletions.Proof(deletions.Original, object, records[:1]); other.Key == first.Key {
-		t.Error("another step has the same entry")
+	other := deletions.Proof(deletions.Original, object, records[:1])
+	if other.Key == first.Key || deletions.Run(other) == deletions.Run(first) {
+		t.Error("another step has the same entry or the same run")
+	}
+	for range 100 {
+		run := deletions.Run(deletions.Left(wire.NewID()))
+		if _, err := wire.ParseID(string(run)); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

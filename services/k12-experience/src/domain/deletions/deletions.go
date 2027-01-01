@@ -4,6 +4,7 @@ package deletions
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"time"
@@ -58,6 +59,14 @@ func Left(process wire.ID) evidence.Entry {
 func proof(fields map[string]any, records []wire.ID) evidence.Entry {
 	step := sha256.Sum256(fmt.Append(nil, fields, records))
 	return evidence.Entry{Type: "l.deletion", Key: hex.EncodeToString(step[:]), Fields: fields}
+}
+
+// Run returns the run to which the entry of a step belongs. It follows from the key and so from the step, and is the
+// same for every attempt. As an ID it is a UUIDv7, but its time is zero, because it stands for no moment.
+func Run(entry evidence.Entry) wire.ID {
+	sum := sha256.Sum256([]byte("run/" + entry.Key))
+	high, low := binary.BigEndian.Uint16(sum[:2])&0xfff, binary.BigEndian.Uint16(sum[2:4])&0x3fff
+	return wire.ID(fmt.Sprintf("00000000-0000-7%03x-%04x-%x", high, 0x8000|low, sum[4:10]))
 }
 
 // Night returns when the work of a night was due the last time.
