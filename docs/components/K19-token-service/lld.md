@@ -224,7 +224,7 @@ K19 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 | No. | Point | Proposal |
 |---|---|---|
 | L19-1 | Tokens to external targets that verify them themselves | Publish the keys via K18 (`GET /v1/jwks/k19.action-token`) and the claims schema |
-| L19-2 | Read frames for bulk reads through K11 | Only for tool calls that read from targets; K09 reads do not need action tokens. The decision of K11 names no frame yet; both follow with the first action type that reads |
+| L19-2 | Read frames for bulk reads through K11 | Only for tool calls that read from targets; K09 reads do not need action tokens. The decision of K11 names no frame yet; both follow when it is decided how an agent reads with a tool (K11 LLD, L11-9); that is no action type (K04 LLD 2.1) |
 | L19-3 | K11 names the key of the runtime (1) | K02 could keep it in the actor of an exchanged token; then the member of the request goes |
 | L19-4 | ADR-0038 has K19 compare `retry_of` with K13. Without a token K13 shows an entry only to the component that wrote it, and with one only to auditors and the person (K13 LLD 5.1) | K13 lets K02 and K19 read entries of the type `t.step` by their number. For K19 the gain is small, because the entry and the statement about it both come from K11 |
 | L19-5 | K18 cannot see when K19 has revoked after a restore: it does not follow `k19.events.v1` | K18 follows `k19.epoch.changed` before it reports `tokens_revoked` |
