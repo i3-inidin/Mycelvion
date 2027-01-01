@@ -42,8 +42,9 @@ func Load(repository fs.FS) (*Installation, error) {
 	return loaded, loaded.check()
 }
 
-// Configure gives every unit that has a configuration the document of its tests, which must fit the contract.
-// Only a test installation takes it; the documents of a real one come from its operator.
+// Configure gives every unit that has a configuration the document of its tests, which must fit the contract
+// and may name only units that there are. Only a test installation takes it; the documents of a real one come
+// from its operator.
 func (i *Installation) Configure(repository fs.FS) error {
 	var faults []error
 	for index := range i.Units {
@@ -55,6 +56,9 @@ func (i *Installation) Configure(repository fs.FS) error {
 		text, err := fs.ReadFile(repository, name)
 		if err == nil {
 			err = i.contracts[unit.Configuration].CheckDocument(text)
+		}
+		if err == nil && unit.Senders != nil {
+			err = i.admit(unit, text)
 		}
 		if err != nil {
 			faults = append(faults, fmt.Errorf("%s: %w", name, err))
@@ -215,8 +219,9 @@ func (i *Installation) Independent() []Unit {
 	return alone
 }
 
-// Edges describes all connections in the order of the units: who calls and follows whom, who comes in
-// from outside, and which contracts nobody provides yet.
+// Edges describes all connections in the order of the units: who calls and follows whom, who sends to whom
+// according to a configuration, as far as Configure has read it, who comes in from outside, and which
+// contracts nobody provides yet.
 func (i *Installation) Edges() string {
 	var text strings.Builder
 	for _, unit := range i.Units {
@@ -242,6 +247,9 @@ func (i *Installation) Edges() string {
 		}
 		if unit.Program != nil && len(unit.Program.Consumers) > 0 {
 			fmt.Fprintf(&text, "  may be used by %s\n", strings.Join(unit.Program.Consumers, ", "))
+		}
+		if unit.Senders != nil {
+			fmt.Fprintf(&text, "  takes requests at %s\n", unit.Senders)
 		}
 		if unit.Outside != "" {
 			fmt.Fprintf(&text, "  reaches outside: %s\n", unit.Outside)

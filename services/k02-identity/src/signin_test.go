@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
@@ -159,6 +161,30 @@ func TestAnIDMThatDoesNotAcceptK02IsAMatterForAnAdministrator(t *testing.T) {
 	}
 	if found := door.signIns(); len(found) != 0 {
 		t.Errorf("recorded %v, although nobody was refused", found)
+	}
+}
+
+// Whatever needs a fresh sign-in later refers to this proof.
+func TestASessionKeepsWhatProvesItsSignIn(t *testing.T) {
+	door, ctx := openDoor(t), servicetest.Run(t)
+	proofs := map[string]bool{}
+	for range 2 {
+		_, first := door.session(ctx)
+		var proof, class string
+		var methods []string
+		if err := door.inside().Write(ctx, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, "SELECT assertion_hash, class, methods FROM session WHERE id = $1",
+				door.claim(first.Identity, "sid")).Scan(&proof, &class, &methods)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if class != "1" || !slices.Equal(methods, []string{"pwd"}) {
+			t.Errorf("signed in with %q, %v", class, methods)
+		}
+		proofs[proof] = true
+	}
+	if len(proofs) != 2 {
+		t.Errorf("two sign-ins have the proofs %v", proofs)
 	}
 }
 

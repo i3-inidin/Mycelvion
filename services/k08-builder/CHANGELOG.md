@@ -22,6 +22,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Changed
 
+- `k08.builder.v1` 0.10: the report on a test run says what its tests do not show about the agent in operation, with the cases, and which models of the definition no test has used. The proof of the verdict covers it.
+- `k08.test-case.v1` 0.3: a case can have the replies of the person for an agent that asks. **Breaking:** no case can expect a refusal by K03, because nobody asks K03 in a test, so such a check could never pass.
+- K06 gets the purpose of the agent and the model of each test. All models of the definition take turns.
+- A test in which no model has answered the agent is inconclusive. Before, an agent that had done nothing passed every case that only forbids something.
 - `k08.builder.v1` 0.9: the report on a test run says how many runs of the same definition and cases have failed before.
 - `k08.builder.v1` 0.8: a template says what it needs of the installation, and a new draft what the installation calls it.
 - The test set of an agent to which the rule of two can refuse nothing no longer lacks a case of that rule.
@@ -29,3 +33,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `k08.builder.v1` 0.6: the report on a test run has the hashes of what was tested, so that its proof covers them.
 - `k08.builder.v1` 0.5: a list of test runs has no reports, the report on a test that K06 has lost no hash of a transcript, and a case whose tests still run no result.
 - `k08.builder.v1` 0.4: drafts belong to an entry of K04; answers for every operation; reviews, results of single cases, the simulator for K06, and the cases of a revalidation.
+
+### Fixed
+
+- The judge asks K10 under the purpose `agent-test`. K03 denies every model under `system.agent-test`, so no rubric could be judged.

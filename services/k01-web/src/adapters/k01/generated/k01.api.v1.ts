@@ -1,5 +1,5 @@
 // @generated from contracts/common.yaml contracts/k01-api.agents.yaml contracts/k01-api.halts.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k14-halt.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py
-// The types of k01.api.v1, version 0.16.0.
+// The types of k01.api.v1, version 0.18.0.
 
 /** What goes into every operation and what comes back. */
 export interface Operations {
@@ -896,10 +896,11 @@ export type Delegation = DelegationNew & ({
    * fresh sign-in review at most every 7 days
    */
   readonly idm_class?: "A" | "B";
-  readonly review_due: Timestamp;
+  /** Until when the person has to confirm it; only a standing one has this */
+  readonly review_due?: Timestamp;
   readonly revoked_at?: Timestamp;
   readonly revoked_reason?: RevocationReason;
-  /** Entry of the last change */
+  /** Entry of the last change that a person has made */
   readonly evidence: EvidenceRef;
 });
 
@@ -909,7 +910,7 @@ export interface DelegationNew {
   readonly reason: {
     /** Short name of the reason; it is in the evidence, so it says nothing about a person */
     readonly code: string;
-    /** In the person's own words; only they see it */
+    /** In the person's own words; only they see it. The answer to a creation leaves it out. */
     readonly text?: string;
   };
   /** Reference to a task in another system, e.g. a ticket number */
@@ -917,6 +918,10 @@ export interface DelegationNew {
   /** once closes the delegation when its single task grant closes (ADR-0020) */
   readonly mode: "once" | "interactive" | "standing";
   readonly autonomy: Autonomy;
+  /**
+   * When it begins; at once without it. A time that is over by more than 30 seconds is refused,
+   * because nobody can allow something for the past.
+   */
   readonly valid_from?: Timestamp;
   /** At most 90 days ahead; the area can allow less */
   readonly expires: Timestamp;
@@ -2030,7 +2035,7 @@ export type ReviewRef = string;
  */
 export type Revision = number;
 
-export type RevocationReason = "delegator" | "responsible" | "admin" | "deprovisioned" | "erasure" | "kill_switch" | "review_missed" | "area_change";
+export type RevocationReason = "delegator" | "responsible" | "admin" | "deprovisioned" | "erasure" | "kill_switch" | "review_missed" | "area_change" | "agent_retired";
 
 /** Rule and its version, <rule>@<version> */
 export type RuleVersion = string;
