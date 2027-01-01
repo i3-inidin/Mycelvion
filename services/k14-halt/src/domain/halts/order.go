@@ -66,8 +66,8 @@ func (b *Book) begin(at wire.Timestamp, order Order) *Record {
 		b.noteHalt(at, record, order.Cause, ordered)
 		return record
 	}
-	b.activate(at, record, order.Cause, activated)
-	b.disturb(at, order.Cause.Origin, func(other *Record) bool {
+	b.activate(at, record, order.Cause, nil)
+	b.disturb(at, order.Cause.Origin, Return{Cause: ByHalt, Halt: record.ID}, func(other *Record) bool {
 		return other.Scope == Installation || (other.Scope == record.Scope && other.Target == record.Target)
 	})
 	return record
@@ -85,6 +85,8 @@ func (b *Book) confirm(at wire.Timestamp, confirm Confirm) Outcome {
 		return Outcome{Fault: WrongState}
 	case record.Authors[0] == confirm.Cause.Principal:
 		return Outcome{Fault: SamePerson}
+	case b.outdated(record, confirm.Revision):
+		return Outcome{Fault: Changed}
 	}
 	b.consent(at, record, confirm.Cause)
 	b.learn(at, record, confirm.Cause)
@@ -94,30 +96,37 @@ func (b *Book) confirm(at wire.Timestamp, confirm Confirm) Outcome {
 // consent brings a pending halt into force.
 func (b *Book) consent(at wire.Timestamp, record *Record, cause Cause) {
 	record.Authors = append(record.Authors, cause.Principal)
-	b.activate(at, record, cause, activated)
-	b.disturb(at, cause.Origin, func(other *Record) bool { return other.Scope == Installation })
+	b.activate(at, record, cause, nil)
+	b.disturb(at, cause.Origin, Return{Cause: ByHalt, Halt: record.ID}, func(other *Record) bool {
+		return other.Scope == Installation
+	})
 }
 
-// activate brings a halt into force, for the first time or again. A release that was under way is void.
-func (b *Book) activate(at wire.Timestamp, record *Record, cause Cause, change string) {
-	record.State, b.changed = Active, true
+// activate brings a halt into force, for the first time or again; then why says what has happened. A release
+// that was under way is void.
+func (b *Book) activate(at wire.Timestamp, record *Record, cause Cause, why *Return) {
+	change := activated
+	if why != nil {
+		change = returned
+	}
+	record.State, record.Since, record.Returned, b.changed = Active, at, why, true
 	record.ConfirmUntil, record.ObservationUntil, record.Release = wire.Timestamp{}, wire.Timestamp{}, nil
 	if record.Revoke {
-		record.Since, record.FollowUps = at, []FollowUp{{Component: revoker}}
+		record.FollowUps = []FollowUp{{Component: revoker}}
 	}
 	name := b.noteHalt(at, record, cause, change)
 	b.announce(at, name, eventHalted, EventData{
 		Halt: record.ID, Scope: record.Scope, Target: record.Target, Effect: record.Effect,
-		Reason: record.Reason.Code, Returned: change == returned,
+		Reason: record.Reason.Code, Returned: why != nil,
 	})
 }
 
 // disturb ends the observation of halts: something new has happened, so they are in force again.
 // System halts are not among them, because only their own signal ends or renews them.
-func (b *Book) disturb(at wire.Timestamp, origin Origin, concerned func(*Record) bool) {
+func (b *Book) disturb(at wire.Timestamp, origin Origin, why Return, concerned func(*Record) bool) {
 	for _, record := range b.Records {
 		if record.State == Observation && record.Scope != System && concerned(record) {
-			b.activate(at, record, itself(origin), returned)
+			b.activate(at, record, itself(origin), new(why))
 		}
 	}
 }

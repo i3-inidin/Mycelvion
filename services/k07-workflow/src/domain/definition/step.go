@@ -44,8 +44,11 @@ type Step struct {
 	Input    Expression `json:"input"`
 	Extracts Reference  `json:"extraction_schema"`
 
-	// Params are the parameters of an action.
-	Params Expression `json:"params"`
+	// ActionType, Tool and Target say which action K11 gets, and Params are its parameters.
+	ActionType string     `json:"action_type"`
+	Tool       string     `json:"tool"`
+	Target     string     `json:"target"`
+	Params     Expression `json:"params"`
 
 	// Assignee gets the task. Shows names the results that the person sees for it, and Preview the later
 	// action whose parameters they see. They fill in the Form and choose one of the Outcomes.

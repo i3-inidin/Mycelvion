@@ -148,7 +148,7 @@ func TestConfirm(t *testing.T) {
 	pending := f.halted(anna, halts.Installation, "")
 	confirm := func(person wire.Pseudonym, id wire.ID) (halts.Halt, error) {
 		ctx, call := f.call(person)
-		return f.Confirm(ctx, call, id)
+		return f.Confirm(ctx, call, id, pending.Revision)
 	}
 	_, err := confirm(anna, pending.ID)
 	f.fails("the same person", err, halts.SamePerson)
@@ -176,7 +176,7 @@ func TestNoMajority(t *testing.T) {
 	ctx, call := f.call(anna)
 	_, err := f.Order(ctx, call, wish(halts.Tool, "mail-gateway"))
 	f.fails("order", err, halts.ErrNoMajority)
-	_, err = f.Confirm(ctx, call, id)
+	_, err = f.Confirm(ctx, call, id, 1)
 	f.fails("confirm", err, halts.ErrNoMajority)
 	_, err = f.Release(ctx, call, id, Consent{Justification: "the offers are corrected"})
 	f.fails("release", err, halts.ErrNoMajority)
