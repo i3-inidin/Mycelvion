@@ -1,4 +1,5 @@
-// Package administration sets up the sources and knowledge spaces of an area (K09 LLD 2.3 and 2.4).
+// Package administration sets up the sources and knowledge spaces of an area (K09 LLD 2.3 and 2.4) and looks
+// after its indexes (3.1).
 // Whoever calls it has asked for the right of the person before, and gives every change a transaction.
 package administration
 
@@ -26,6 +27,14 @@ type Records interface {
 	SaveSource(ctx context.Context, source knowledge.Source) error
 	// Sync returns what the connector of a source reported last.
 	Sync(ctx context.Context, source wire.ID) (knowledge.Sync, error)
+
+	Read(ctx context.Context, work func(ctx context.Context) error) error
+	// Partition returns the indexes that an area uses.
+	Partition(ctx context.Context, area wire.Area) (knowledge.Partition, error)
+	PendingOf(ctx context.Context, area wire.Area) (map[knowledge.Work]knowledge.Pending, error)
+	GivenUp(ctx context.Context, area wire.Area) ([]knowledge.GivenUp, error)
+	// Repeat orders work again that was given up, and returns how much it was.
+	Repeat(ctx context.Context, area wire.Area, which knowledge.WorkSelection) (int, error)
 }
 
 // Chain is the evidence chain.

@@ -3,7 +3,7 @@
 import type { MouseEvent } from "react";
 
 import type { CountState, Inbox } from "../domain/messages/inbox.ts";
-import { MESSAGES, type Places, QUESTIONS } from "../domain/places.ts";
+import { HALTS, MESSAGES, type Places, QUESTIONS } from "../domain/places.ts";
 import { filled, type Texts } from "../languages/languages.ts";
 import { useTexts } from "./language.ts";
 import { timeOf } from "./times.ts";
@@ -43,6 +43,7 @@ export function Navigation({ inbox, page, places }: NavigationProps) {
     <nav aria-label={texts.navigation.label}>
       {wayTo(QUESTIONS, texts.navigation.questions)}
       {wayTo(MESSAGES, nameOf(state, texts))}
+      {wayTo(HALTS, texts.halts.heading)}
     </nav>
   );
 }

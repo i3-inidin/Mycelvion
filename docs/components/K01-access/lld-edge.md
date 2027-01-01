@@ -146,7 +146,7 @@ sequenceDiagram
 
 **The cookie** `__Host-k01-session` has 256 random bits, `HttpOnly`, `Secure` and `SameSite=Strict`. No script can read it, no other site can send it. It ends with the browser.
 
-**The pages are the same for everybody.** After a sign-in the browser comes from another site, so it sends no `Strict` cookie with its first request. The application is therefore a set of files without content, and asks for its session itself (`getSession`). These files need no proof and are operations of `k01.web.v1` like everything else: the page of the application at each of its addresses (`openApplication`, `openConversation`, `openMessages`), and what the page is made of (`getAsset`).
+**The pages are the same for everybody.** After a sign-in the browser comes from another site, so it sends no `Strict` cookie with its first request. The application is therefore a set of files without content, and asks for its session itself (`getSession`). These files need no proof and are operations of `k01.web.v1` like everything else: the page of the application at each of its addresses (`openApplication`, `openConversation`, `openMessages`, `openHalts`), and what the page is made of (`getAsset`).
 
 ### 3.1 How the application gets into the browser
 
@@ -227,7 +227,7 @@ People reach K14 only through K01 (K14 LLD 3.2, L14-1). A halt that nobody can e
 | `chooseArea` | Whoever releases the halt of an area has to work in it, and perhaps nobody is there |
 | `getSession`, `glanceAtSession`, `signOut` | They need nobody but K01 |
 | `signIn`, `signedIn`, and `authorize`, `callback` and `clientKeys` of K02 | The person who can end the halt is perhaps not signed in. K02 knows no halt (K02 LLD part 1, 7.4), but without K13 or K18 it lets nobody sign in; then they get the page `halted.provider` (section 2) |
-| `openApplication`, `openConversation`, `openMessages`, `getAsset` | The application has to say what is going on |
+| `openApplication`, `openConversation`, `openMessages`, `openHalts`, `getAsset` | The application has to say what is going on |
 
 What the customer's IDM pushes goes on as well (section 5). A token that a person gets during a halt opens nothing more than this: every other operation of K01 is stopped before it is used, and so is every other component. K18 opens the sessions during a halt, because the key rule of `k01.data` says so (K18 LLD 4.3). So nothing may be sealed with this key that leads further during a halt than the session does. As soon as K01 keeps something of that kind, such as the address for a web push or access to a connected account, it gets a key purpose of its own, as L01-E4 in [part 2](lld-external.md) says for `k01-front`.
 
@@ -236,7 +236,7 @@ What the customer's IDM pushes goes on as well (section 5). A token that a perso
 **Who may do what** K14 and K03 decide, not K01. K01 hands the requests on (1.1). This is different from other operations:
 
 - **The time by its clock** (`now`) in every answer, because the application counts down the ten minutes for the second person and the clock of the browser can be wrong.
-- **A confirmation and a release are for the halt as the person has seen it.** A halt in observation can come back to `active` under the same ID (K14 LLD 2), and an old page does not know why. So both name the `revision` of the halt on the page. K14 compares it; if it is another one, nothing happens and the person gets `conflict.halt_changed`. The application then reads the halt again and shows since when it is in force and why it came back (`since`, `returned`). It never fetches a revision just for the click: that would say that somebody has seen what they have not.
+- **A confirmation and a release are for the halt as the person has seen it.** A halt in observation can come back to `active` under the same ID (K14 LLD 2), and an old page does not know why. So both name the `revision` of the halt on the page. K14 compares it; if it is another one, nothing happens and the person gets `conflict.halt_changed`. The application then reads the halt again and shows what is new: who has agreed to the release meanwhile and with which justification, that a consent has run out, or since when the halt is in force again and why (`since`, `returned`, `release`). It never fetches a revision just for the click: that would say that somebody has seen what they have not.
 - **Whether the target of an order is there** (`target_check`). K14 does not know that, and an order with a wrong ID stops nothing. K14 refuses only what cannot be a target of its scope (K14 LLD 2), above all the ID of a registry entry in place of the ID of the tool. K01 asks K02 for an agent by its pseudonym and K04 for a tool by its `subject`, in the name of the person, while K14 already has the order. It waits for them for one second at most, counted from the beginning, and never holds the order back. For everything else, and when they do not answer, it says `not_checked`. `not_found` can also mean that this person may not see the agent or the tool.
 
 **When it does not work,** the person has to know what holds now. So K01 says more here than about other components:

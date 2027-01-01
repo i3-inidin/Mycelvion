@@ -18,8 +18,9 @@ var noon = time.Date(2026, 1, 14, 12, 0, 0, 0, time.UTC)
 func TestALossIsWhatOnlyTheChainKnows(t *testing.T) {
 	first, second := epochs.Issued{ID: wire.NewID(), Epoch: 7}, epochs.Issued{ID: wire.NewID(), Epoch: 7}
 	proven := epochs.Proven{
-		Issued: []epochs.Issued{first, second}, Consumed: []wire.ID{second.ID}, Epoch: 7, Revision: 4,
+		Issued: []epochs.Issued{first, second}, Consumed: []wire.ID{second.ID}, Epoch: 7, Revision: 4, Chain: 3,
 	}
+	// In the last two cases the ledger fits all that is left, as after a restore of both from the same backup.
 	complete := map[wire.ID]ledger.State{first.ID: ledger.Reserved, second.ID: ledger.Consumed}
 	for name, each := range map[string]struct {
 		at     ledger.Position
@@ -28,25 +29,28 @@ func TestALossIsWhatOnlyTheChainKnows(t *testing.T) {
 		// issued and used are how many tokens are lost, and how many uses.
 		issued, used int
 	}{
-		"the ledger knows all of it": {ledger.Position{Epoch: 7, Number: 4}, complete, false, 0, 0},
-		"the ledger is ahead":        {ledger.Position{Epoch: 8, Number: 9}, complete, false, 0, 0},
+		"the ledger knows all of it": {ledger.Position{Epoch: 7, Number: 4, Chain: 3}, complete, false, 0, 0},
+		"the ledger is ahead":        {ledger.Position{Epoch: 8, Number: 9, Chain: 3}, complete, false, 0, 0},
 		"a token is lost": {
-			ledger.Position{Epoch: 7, Number: 4}, map[wire.ID]ledger.State{second.ID: ledger.Consumed}, true, 1, 0,
+			ledger.Position{Epoch: 7, Number: 4, Chain: 3},
+			map[wire.ID]ledger.State{second.ID: ledger.Consumed}, true, 1, 0,
 		},
 		"a use is lost": {
-			ledger.Position{Epoch: 7, Number: 4},
+			ledger.Position{Epoch: 7, Number: 4, Chain: 3},
 			map[wire.ID]ledger.State{first.ID: ledger.Invalid, second.ID: ledger.Reserved}, true, 0, 1,
 		},
-		"a revocation is lost":     {ledger.Position{Epoch: 7, Number: 3}, complete, true, 0, 0},
-		"an epoch is lost":         {ledger.Position{Epoch: 6, Number: 4}, complete, true, 0, 0},
-		"the ledger has no epoch":  {ledger.Position{Number: 4}, complete, true, 0, 0},
+		"a revocation is lost":     {ledger.Position{Epoch: 7, Number: 3, Chain: 3}, complete, true, 0, 0},
+		"an epoch is lost":         {ledger.Position{Epoch: 6, Number: 4, Chain: 3}, complete, true, 0, 0},
+		"the ledger has no epoch":  {ledger.Position{Number: 4, Chain: 3}, complete, true, 0, 0},
 		"the ledger has no tokens": {ledger.Position{}, nil, true, 2, 1},
+		"the chain lost entries":   {ledger.Position{Epoch: 7, Number: 4, Chain: 2}, complete, true, 0, 0},
+		"the chain is older":       {ledger.Position{Epoch: 7, Number: 4, Chain: 4}, complete, true, 0, 0},
 	} {
 		lost := proven.Beyond(each.at, each.known)
 		if lost.Needed != each.needed || len(lost.Issued) != each.issued || len(lost.Used) != each.used {
 			t.Errorf("%s: %+v", name, lost)
 		}
-		if lost.Compared != each.at.Epoch || lost.Epoch != 7 || lost.Revision != 4 {
+		if lost.Compared != each.at.Epoch || lost.Epoch != 7 || lost.Revision != 4 || lost.Chain != 3 {
 			t.Errorf("%s: compared with epoch %d, proven %d and %d", name, lost.Compared, lost.Epoch, lost.Revision)
 		}
 	}

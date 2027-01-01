@@ -40,9 +40,9 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 
 Health as in every unit. One log line per request, without content.
 
-**Start.** Before an instance answers anything, it compares its ledger with the entries of K19 in K13. Until then it is not ready, the health report names `ledger` with the reason, and every operation answers `k19.halted.evidence`, or `k19.halted.provider` if the database is the reason. It tries again every two seconds. The log line `a new epoch has begun` is normal at the first start and after a restore. At any other time it means that the database has lost something: look for the reason there. Every token from before is over then.
+**Start.** Before an instance answers anything, it compares its ledger with the entries of K19 in K13. Until then it is not ready, the health report names `ledger` with the reason, and every operation answers `k19.halted.evidence`, or `k19.halted.provider` if the database is the reason. It tries again every two seconds. The log line `a new epoch has begun` is normal at the first start, after a restore, and once after an update from a release that did not know the epoch of the evidence chain, if the chain has begun a new one before. At any other time the database or the evidence chain has lost something. Look first whether the chain has begun a new epoch (`health` of `k13-acceptor`), and if not, in the database. Every token from before is over then.
 
-**Restore.** K18 announces that it has put the database back, and the unit begins a new epoch by itself. Whoever restores the database without K18 has to restart every instance afterwards, before the installation is released again.
+**Restore.** Every instance has to start again after its database was put back, before the installation is released ([Restore from a backup](../../docs/operations/restore.md)). At the start the unit begins a new epoch if the ledger lacks something that is proven, or if the evidence chain has begun a new epoch itself. The design also has an announcement of K18, which nobody sends yet.
 
 Three notices in the health report need an administrator although the unit still works:
 

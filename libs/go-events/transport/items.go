@@ -1,4 +1,4 @@
-// What Prepare says about each stream and each consumer.
+// What Prepare and CheckRights say about each thing they look at.
 
 package transport
 
@@ -11,7 +11,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 )
 
-// State is what became of a stream or a consumer.
+// State is what became of an item.
 type State string
 
 const (
@@ -21,9 +21,11 @@ const (
 	Right State = "right"
 	// Different means that it was there with other settings, and still has them.
 	Different State = "different"
+	// Unknown means that nobody could find out. The error that comes with it says why.
+	Unknown State = "unknown"
 )
 
-// Item is a stream or a consumer after Prepare.
+// Item is a stream or a consumer after Prepare, or what else somebody looked at.
 type Item struct {
 	// Name says what it is, e.g. "stream k13".
 	Name  string

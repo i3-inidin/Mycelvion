@@ -30,21 +30,33 @@ type Shown struct {
 	Flags  Flags                       `json:"flags,omitzero"`
 }
 
-// Shows returns what the person sees, in the order of the definition and unshortened. A step that this run has
-// gone past is not there. When something is missing that every run has, that is an error: nobody decides
-// without it.
-func (t *Task) Shows(outputs map[string]Output) ([]Shown, error) {
-	shown := []Shown{}
+// Content is what a person gets to see for a task (TaskDetail in the contract).
+type Content struct {
+	// Shows is in the order of the definition, and every value is whole.
+	Shows []Shown `json:"shows"`
+	// Absent names the steps that belong to the task and that this run has gone past, so that nobody takes the
+	// rest for everything.
+	Absent []string `json:"absent,omitzero"`
+	// Preview is the action that comes later, if the task shows one.
+	Preview *Preview `json:"preview,omitzero"`
+}
+
+// Shows returns what the person sees, without the preview. When something is missing that every run has, that
+// is an error: nobody decides without it.
+func (t *Task) Shows(outputs map[string]Output) (Content, error) {
+	content := Content{Shows: []Shown{}}
 	for _, source := range t.Definition.Shows(t.Step) {
 		output, there := outputs[source.Name]
 		switch {
 		case there:
-			shown = append(shown, Shown{
+			content.Shows = append(content.Shows, Shown{
 				From: source.Name, Value: output.Value, Fields: source.Fields, Flags: output.Flags,
 			})
 		case source.Always:
-			return nil, fmt.Errorf("the task %s shows %s, and the run does not have it", t.Step.ID, source.Name)
+			return Content{}, fmt.Errorf("the task %s shows %s, and the run does not have it", t.Step.ID, source.Name)
+		default:
+			content.Absent = append(content.Absent, source.Name)
 		}
 	}
-	return shown, nil
+	return content, nil
 }

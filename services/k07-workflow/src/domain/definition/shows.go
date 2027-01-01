@@ -37,26 +37,31 @@ func (d *Definition) Shows(task *Step) []Source {
 	return sources
 }
 
-// Preview is the action that a later step will declare (ActionPreview in the contract).
-type Preview struct {
-	ActionType string         `json:"action_type"`
-	Tool       string         `json:"tool"`
-	Target     string         `json:"target"`
-	Parameters jsontext.Value `json:"parameters"`
+// Planned is the action of a later step as the definition and the run give it. K11 has to be asked about it
+// before anybody sees it (K11 LLD 3.6).
+type Planned struct {
+	ActionType string
+	// Tool is the name of the tool without a version, because a definition names none.
+	Tool   string
+	Target string
+	// DataClass is that of the later step. K11 gets it, or it leaves out the rules for certain classes.
+	DataClass string
+	// Parameters are as the expression gives them, not in the normal form of K11.
+	Parameters jsontext.Value
 }
 
-// Preview returns the action whose parameters a task shows, and whether it shows one. The action has to get
-// exactly these parameters later; they are not worked out again.
-func (d *Definition) Preview(task *Step, run expressions.Values) (preview Preview, shown bool, err error) {
+// Planned returns the action that a task shows, and whether it shows one.
+func (d *Definition) Planned(task *Step, run expressions.Values) (planned Planned, shown bool, err error) {
 	action, there := d.Step(task.Preview)
 	if !there {
-		return Preview{}, false, nil
+		return Planned{}, false, nil
 	}
 	parameters, err := action.Params.JSON(run)
 	if err != nil {
-		return Preview{}, true, unusable(action.place + "/params")
+		return Planned{}, true, unusable(action.place + "/params")
 	}
-	return Preview{
-		ActionType: action.ActionType, Tool: action.Tool, Target: action.Target, Parameters: parameters,
+	return Planned{
+		ActionType: action.ActionType, Tool: action.Tool, Target: action.Target, DataClass: action.DataClass,
+		Parameters: parameters,
 	}, true, nil
 }

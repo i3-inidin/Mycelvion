@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k14.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.3.0
+version: 0.4.0
 description: >
   Errors of the kill switch (K14 LLD 4). Codes that every component has are in error-reasons.yaml.
 errors:
@@ -32,9 +32,9 @@ errors:
     reaction: abort
     person_message: changed_meanwhile
     admin_message: >
-      The person has confirmed or released a halt that is not as they have seen it: it has come back from
-      its observation since, or somebody else has agreed to its release in the same moment. Nothing has
-      changed. Look at the halt again; it says since when it is in force and why it came back.
+      The halt is not as the person has seen it: it has come back from its observation, or somebody has
+      agreed to its release, or that consent has lapsed. Nothing has changed. Look at the halt again; it says
+      who has agreed and why, and since when it is in force and why it came back.
     alert: none
   - code: conflict.same_person
     status: 409
