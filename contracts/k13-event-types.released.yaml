@@ -1,0 +1,8 @@
+# Versions of evidence types that releases have written and that this one does not write any more, part 3 of
+# the catalogue k13.event-types.v1. It has the version of part 1. Made by tools/contracts/released.py; do not
+# edit it.
+# last: the last release and its commit, as soon as there is one.
+# until: the last release that wrote the version. K13 takes those of the last release, the verifier knows all.
+contract: k13.event-types.v1
+licence: AGPL-3.0-only
+released: {}
