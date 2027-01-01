@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.7 (K18 reads all epochs of the evidence chain, 4.3; draft 0.6: which destruction counts after the evidence chain has begun a new epoch, 4.3; draft 0.5: one library for the holders, 3; draft 0.4: which destruction counts for which version, 4.3; how long a value is readable without the key service, 5; draft 0.3: a unit of its own, 1.1; what is stored, and what a backup still has, 2; who is refused how, 3 and 4.1; what becomes of the versions, 4.2; the evidence chain decides what is destroyed, 4.3; draft 0.2: `k10-adapter` holds the credentials of the model providers, 1; first version: ADR-0038) |
+| **Version** | 1 Jan 2027, draft 0.8 (a value in the name or the reason is refused, 4.1; who changes a secret can say which version they have seen, 4.2; what an empty list says, 4.1; draft 0.7: K18 reads all epochs of the evidence chain, 4.3; draft 0.6: which destruction counts after the evidence chain has begun a new epoch, 4.3; draft 0.5: one library for the holders, 3; draft 0.4: which destruction counts for which version, 4.3; how long a value is readable without the key service, 5; draft 0.3: a unit of its own, 1.1; what is stored, and what a backup still has, 2; who is refused how, 3 and 4.1; what becomes of the versions, 4.2; the evidence chain decides what is destroyed, 4.3; draft 0.2: `k10-adapter` holds the credentials of the model providers, 1; first version: ADR-0038) |
 | **Part 1** | [lld.md](lld.md) · **Part 2** [lld-features.md](lld-features.md) · **Part 4** [lld-operations.md](lld-operations.md) |
 | **Decisions** | [ADR-0038](../../decisions/ADR-0038.md), [ADR-0033](../../decisions/ADR-0033.md) (guardians hold none), [ADR-0020](../../decisions/ADR-0020.md) (I-22, I-23) |
 | **Contracts** | [`k18-secrets.openapi.yaml`](../../../contracts/k18-secrets.openapi.yaml), event `k18.secret.changed` in [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), evidence `k18.secret`, K03 action `secret.manage` |
@@ -58,11 +58,16 @@ The first check that fails gives the answer:
 
 | Check | Refusal | Evidence |
 |---|---|---|
+| For `putSecretVersion`: the value is neither in the name nor in the reason | `k18.invalid.request`, with `name` or `reason` as detail | none |
 | Somebody acts for themself: the token names a person and no agent | `k18.forbidden.denied` | `refused` with `agent` |
 | K03 allows `secret.manage` on `Secret::"<owner>/<name>"`: people in the IDM group mapped to `secret-admins` (rule `default.secret.admins-manage`), agents never (`baseline.admin.no-agent`) | `k18.forbidden.denied` | the entry of K03 |
 | For `putSecretVersion` and `destroySecretVersions`: a sign-in at most 5 minutes old | `k18.forbidden.sign_in_age` | `refused` with `sign_in_age` |
 
-`listSecrets` returns the secrets that K03 allows. When there are some, but none that the person may manage, they are no administrator, and the answer is the refusal of K03. A person who acts through an agent is refused there as well; the entry is `system.refused`, because the request names no secret.
+**A value in the wrong field** would stay for good. A name is in the metadata, in the events and in the evidence chain, and a credential of 32 hexadecimal digits is also a name that fits. Everybody who manages secrets reads the reasons, and the chain has their hash. So this is the first check of all, because the question to K03 and every refusal after it put the name into the chain. Case, spaces and line breaks make no difference. A very short value can be in a reason by chance; the person words it differently then. Two things K18 cannot see: a part of a value, and a credential in the name or the reason when something else is in the field for the value. It does not look at the reason of a destruction, because the request has no value to compare with.
+
+No error of this unit repeats what was in a field. The detail has the name of the field, also when a time stamp cannot be read, and the log has the same text.
+
+`listSecrets` returns the secrets that K03 allows. When there are none of these, K18 asks K03 one more question: whether the person may manage the secrets of that owner at all (`Secret::"<owner>/*"`). If so, the list is empty; if not, the answer is the refusal of K03. Without an owner the question is about `Secret::"k18-secrets/*"`. This unit holds no secret, so a rule allows that only to somebody who may manage secrets whoever holds them. Somebody who may manage those of one component alone names it, or gets a refusal as long as it has none. The question is the same whether there are secrets or not. So nobody learns from the answer which systems are connected, unless they may manage them. A person who acts through an agent is refused there as well; the entry is `system.refused`, because the request names no secret.
 
 ### 4.2 Versions
 
@@ -74,6 +79,8 @@ The first check that fails gives the answer:
 | Somebody destroys versions, for example after a leak | `destroyed` at once | `destroyed` per version | `destroyed` per version |
 
 - No older version becomes current when the current one is destroyed. Holders get `404` until somebody stores a new one, so that a leaked credential is never followed by an older one that nobody has thought of.
+- **Two people who change the same secret:** in `based_on` somebody says which version was current when they looked, `0` when none was. If it is another one by now, or none, K18 answers `k18.conflict.changed_meanwhile` and stores nothing, and the evidence chain has no entry. K18 compares while it holds the lock of the secret, so only one of two requests at the same time succeeds. It is the current version and not the newest one that counts, because a destruction makes no new version: a page from before a leak would otherwise store the credential again that somebody has just destroyed. After a lost answer the same request does not store the value a second time either.
+- **Without `based_on` the last one wins,** and nobody is told: the value of the one before goes into the overlap like any other. Whoever shows a secret to a person before they change it knows the version and sends it.
 - A destruction waits for the reads of the same secret that have begun before it. After its answer nobody gets the value any more.
 - A credential whose expiry is in the past is refused, and one whose owner is no workload that the contract lets read secrets: nobody could ever use it.
 - `putSecretVersion` and `destroySecretVersions` need a reason of at least 20 characters.
@@ -107,6 +114,9 @@ The same round ends the overlaps that are over, and looks for credentials that e
 
 - Owner reads its secret; a certificate of another workload gets `404` and a `refused` entry, whether the secret exists or not.
 - An agent's token and a service account are refused on every operation for people; an old sign-in on every change; values never appear in responses to people, in the log, the evidence or the events.
+- A value that is also in the name or the reason is refused before K03 is asked, and the evidence chain has no entry. No error has anything of the request.
+- Somebody who has seen another current version than there is stores nothing: not when it was replaced, and not when it was destroyed. Without `based_on` the value is stored.
+- Whoever may manage no secret gets the same refusal for a list whether there are secrets or not, with an owner and without. An administrator gets an empty list.
 - Rotation: the holder receives `k18.secret.changed`, reads the new version, and the old one is unreadable after the overlap.
 - What the chain calls destroyed is not readable after a restore, whether the entry is in the current epoch of the chain or in an earlier one. A new value with the same version number stays.
 - Without K13, the key service or K03 nothing is read or changed that needs them.

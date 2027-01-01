@@ -13,7 +13,7 @@ The key service: the only way to the keys of an installation. It signs, wraps an
 | Contract | Version | Role |
 |---|---|---|
 | `k18.key-service.v1` | 0.6 | provided |
-| `k18.errors.v1` | 0.3 | the errors of the unit |
+| `k18.errors.v1` | 0.4 | the errors of the unit |
 | `k18.key-rules.v1` | 0.6 | which component may do what with which key; compiled in |
 | `k02.identity.v1` | – | called through [rust-trust](../../libs/rust-trust/README.md) for the list of revocations |
 | `k13.evidence.v1` | – | called through rust-trust; every section of the journal and every destruction is an entry there, and so is every lock of a signing key; the unit reads its own entries about both |
