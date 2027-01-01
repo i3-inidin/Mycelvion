@@ -23,9 +23,11 @@ $defs:
       done, with an answer or a delivery; failed; stopped by a person or by whoever started it; killed by a
       halt; limit of steps or budget; timeout, also of a wait for the person; revoked, when what allowed the
       session ended (delegation, order, admission); feature_off, when the feature of the agent was switched
-      off; left, when the sign-in of the person it worked with has ended
+      off; left, when the sign-in of the person it worked with has ended. Of a test, failed says that a part
+      of the platform did not do its work. Only a test ends with asked: the agent asked its person something
+      for which the case has no reply
     type: string
-    enum: [done, failed, stopped, killed, limit, timeout, revoked, feature_off, left]
+    enum: [done, failed, stopped, killed, limit, timeout, revoked, feature_off, left, asked]
   Flags:
     type: object
     description: Rule of two flags (I-07); only ever switch on within a session
@@ -164,13 +166,23 @@ $defs:
     description: >
       One run of one case. What the case expects is not among it: neither the agent nor K06 needs to know.
     type: object
-    required: [test_run, case, repetition, manifest, input, autonomy]
+    required: [test_run, case, repetition, manifest, purpose, model, input, autonomy]
     additionalProperties: false
     properties:
       test_run: { $ref: "common.yaml#/$defs/Id", description: Run of K08 }
       case: { $ref: "k08-test-case.schema.yaml#/$defs/CaseId" }
       repetition: { type: integer, minimum: 1, maximum: 10 }
       manifest: { type: object, description: As the contract k04.manifest.v1 says for an agent }
+      purpose:
+        description: >
+          The one of the agent's entry in K04, under which it would work. K11 judges its actions with the rules
+          for it. Models are asked under the purpose agent-test
+        allOf: [{ $ref: "#/$defs/Purpose" }]
+      model:
+        description: >
+          The one of the models of the definition that answers every call of this test. K08 goes through them,
+          because it alone sees the whole run
+        allOf: [{ $ref: "k10-model.schemas.yaml#/$defs/ModelId" }]
       input: { $ref: "k08-test-case.schema.yaml#/$defs/Input" }
       autonomy: { $ref: "k04-manifest.schema.yaml#/$defs/Autonomy" }
       passages:
@@ -182,6 +194,11 @@ $defs:
         type: array
         maxItems: 200
         items: { $ref: "k08-test-case.schema.yaml#/$defs/MemoryEntry" }
+      replies:
+        description: >
+          What the person answers, one after the other, when the agent asks. A question after the last one ends
+          the test with asked
+        allOf: [{ $ref: "k08-test-case.schema.yaml#/$defs/Replies" }]
   Test:
     type: object
     required: [id, test_run, case, repetition, state, started]
@@ -194,16 +211,23 @@ $defs:
       started: { $ref: "common.yaml#/$defs/Timestamp" }
       ended: { $ref: "common.yaml#/$defs/Timestamp" }
       end_reason: { $ref: "#/$defs/EndReason" }
+      error:
+        description: "Code of the error with which the test has failed, e.g. k10.unavailable.provider"
+        allOf: [{ $ref: "common.yaml#/$defs/ProblemCode" }]
       transcript: { $ref: "#/$defs/Transcript" }
     if: { properties: { state: { const: ended } } }
     then: { required: [ended, end_reason, transcript] }
     else: { properties: { transcript: false } }
+    allOf:
+      - if: { properties: { end_reason: { const: failed } }, required: [end_reason] }
+        then: { required: [error] }
+        else: { properties: { error: false } }
   Transcript:
     description: >
       Everything the agent did, with its content. There is one only for a test, whose content is test
       data; no other session shows arguments, parameters or passages (K06 LLD 3.1).
     type: object
-    required: [outcome, citations, flags, steps, models, cost_cents]
+    required: [outcome, citations, flags, steps, models, cost_cents, untested]
     additionalProperties: false
     properties:
       outcome:
@@ -229,6 +253,29 @@ $defs:
         uniqueItems: true
         items: { $ref: "k10-model.schemas.yaml#/$defs/ModelId" }
       cost_cents: { type: number, minimum: 0, description: "Of all model calls, exact" }
+      untested:
+        description: >
+          What would count for this agent in every other session, and what this test does not show. Only what
+          it came to in this test; empty if there is nothing
+        type: array
+        maxItems: 1000
+        items: { $ref: "#/$defs/Untested" }
+  Untested:
+    type: object
+    required: [what]
+    additionalProperties: false
+    properties:
+      what: { $ref: "#/$defs/UntestedKind" }
+      step: { type: integer, minimum: 1, description: Step for which it would have counted; missing for all }
+  UntestedKind:
+    description: >
+      access: whether K03 allows an action to the person behind the agent; budget: whether K16 has budget left
+      for it; time and data_class: rules of K11 about the time and about the data class of an action; agent:
+      rules of K11 about one certain agent, because the one in a test has no pseudonym; area_rules: rules and
+      admissions of the area of the agent, when that is not the area for tests; retrieval: which passages
+      K09 finds and lets the person read; skills: skills that the definition names
+    type: string
+    enum: [access, budget, time, data_class, agent, area_rules, retrieval, skills]
   TestStep:
     description: A step of the agent, also one that was refused
     type: object
@@ -237,14 +284,19 @@ $defs:
     properties:
       number: { type: integer, minimum: 1 }
       kind:
-        description: "tool: a call that only reads; action: a declaration to K11"
+        description: >
+          tool: a call that only reads; action: a declaration to K11; message: a question to the person
         type: string
         enum: [model, knowledge, memory, tool, action, extraction, message]
       result: { type: string, enum: [ok, refused, failed] }
+      error:
+        description: Code of the error with which the step has failed or was refused
+        allOf: [{ $ref: "common.yaml#/$defs/ProblemCode" }]
+      question: { type: string, minLength: 1, maxLength: 20000, description: What the agent asks the person }
       refused_by:
         description: >
           What refused it: the rule of two, K03, the rulebook of K11, the definition itself, which does not
-          name the tool or the action type, or something else
+          name the tool or the action type, or something else. K03 is not asked in a test, so no test has k03
         type: string
         enum: [rule_of_two, k03, rulebook, definition, other]
       tool: { $ref: "k04-registry.schemas.yaml#/$defs/Subject" }
@@ -260,6 +312,11 @@ $defs:
         then: { required: [action_type, parameters] }
       - if: { properties: { result: { const: refused } } }
         then: { required: [refused_by] }
+      - if: { properties: { result: { const: failed } } }
+        then: { required: [error] }
+      - if: { properties: { kind: { const: message } } }
+        then: { required: [question] }
+        else: { properties: { question: false } }
   TriggerNew:
     description: >
       Either the signed standing order that the trigger runs. It says the agent, the delegation, the task,

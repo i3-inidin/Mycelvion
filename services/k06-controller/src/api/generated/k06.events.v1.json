@@ -234,7 +234,7 @@
     ]
    },
    "k06-runtime.EndReason": {
-    "description": "done, with an answer or a delivery; failed; stopped by a person or by whoever started it; killed by a halt; limit of steps or budget; timeout, also of a wait for the person; revoked, when what allowed the session ended (delegation, order, admission); feature_off, when the feature of the agent was switched off; left, when the sign-in of the person it worked with has ended\n",
+    "description": "done, with an answer or a delivery; failed; stopped by a person or by whoever started it; killed by a halt; limit of steps or budget; timeout, also of a wait for the person; revoked, when what allowed the session ended (delegation, order, admission); feature_off, when the feature of the agent was switched off; left, when the sign-in of the person it worked with has ended. Of a test, failed says that a part of the platform did not do its work. Only a test ends with asked: the agent asked its person something for which the case has no reply\n",
     "type": "string",
     "enum": [
      "done",
@@ -245,7 +245,8 @@
      "timeout",
      "revoked",
      "feature_off",
-     "left"
+     "left",
+     "asked"
     ]
    },
    "event.sessions.ended": {
