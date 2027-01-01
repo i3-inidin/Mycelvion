@@ -10,28 +10,28 @@ import (
 )
 
 const (
-	// Entrance is the component that people come in by.
-	Entrance = "k01"
+	// Entrance is the unit of K01 that the stand plays: people sign in over it, and it gets tokens for every component.
+	// So the real K01 gets no more than in an installation.
+	Entrance = "k01-stand"
 	// identityConfiguration is the contract of the document that tells K02 who gets tokens for whom.
 	identityConfiguration = "k02.configuration.v1"
 )
 
-// audiences returns who gets tokens for whom. An installation lists only what its units call. The stand also plays
-// components without a unit, or whose unit does not call yet what it may, so the contracts decide here. As K01 it
-// stands for whoever has called a component with a token, and therefore K01 gets tokens for all.
+// audiences returns who gets tokens for whom. The units get the list of a real installation, so a call that a
+// description lacks fails here as well. Only workloads that the stand alone plays get what the contracts allow them,
+// and the entrance gets everything.
 func audiences(units *installation.Installation, callers []string) []installation.Audience {
-	names := slices.Clone(callers)
+	names, known := slices.Clone(callers), map[string]bool{Entrance: true}
 	for _, unit := range units.Units {
-		names = append(names, unit.Workload)
+		names, known[unit.Workload] = append(names, unit.Workload), true
 	}
 	slices.Sort(names)
-	entrance := installation.Audience{Name: Entrance}
-	var listed []installation.Audience
+	listed, entrance := units.Audiences(), installation.Audience{Name: Entrance}
 	for _, name := range slices.Compact(names) {
 		if !strings.Contains(name, "-") {
 			entrance.For = append(entrance.For, name)
 		}
-		if reached := units.Reachable(name); name != Entrance && len(reached.For) > 0 {
+		if reached := units.Reachable(name); !known[name] && len(reached.For) > 0 {
 			listed = append(listed, reached)
 		}
 	}

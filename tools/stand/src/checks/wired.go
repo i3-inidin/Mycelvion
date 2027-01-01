@@ -168,13 +168,10 @@ func (r *relay) Token(ctx context.Context, call callctx.Call, audience string) (
 	return text, key, nil
 }
 
-// fetch gets a new token. K01 has the session of the person; everybody else has been called with a token
-// and exchanges it for one for the next component (K02 LLD 5.4). When K02 knows of no business between the two, it has
-// to refuse that. The unit refuses such a component before it looks at a token, so any one will do then.
+// fetch gets a new token: the component has been called with a token and exchanges it for one for the next component
+// (K02 LLD 5.4). K02 has to refuse that when no unit of this name calls the other one. The contract can allow the call
+// all the same, and then the stand gets the token itself.
 func (r *relay) fetch(ctx context.Context, call callctx.Call, audience string) (string, *jose.LocalSigner, error) {
-	if r.name == entrance {
-		return r.who.Token(ctx, call, audience)
-	}
 	component, _, _ := strings.Cut(r.name, "-")
 	given, _, err := r.who.Token(ctx, call, component)
 	if err != nil {
@@ -188,14 +185,13 @@ func (r *relay) fetch(ctx context.Context, call callctx.Call, audience string) (
 		"grant_type": {furtherGrant}, "audience": {audience},
 		"subject_token": {given}, "subject_token_type": {accessType},
 	})
-	if r.callers.stand.GivesTokens(r.name, audience) {
-		return text, own.key, err
-	}
 	switch {
+	case r.callers.stand.GivesTokens(r.name, audience):
+		return text, own.key, err
 	case err == nil:
 		return "", nil, errors.New("K02 gives it, although it knows of no business between the two")
 	case tokens.Refusal(err) != "invalid_target":
 		return "", nil, err
 	}
-	return given, r.who.key, nil
+	return r.who.Token(ctx, call, audience)
 }
