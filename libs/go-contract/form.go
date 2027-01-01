@@ -31,18 +31,19 @@ func MustForm(text string) *Form {
 // outward are the keywords with which a schema names itself or another document.
 var outward = []string{"$schema", "$id", "$anchor", "$dynamicRef", "$dynamicAnchor", "$recursiveRef", "$vocabulary"}
 
-// ReadForm reads the schema of a form that somebody else has written, e.g. the parameters of a tool. Everything it
-// means has to be in the text itself: a reference to another document is refused, because reading that one would
-// open a file or an address which the author of the schema has chosen.
-func ReadForm(text []byte) (*Form, error) {
-	document, err := jsonschema.UnmarshalJSON(bytes.NewReader(text))
+// ReadForm reads the schema of a form that arrives while the program runs, e.g. from the definition of a workflow or
+// as the parameters of a tool. The error says what is wrong with it. Everything the schema means has to be in the text
+// itself: a reference to another document is refused, because reading that one would open a file or an address which
+// the author of the schema has chosen.
+func ReadForm(text string) (*Form, error) {
+	document, err := jsonschema.UnmarshalJSON(strings.NewReader(text))
 	if err != nil {
 		return nil, fmt.Errorf("read form: %w", err)
 	}
 	if err := inside(document); err != nil {
 		return nil, err
 	}
-	return readForm(string(text), "")
+	return readForm(text, "")
 }
 
 // inside returns an error if a schema leads out of its own text. A member of this name whose value is no text is

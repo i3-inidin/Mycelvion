@@ -14,7 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `Last` for work that is done when a unit ends, before its connections close.
 - Repeated requests: `once` answers a repeat with the answer of the first request, and forgets a person whose data is
   erased.
-- PostgreSQL server in a container for tests, also one that vanishes (`storetest.Vanishing`).
+- PostgreSQL server in a container for tests, also one that vanishes (`storetest.Vanishing`), and its administrator for whoever prepares databases (`storetest.Administrator`).
 - Tables of libraries in the database of a unit (`store.Part`).
 - `Lend`: the database of a program that is not ours, which gets neither the certificate nor the password.
 - Measurements: connections in use and their limit, and the age of the oldest message that waits in an outbox.

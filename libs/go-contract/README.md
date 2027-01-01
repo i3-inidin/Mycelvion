@@ -6,7 +6,7 @@ Makes the contracts executable (I-21, [ADR-0042](../../docs/decisions/ADR-0042.m
 
 The package `sample` makes small messages that match a contract, so that tests can call every operation and play every provider without anybody writing the messages. A schema it cannot fill is an error, never a message that does not match.
 
-A `Form` checks a JSON text against a schema that belongs to a program and not to a contract, such as the form in which a model has to answer. `ReadForm` reads one that somebody else has written and refuses whatever leads out of its text.
+A `Form` checks a JSON text against a schema that belongs to a program and not to a contract, such as the form in which a model has to answer. `ReadForm` takes a schema that arrives while the program runs, such as one in the definition of a workflow or the parameters of a tool. It returns an error for a broken one, and for whatever leads out of its text.
 
 ## Contracts
 

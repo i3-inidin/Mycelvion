@@ -42,7 +42,7 @@ func checkReads(reads []reading) error {
 			return &Fault{Detail: "reads: " + each.Name + " is there twice"}
 		}
 		named[each.Name] = true
-		if _, err := contract.ReadForm(each.Parameters); err != nil {
+		if _, err := contract.ReadForm(string(each.Parameters)); err != nil {
 			return &Fault{Detail: fmt.Sprintf("reads: parameters of %s: %v", each.Name, err)}
 		}
 		schema, err := size(each.Parameters)

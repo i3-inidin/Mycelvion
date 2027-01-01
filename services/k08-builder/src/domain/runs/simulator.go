@@ -79,7 +79,7 @@ func (s *Simulator) Answer(ctx context.Context, asked Asked) (Returned, error) {
 	case !kept:
 		return Returned{}, refusal.New(refusal.WrongState, "the test has ended")
 	case response == nil:
-		return Returned{}, refusal.New(refusal.NoResponse, 
+		return Returned{}, refusal.New(refusal.NoResponse,
 			"the case has no response for this call of "+asked.Tool+"/"+asked.Operation)
 	}
 	return Returned{

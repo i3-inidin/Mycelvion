@@ -46,7 +46,11 @@ func TestInstallationNeedsTwoPeople(t *testing.T) {
 	f.refused(f.apply(Command{Confirm: &Confirm{Halt: pending.ID, Cause: cause(anna)}}), SamePerson)
 	f.refused(f.apply(Command{Confirm: &Confirm{Halt: wire.NewID(), Cause: cause(bert)}}), Unknown)
 
-	confirm := Command{Confirm: &Confirm{Halt: pending.ID, Cause: cause(bert)}}
+	unseen := Confirm{Halt: pending.ID, Revision: pending.Revision + 1, Cause: cause(bert)}
+	f.refused(f.apply(Command{Confirm: &unseen}), Changed)
+	f.phase(pending.ID, Pending)
+
+	confirm := Command{Confirm: &Confirm{Halt: pending.ID, Revision: pending.Revision, Cause: cause(bert)}}
 	halt := f.halted(f.apply(confirm))
 	if halt.State != Active || !halt.ConfirmUntil.IsZero() ||
 		!slices.Equal(halt.Authors, []wire.Pseudonym{anna, bert}) {

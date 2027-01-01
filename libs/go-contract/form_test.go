@@ -64,7 +64,7 @@ func TestAFormOfSomebodyElseStaysInItsText(t *testing.T) {
 		`{"type": "thing"}`: "compile form",
 		`{"type": "object"`: "read form",
 	} {
-		form, err := ReadForm([]byte(text))
+		form, err := ReadForm(text)
 		switch {
 		case fault == "" && err != nil:
 			t.Errorf("%s: %v", text, err)
@@ -73,6 +73,19 @@ func TestAFormOfSomebodyElseStaysInItsText(t *testing.T) {
 		case fault != "" && (err == nil || !strings.Contains(err.Error(), fault)):
 			t.Errorf("%s: %v, not %s", text, err, fault)
 		}
+	}
+}
+
+func TestAFormFromElsewhereCanBeBroken(t *testing.T) {
+	form, err := ReadForm(note)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := form.Check("answer", []byte(`{"lines": ["a long one"]}`)); err == nil {
+		t.Error("it takes what it must not take")
+	}
+	if _, err := ReadForm(`{"type": 5}`); err == nil {
+		t.Error("nobody notices that it is broken")
 	}
 }
 
