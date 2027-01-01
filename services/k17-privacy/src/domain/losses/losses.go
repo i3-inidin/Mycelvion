@@ -72,7 +72,9 @@ type Origin struct {
 
 // canBeGone says whether something that ended then may have gone at the end of retention. Over is the time before which
 // that is so; the zero origin is no end.
-func (o Origin) canBeGone(over time.Time) bool { return !o.At.IsZero() && o.At.Before(over.Add(margin)) }
+func (o Origin) canBeGone(over time.Time) bool {
+	return !o.At.IsZero() && o.At.Before(over.Add(margin))
+}
 
 // Loss is a request or a legal hold that the database lacks.
 type Loss struct {
