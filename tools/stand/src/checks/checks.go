@@ -44,7 +44,7 @@ func until(ctx context.Context, wait time.Duration, look func() error) error {
 // Names returns every name a caller can have in a contract. The stand gives certificates to those
 // that have no unit yet, so that the checks can call as them.
 func Names() []string {
-	names := []string{"k01-front", "k01-voice", "k09-connector-files", "k11-adapter-files", "k18-installer"}
+	names := []string{"k01-front", "k01-voice", "k09-connector-files", "k11-adapter-rest", "k18-installer"}
 	for number := range 21 {
 		names = append(names, fmt.Sprintf("k%02d", number+1))
 	}
