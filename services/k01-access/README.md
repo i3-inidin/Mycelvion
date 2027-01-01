@@ -14,6 +14,7 @@ Built so far:
 - requests over a session, with an access token for the area in which the person works;
 - conversations with the assistant, questions with their answers in one piece or as a stream, feedback, search and passages: K05 and K09 answer, K01 hands on;
 - what belongs to a person, or what they answer for: memory, budgets, requests about their own data, referrals, unresolved actions, the directory of agents, reports, incidents and obligations. The component that keeps it answers, K01 hands on;
+- halts: people see, order, confirm and release them, and K14 decides and acts; this works during every halt, with the session and a new sign-in;
 - the end of a session: the person signs out or signs in anew, nobody uses it, or K02 gives no token any more;
 - messages to people: a component hands them over, and the web application shows them to everybody whom they are for;
 - notices about incidents and about the end of requests about one's own data, which follow from events of K21 and K17;
@@ -25,24 +26,25 @@ What is not there yet: access tokens of people's own programs; messages over Tea
 
 | Contract | Version | Role |
 |---|---|---|
-| `k01.api.v1` | 0.14 | provided at both doors: outside for people, inside for K06. Built are the operations that LLD part 4, 1.1 names; every other one answers `k01.unavailable.not_built` |
+| `k01.api.v1` | 0.15 | provided at both doors: outside for people, inside for K06. Built are the operations that LLD part 4, 1.1 names; every other one answers `k01.unavailable.not_built` |
 | `k01.internal.v1` | 0.2 | provided at the inner door: messages to people from K07, `exportRecords` for K17. A message for Teams or mail gets `k01.unavailable.not_built` |
-| `k01.web.v1` | 0.13 | provided at the outer door. The application behind `openApplication`, `openConversation`, `openMessages` and `getAsset` is in the image |
-| `k02.identity.v1` | 0.28 | called: `pushAuthorization`, `token`, `endSession`, and `listGroupMembers` for the role `incident-admins`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
+| `k01.web.v1` | 0.14 | provided at the outer door. The application behind `openApplication`, `openConversation`, `openMessages` and `getAsset` is in the image |
+| `k02.identity.v1` | 0.28 | called: `pushAuthorization`, `token`, `endSession`, `listGroupMembers` for the role `incident-admins`, and `getAgent` for the agent of a halt; `authorize`, `callback` and `clientKeys` are passed on to K02 |
 | `k02.events.v1` | 0.4 | followed: `mycelvion.k02.persons`, for who has left |
 | `k02.id-token.v1` | 0.1 | what K02 says about somebody who has signed in |
 | `k02.scim.v1` | 0.2 | passed on to K02's unit `k02-directory`, for the customer's IDM |
-| `k04.registry.v1` | 0.11 | called: `listDirectory` |
+| `k04.registry.v1` | 0.11 | called: `listDirectory`, and `listEntries` for the tool of a halt |
 | `k05.assistant.v1` | 0.8 | called: conversations, `ask` (always as a stream), `giveFeedback` |
 | `k09.retrieval.v1` | 0.15 | called: `retrieve`, `getPassage` |
 | `k11.action.v1` | 0.13 | called: approvals and executions |
 | `k12.experience.v1` | 0.6 | called: the personal memory |
+| `k14.halt.v1` | 0.7 | called: halts of people; followed through [go-trust](../../libs/go-trust/README.md) |
 | `k16.budget.v1` | 0.3 | called: `listBudgets` |
-| `k17.privacy.v1` | 0.11 | called: requests, exports, proofs; for the data that K01 itself has `confirm` and `checkLegalHolds`, through [go-privacy](../../libs/go-privacy/README.md) |
+| `k17.privacy.v1` | 0.12 | called: requests, exports, proofs; for the data that K01 itself has `confirm` and `checkLegalHolds`, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k17.events.v1` | 0.4 | followed: `mycelvion.k17.requests` |
 | `k21.incidents.v1` | 0.6 | called: `reportBehaviour`, incidents, `listObligations` |
 | `k21.report.v1` | 0.2 | followed: `mycelvion.k21.incidents`, for the consequence `notify` and the end of an incident |
-| `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md); K01 writes the type `k01.session` |
+| `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md); K01 writes the type `k01.session` |
 
 ## Image
 

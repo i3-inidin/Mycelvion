@@ -51,8 +51,8 @@ type preparation struct {
 
 // Prepare makes the streams of the units that publish and the consumers of those that follow, where they
 // are missing. What is there already stays as it is: Prepare compares it and says what differs, because
-// other limits can delete events. The administrator calls it at every installation and update. After an error
-// the items say how far it came.
+// other limits can delete events. It also names what no unit needs; that is different, too. The administrator
+// calls it at every installation and update. After an error the items say how far it came.
 func Prepare(ctx context.Context, server jetstream.JetStream, units []Unit, limits Limits) ([]Item, error) {
 	work := &preparation{server: server, limits: limits, seen: map[string]bool{}}
 	err := work.all(ctx, units)
@@ -86,7 +86,7 @@ func (p *preparation) all(ctx context.Context, units []Unit) error {
 			}
 		}
 	}
-	return nil
+	return p.unneeded(ctx)
 }
 
 // stream prepares the one stream of a component.
@@ -95,7 +95,7 @@ func (p *preparation) stream(ctx context.Context, component string) error {
 		return nil
 	}
 	p.seen[component] = true
-	name, wanted := "stream "+component, streamOf(component, p.limits)
+	name, wanted := streamName(component), streamOf(component, p.limits)
 	found, err := p.server.Stream(ctx, component)
 	switch {
 	case err == nil:
@@ -110,7 +110,7 @@ func (p *preparation) stream(ctx context.Context, component string) error {
 // consumer prepares the consumer that keeps a unit's place.
 func (p *preparation) consumer(ctx context.Context, workload string, one Follow) error {
 	component, wanted := one.Provider.Component(), consumerOf(workload, one.Subject)
-	name := "consumer " + wanted.Durable + " of stream " + component
+	name := consumerName(wanted.Durable, component)
 	found, err := p.server.Consumer(ctx, component, wanted.Durable)
 	switch {
 	case err == nil:

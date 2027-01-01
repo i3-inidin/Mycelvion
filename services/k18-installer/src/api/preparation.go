@@ -1,0 +1,48 @@
+// What the preparation of an installation says to people.
+
+package api
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
+)
+
+// Occasion says what was prepared, when and with what. Whoever keeps the text finds out later what it was about.
+type Occasion struct {
+	// Title names the work and the installation.
+	Title   string
+	Started time.Time
+	// Program is the version of this program, which is that of the release, and Package the directory with the
+	// descriptions.
+	Program, Package string
+	// Servers say who was asked, and at which address.
+	Servers []string
+}
+
+// Preparation returns what was made and found as a text.
+func Preparation(occasion Occasion, items []transport.Item) string {
+	var text strings.Builder
+	fmt.Fprintf(&text, "%s\n%s, program %s, package %s\n", occasion.Title,
+		occasion.Started.UTC().Format(time.RFC3339), occasion.Program, occasion.Package)
+	for _, each := range occasion.Servers {
+		fmt.Fprintf(&text, "With %s\n", each)
+	}
+	text.WriteString("\n")
+	count := map[transport.State]int{}
+	for _, item := range items {
+		count[item.State]++
+		fmt.Fprintf(&text, "%-9s  %s\n", item.State, item.Name)
+		for _, difference := range item.Differences {
+			fmt.Fprintf(&text, "           %s\n", difference)
+		}
+	}
+	fmt.Fprintf(&text, "\nMade: %d. Right: %d. Different: %d.\n",
+		count[transport.Made], count[transport.Right], count[transport.Different])
+	if count[transport.Different] > 0 {
+		text.WriteString("What is different was left as it is. Somebody has to decide what is right.\n")
+	}
+	return text.String()
+}

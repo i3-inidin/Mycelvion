@@ -60,6 +60,9 @@ func TestHaltsReachTheFollowerAtOnce(t *testing.T) {
 	eventually(t, follower, call, "")
 	kernel.Halts.Set(halt.Halt{Scope: halt.Installation, Effect: halt.Stop})
 	eventually(t, follower, call, "k09.halted.halt")
+	if found, err := follower.InForce(); err != nil || len(found) != 1 || found[0].Scope != halt.Installation {
+		t.Errorf("in force are %+v, %v", found, err)
+	}
 	kernel.Halts.Set()
 	eventually(t, follower, call, "")
 }
@@ -88,6 +91,9 @@ func TestSilentKillSwitchGivesNoState(t *testing.T) {
 	halted := follower.Check(callctx.NewCall("operations"))
 	if halted == nil || halted.Code != "k09.halted.halt_state" {
 		t.Errorf("without a state the call gets %v", halted)
+	}
+	if found, err := follower.InForce(); err == nil {
+		t.Errorf("without a state %+v is in force", found)
 	}
 	if follower.Current() == nil {
 		t.Error("the unit would be ready without a halt state")

@@ -44,11 +44,10 @@ impl Api {
         Self { facade, catalogue }
     }
 
-    /// Reads a body that fits the contract. If it cannot be read then, program and contract do not
-    /// fit together.
+    /// Reads a body that fits the contract.
     fn read<T: DeserializeOwned>(&self, request: &Request) -> Result<T, Problem> {
         let body = request.read();
-        body.map_err(|error| self.catalogue.unexpected(error))
+        body.map_err(|error| error.problem(&self.catalogue))
     }
 
     /// Turns a refusal into the problem the caller gets.

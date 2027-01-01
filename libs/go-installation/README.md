@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Knows the units of an installation and their connections from what each unit says about itself in its `unit.json` ([ADR-0043](../../docs/decisions/ADR-0043.md), [K18 LLD](../../docs/components/K18-keys-package-operations/lld-operations.md) 5.1), so that nobody writes them down a second time. Consumers: the [test stand](../../tools/stand/README.md); [k18-installer](../../services/k18-installer/README.md) follows, to prepare what the units need.
+Knows the units of an installation and their connections from what each unit says about itself in its `unit.json` ([ADR-0043](../../docs/decisions/ADR-0043.md), [K18 LLD](../../docs/components/K18-keys-package-operations/lld-operations.md) 5.1), so that nobody writes them down a second time. Consumers: the [test stand](../../tools/stand/README.md), and [k18-installer](../../services/k18-installer/README.md), which prepares what the units need.
 
 - `Load` reads the descriptions, the contracts that they name and the groups in the shipped rules of K03, and refuses a connection that no contract allows.
 - `Installation` answers who provides a contract, who may use a program, which streams of events are needed, and which contracts nobody provides yet.
