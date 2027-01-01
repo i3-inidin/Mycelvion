@@ -35,8 +35,10 @@ WHERE person = $1 AND ` + inForce
 // late counts the requests that wait for too long a time, and knows which ones are due first.
 type late struct {
 	requests int
-	// unproven has the number of those that wait only for their proof package.
-	unproven int
+	// unrecorded has the number of those with a destroyed key that the evidence chain does not have, contradicted of
+	// those with a certificate of a key that K18 does not know, and unproven of those that wait only for their proof
+	// package.
+	unrecorded, contradicted, unproven int
 	// parts has their number by the component that they wait for, and by kind.
 	parts map[string]map[requests.Kind]int
 	// due has the day by which the first request of a kind has to be answered.
@@ -48,10 +50,17 @@ func newLate() late {
 	return late{parts: map[string]map[requests.Kind]int{}, due: map[requests.Kind]time.Time{}}
 }
 
-// add counts a request if somebody is missing for too long, and notes when it is due.
-func (l *late) add(request *requests.Request) {
+// add counts a request if somebody is missing for too long, or if something is wrong with a certificate of K18, and
+// notes when it is due.
+func (l *late) add(request *requests.Request, now time.Time) {
 	if first, known := l.due[request.Kind]; request.Owed() && (!known || request.Due.Before(first)) {
 		l.due[request.Kind] = request.Due
+	}
+	if request.Unrecorded(now) {
+		l.unrecorded++
+	}
+	if request.Contradicted() {
+		l.contradicted++
 	}
 	missing := request.Missing()
 	if request.Delayed.IsZero() || len(missing) == 0 {
@@ -72,6 +81,14 @@ func (l *late) notice() string {
 	if l.requests > 0 {
 		said = append(said, fmt.Sprintf("delayed: %d, waiting for %s", l.requests,
 			strings.Join(slices.Sorted(maps.Keys(l.parts)), ", ")))
+	}
+	if l.unrecorded > 0 {
+		said = append(said, fmt.Sprintf("with keys that k18 has destroyed without an entry in k13 for an hour: %d",
+			l.unrecorded))
+	}
+	if l.contradicted > 0 {
+		said = append(said, fmt.Sprintf("with keys of which k18 has given a certificate and says now that there were "+
+			"none: %d", l.contradicted))
 	}
 	if l.unproven > 0 {
 		said = append(said, fmt.Sprintf("without a proof package for an hour: %d", l.unproven))
@@ -101,7 +118,7 @@ func (r *Requests) Proceed(ctx context.Context) (notice string, err error) {
 		}
 		err = errors.Join(err, failure)
 		if request != nil {
-			found.add(request)
+			found.add(request, r.Now())
 		}
 		if request != nil && request.Finished() {
 			finished = append(finished, request)

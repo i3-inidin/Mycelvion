@@ -19,7 +19,7 @@ Handles requests of data subjects, keeps legal holds, and gives works councils a
 
 | Contract | Version | Role |
 |---|---|---|
-| `k17.privacy.v1` | 0.12 | provided |
+| `k17.privacy.v1` | 0.13 | provided |
 | `k17.events.v1` | 0.4 | published |
 | `k17.holders.v1` | 0.7 | who keeps data of people, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k02.identity.v1` | – | called: whether a person can be named in an area |
@@ -92,6 +92,8 @@ Health as in every unit. Notices that need somebody although the unit works:
 | `reviews of legal holds: legal holds to review: <n>` | The review date of so many holds has passed. They stay in force. Two people release a hold, or one of them rejects the release because the hold is still needed |
 | `reviews of legal holds: they wait: <reason>` | The last look at the review dates has failed; the next one follows after a minute |
 | `requests of people: delayed: <n>, waiting for <components>` | So many requests have waited for more than 14 days for a holder, or for K18 to destroy keys. Look at the health report of the components that are named; the measurement `k17.data-requests.delayed` counts them by kind and component, and K15 makes an alert of it |
+| `requests of people: with keys that k18 has destroyed without an entry in k13 for an hour: <n>` | K18 has destroyed keys for so many erasures, and its entries about that do not reach K13. K17 counts none of these keys as destroyed, because a restore of K18 would bring them back. Look at the health report of K18. It sends the entries by itself when K13 takes them |
+| `requests of people: with keys of which k18 has given a certificate and says now that there were none: <n>` | K18 came back from a backup from before these keys were made, and the evidence chain does not have their destruction. K17 does not count them as destroyed and goes on asking. `keys` in the request shows them as `contradicted` with the certificate. Find out which backup K18 came back from, and whether another one can still have the keys. The request goes on when K18 knows the key or its certificate again (LLD, L17-20) |
 | `requests of people: without a proof package for an hour: <n>` | For so many requests everything is done, but K13 has not signed a checkpoint over their last entry. Look at the health report of the unit of K13 that signs checkpoints |
 | `requests of people: they wait: <reason>` | The last look could not do everything; the next one follows after a minute. Without K13 nobody is asked again and no deadline is looked at. Without K18 only the destruction of keys and the proof packages wait |
 | `comparisons with the evidence chain: they wait: <reason>` | K13 has not answered. After a start nobody is asked, nothing is erased, and holders get no answer about requests, erasures and legal holds until the first comparison is over. The same counts when the server of the database has started again or another one has taken over. Otherwise only this notice shows it, and everything else goes on |
@@ -115,7 +117,7 @@ Without K13, K18 or the directory of K02 nobody can set a hold, and without K03 
 
 If a later backup turns up, K17 begins with that one, and what it has is not lacking any more.
 
-A request shows `open` until the event transport has its first event, and every holder that has not confirmed stays `waiting`, also after the due date. An erasure is `closing` as long as K18 has not destroyed every key of the person; `keys` in the request says how far it is. Every request is `closing` until its proof package is there, usually for a minute.
+A request shows `open` until the event transport has its first event, and every holder that has not confirmed stays `waiting`, also after the due date. An erasure is `closing` as long as K18 has not destroyed every key of the person and proven that in the evidence chain; `keys` in the request says how far it is. Every request is `closing` until its proof package is there, usually for a minute.
 
 One log line per request, without content.
 

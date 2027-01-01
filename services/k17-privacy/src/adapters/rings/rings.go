@@ -27,7 +27,8 @@ func (r *Rings) Destroy(ctx context.Context, person wire.Pseudonym, order *reque
 	})
 	if err == nil {
 		order.Answer(requests.KeyState(made.State), requests.Certificate{
-			ID: made.ID, Executed: made.Executed, BackupFreeFrom: made.BackupFreeFrom, Text: made.Text,
+			ID: made.ID, Executed: made.Executed, BackupFreeFrom: made.BackupFreeFrom,
+			Evidence: made.Evidence, Text: made.Text,
 		}, checked)
 		return nil
 	}

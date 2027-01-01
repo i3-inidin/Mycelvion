@@ -21,7 +21,7 @@ func TestTheRequestThatIsDueFirst(t *testing.T) {
 	for _, each := range []*requests.Request{
 		opened(requests.Access, 5), opened(requests.Access, 2), opened(requests.Access, 9), refused,
 	} {
-		found.add(each)
+		found.add(each, noon)
 	}
 	if first := found.due[requests.Access]; !first.Equal(noon.AddDate(0, 1, 2)) {
 		t.Errorf("the first request is due on %s", first)
