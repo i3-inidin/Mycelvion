@@ -267,7 +267,7 @@ K13 checks what it shows before it shows it: entries and proofs against the root
 
 `k13-checkpoint` also reads single entries, but it names the epoch in every question. Go components read with `evidence.Reader` of `go-trust`: `Since` and `After` for all epochs, `Each` and `OfRun` for the current one. Rust components read with `evidence::Reader` of `rust-trust`: `since` for all epochs. Both show the version of each entry. When one is newer than the release knows, they give back nothing of the answer and name the entry, as with a wrong writer: nobody guesses what the newer release has meant. That is so after a rollback, and also in every update that raises a type: as soon as one instance of the newer release writes, those of the older one stop reading (L13-14).
 
-An entry that waits in a component until K13 takes it keeps the version with which it was made, and is sent and repeated with it. K11, K16, K19, K21 and `k13-checkpoint` keep it with the entry.
+An entry that waits in a component until K13 takes it keeps the version with which it was made, and is sent and repeated with it. K02, K11, K16, K19, K21 and `k13-checkpoint` keep it with the entry.
 
 ### 5.2 Audit package (output 3)
 
