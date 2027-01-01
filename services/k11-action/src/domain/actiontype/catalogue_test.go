@@ -34,7 +34,7 @@ func TestTheProductHasItsActionTypes(t *testing.T) {
 func TestACatalogueThatContradictsItselfIsRefused(t *testing.T) {
 	const parameters = `"parameters":{"type":"object","required":["amount","text"],"additionalProperties":false,` +
 		`"properties":{"amount":{"type":"integer"},"text":{"type":"string"},"fee":{"type":"integer"},` +
-		`"to":{"type":"array","items":{"$ref":"#/addresses"}}}}`
+		`"note":{"type":"string"},"to":{"type":"array","items":{"$ref":"#/addresses"}}}}`
 	const counted = `"limits":{"test.per-day":1},`
 	for name, each := range map[string]struct {
 		entry, parameters string
@@ -49,6 +49,10 @@ func TestACatalogueThatContradictsItselfIsRefused(t *testing.T) {
 		"an amount that can miss":     {counted + `"amount":"fee"`, parameters, false},
 		"no limit":                    {`"limits":{}`, parameters, false},
 		"a limit that can miss":       {`"limits":{"payments.fees":"fee"}`, parameters, false},
+		"a place":                     {counted + `"place":"text"`, parameters, true},
+		"a place that can miss":       {counted + `"place":"note"`, parameters, false},
+		"a place that is a number":    {counted + `"place":"amount"`, parameters, false},
+		"a place that does not exist": {counted + `"place":"folder"`, parameters, false},
 		"a derived member nobody has": {counted + `"derived":{"from":"target"}`, parameters, false},
 		"derived from the agent":      {counted + `"derived":{"text":"agent"}`, parameters, false},
 		"a schema that is none":       {counted + `"content":[]`, `"parameters":{"type":"objekt"}`, false},
