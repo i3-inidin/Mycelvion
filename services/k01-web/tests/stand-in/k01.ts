@@ -248,6 +248,10 @@ export class K01 {
           return;
         }
         this.#isGone = true;
+        if (this.losing.has(id)) {
+          response.destroy();
+          return;
+        }
         response.setHeader("Set-Cookie", "session=; Path=/; HttpOnly; Max-Age=0");
         response.writeHead(204).end();
         return;

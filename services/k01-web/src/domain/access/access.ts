@@ -46,8 +46,11 @@ export type AccessState =
   | {
       readonly kind: "signed_in";
       readonly session: Session;
-      /** Why the person is still signed in although they wanted to leave. */
-      readonly stillIn?: Trouble;
+      /**
+       * Why the person has not signed out although they wanted to. Whether they are still signed in
+       * is only certain while the watch knows the area of the session.
+       */
+      readonly notOut?: Trouble;
     }
   /** The session is over for this page, and K01 has still to end it. */
   | { readonly kind: "leaving" }
@@ -179,7 +182,10 @@ export class Access {
     this.signIn();
   }
 
-  /** Ends the session. If that does not work, the person learns that they are still signed in. */
+  /**
+   * Ends the session. If that does not work, K01 may have ended it all the same, so the watch finds
+   * out before anybody says that the person is still signed in.
+   */
   async signOut(): Promise<void> {
     const before = this.state.now();
     if (before.kind !== "signed_in") {
@@ -194,7 +200,8 @@ export class Access {
     if (trouble === undefined) {
       this.#leave("left");
     } else {
-      this.state.set({ ...state, stillIn: trouble });
+      this.state.set({ ...state, notOut: trouble });
+      this.watch.lookInDoubt();
     }
   }
 
