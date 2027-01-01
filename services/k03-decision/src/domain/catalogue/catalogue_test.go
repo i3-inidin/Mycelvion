@@ -13,7 +13,10 @@ func TestPurposes(t *testing.T) {
 	if !known || len(purpose.DataClasses) == 0 || !purpose.AgentsAllowed {
 		t.Errorf("answer-question: %+v", purpose)
 	}
-	for _, id := range []string{"system.halt-state", "just-because", ""} {
+	if tests, known := catalogues.Purpose("agent-test"); !known || tests.AgentsAllowed {
+		t.Errorf("agent-test: %+v", tests)
+	}
+	for _, id := range []string{"system.halt-state", "system.agent-test", "just-because", ""} {
 		if _, known := catalogues.Purpose(id); known {
 			t.Errorf("%q is a purpose for decisions", id)
 		}
@@ -40,6 +43,7 @@ func TestPathDependsOnPurposeAndCaller(t *testing.T) {
 		{"operations", "k18", "w"},
 		{"operations", "k14", "w"},
 		{"operations", "k11", "h"},
+		{"agent-test", "k10", "f"},
 	} {
 		purpose, _ := catalogues.Purpose(test.purpose)
 		if path := purpose.Path(test.caller); path != test.path {

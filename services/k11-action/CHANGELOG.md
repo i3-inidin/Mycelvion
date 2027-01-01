@@ -30,6 +30,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- A dry run for an agent in a test took it for a person who acts alone: nobody compared its autonomy with that of the tool, the rules saw the purpose of the test, and the answer did not say so. Now K06 has to say both (`under_test`), and the answer names `agent` in `unchecked` when a rule looks at it (`k11.action.v1` 0.14).
+- A second attempt that did nothing no longer says that its step has failed when nobody knows what the first one did: it ends as `unresolved`.
+- After an outcome that nobody knows, a second attempt has to use the same version of the same tool for the same type of action. Another version may not know the key of the first attempt, and the target could do the same twice.
 - After an emergency rotation of the key of K19, K11 refused action tokens by the new key for up to a minute. Now it reads the keys again first, and halts when K18 does not answer.
 - No ticket leaves K11 whose requester the tool does not learn: `ticket.create` is denied with the reason `requester_unknown` until K11 can tell the tool who it is.
 - No action reaches a target of the principal's own (`self`) as long as its adapter does not learn who that is: it is denied with the reason `owner_unknown` (`k11.action.v1` 0.13).

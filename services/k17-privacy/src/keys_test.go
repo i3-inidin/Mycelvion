@@ -108,6 +108,31 @@ func TestTheKeysGoAfterTheLastHolder(t *testing.T) {
 	s.silent()
 }
 
+// Keys can be gone before the erasure: a ring at the end of its retention or for an order that K18 has lost,
+// or the key of a ring alone, because others may know it. All of them are proven, and none counts as one
+// that never was.
+func TestKeysThatWentBeforeTheErasureAreProven(t *testing.T) {
+	s := start(t)
+	s.keyed()
+	if !s.Vault.Compromise(ringsOfMia[1]) {
+		t.Fatal("K12 has no key")
+	}
+	k13 := keys.NewService(s.Client("k13", keys.Provider(s.Vault.Address), nil), servicetest.Catalogue(t, "k13"))
+	before, err := k13.DestroyRing(servicetest.Run(t), ringsOfMia[2], keys.Destruction{
+		Reason: "retention_end", Request: wire.NewID(), Checked: time.Now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	made := s.allErase()
+	found := s.shows(made.ID, "k02.order executed", "k12.user executed", "k13.person long nothing_held",
+		"k13.person short nothing_held", "k13.person standard executed")
+	wanted := []wire.ID{found.Keys[0].Certificate, found.Keys[1].Certificate, before.ID}
+	if certificates := s.certified(made.ID); !slices.Equal(certificates, wanted) || slices.Contains(wanted, "") {
+		t.Errorf("the certificates %q instead of %q", certificates, wanted)
+	}
+}
+
 // K18 can be slow or away. The request waits for it, K17 tells people after 14 days, and nothing is proven
 // before the last key is gone.
 func TestAnErasureWaitsForK18(t *testing.T) {

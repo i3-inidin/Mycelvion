@@ -1,7 +1,10 @@
 //! What an instance does when a restore has brought keys back that it may not simply destroy, and
 //! when the evidence chain says something that it cannot use (K18 LLD 4.8 and 6.2).
 
+use std::sync::atomic::Ordering;
+
 use k18_keys::domain::destruction::{Reason, Subject};
+use k18_keys::domain::destruction_list::Proven;
 use mycelvion_wire::Id;
 use serde_json::json;
 
@@ -73,9 +76,11 @@ async fn the_end_of_a_ring_holds_for_its_earlier_versions() {
     create(&bench).await.unwrap();
     bench.back_up().await;
     destroy(&bench, compromised(FIRST)).await.unwrap();
-    assert_eq!(create(&bench).await.unwrap(), SECOND);
+    // Nobody can count from one version to the next.
+    bench.numbers.store(9, Ordering::Relaxed);
+    create(&bench).await.unwrap();
     let erased = destroy(&bench, erasure()).await.unwrap();
-    assert_eq!(erased.content.versions, [2]);
+    assert_eq!(erased.content.versions, [1, 9]);
 
     // The copy has only the first version, and its data was to end as well.
     let bench = bench.put_back().await;
@@ -89,6 +94,49 @@ async fn the_end_of_a_ring_holds_for_its_earlier_versions() {
 }
 
 #[tokio::test]
+async fn the_end_of_a_ring_holds_for_its_later_versions() {
+    let bench = Bench::new(None).await;
+    create(&bench).await.unwrap();
+    bench.halts.set(&[FIRST]);
+    bench.facade.keep_house().await.unwrap();
+    bench.halts.set(&[]);
+    bench.back_up().await;
+    destroy(&bench, compromised(SECOND)).await.unwrap();
+    let erased = destroy(&bench, erasure()).await.unwrap();
+    assert_eq!(erased.content.versions, [1, 2]);
+    // There is nothing more to prove.
+    assert_eq!(destroy(&bench, erasure()).await.unwrap(), erased);
+
+    let bench = bench.put_back().await;
+    assert_eq!(bench.facade.undecided(), None);
+    finish(&bench).await;
+    let again = last(&bench);
+    assert_eq!(again.content.versions, [1, 2]);
+    assert_eq!(again.content.request, erased.content.id);
+}
+
+#[tokio::test]
+async fn the_end_of_a_ring_that_others_may_know_proves_no_erasure() {
+    let bench = Bench::new(None).await;
+    create(&bench).await.unwrap();
+    bench.back_up().await;
+    let known = destroy(&bench, compromised(RING)).await.unwrap();
+    bench.holds.set(&["k13"]);
+    let held = code(destroy(&bench, erasure()).await);
+    assert_eq!(held.as_deref(), Some("conflict.legal_hold"));
+    bench.holds.set(&[]);
+    let erased = destroy(&bench, erasure()).await.unwrap();
+    assert_ne!(erased.content.id, known.content.id);
+    assert_eq!(erased.content.versions, [1]);
+
+    // The first certificate alone would only lock the ring.
+    let bench = bench.put_back().await;
+    assert_eq!(bench.facade.undecided(), None);
+    finish(&bench).await;
+    assert_eq!(last(&bench).content.request, erased.content.id);
+}
+
+#[tokio::test]
 async fn one_order_ends_all_versions_that_are_back() {
     let bench = Bench::new(None).await;
     create(&bench).await.unwrap();
@@ -99,7 +147,7 @@ async fn one_order_ends_all_versions_that_are_back() {
     bench.back_up().await;
     destroy(&bench, compromised(FIRST)).await.unwrap();
     let erased = destroy(&bench, erasure()).await.unwrap();
-    assert_eq!(erased.content.versions, [2]);
+    assert_eq!(erased.content.versions, [1, 2]);
 
     // The copy has both, and the chain has them under two certificates.
     let bench = bench.put_back().await;
@@ -131,6 +179,24 @@ async fn an_erasure_counts_more_than_the_compromise_before_it() {
     let again = last(&bench);
     assert_eq!(again.content.reason, Reason::DataSubjectErasure);
     assert_eq!(again.content.request, erased.content.id);
+}
+
+#[tokio::test]
+async fn the_end_of_a_ring_counts_although_nothing_of_it_was_left() {
+    let bench = Bench::new(None).await;
+    create(&bench).await.unwrap();
+    bench.back_up().await;
+    destroy(&bench, compromised(FIRST)).await.unwrap();
+    let ended = destroy(&bench, erasure()).await.unwrap();
+
+    // The certificate of the version alone would only lock it.
+    let bench = bench.put_back().await;
+    assert_eq!(bench.facade.undecided(), None);
+    finish(&bench).await;
+    let again = certified(&bench).await;
+    assert_eq!(again.content.request, ended.content.id);
+    assert_eq!(again.content.versions, [1]);
+    check_proof(&bench, &again).await;
 }
 
 #[tokio::test]
@@ -206,15 +272,16 @@ async fn an_answer_that_cannot_be_used_is_not_silence() {
 async fn an_entry_that_cannot_be_used_is_not_kept() {
     let bench = Bench::new(None).await;
     create(&bench).await.unwrap();
-    let mut wrong = destroy(&bench, compromised(FIRST)).await.unwrap();
-    wrong.content.id = Id::generate();
-    wrong.content.subject = Subject::parse(TOKEN).unwrap();
-    bench.evidence.destroyed.lock().unwrap().push(wrong);
+    let mut wrong = destroy(&bench, compromised(FIRST)).await.unwrap().content;
+    wrong.id = Id::generate();
+    wrong.subject = Subject::parse(TOKEN).unwrap();
+    let wrong = Proven::new(&wrong, &wrong.keys().unwrap());
+    bench.evidence.proven.lock().unwrap().push(wrong);
     let refused = code(bench.facade.compare().await);
     assert_eq!(refused.as_deref(), Some("halted.evidence"));
 
     // A new version of the program that knows the entry goes on.
-    bench.evidence.destroyed.lock().unwrap().pop();
+    bench.evidence.proven.lock().unwrap().pop();
     bench.facade.compare().await.unwrap();
     let bench = bench.restart().await;
     bench.sign("k02", TOKEN).await.unwrap();

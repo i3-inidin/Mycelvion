@@ -33,7 +33,9 @@ There is one unit, `k14-halt`. It answers the component's main contract, so its 
 | authors | Pseudonyms of who ordered it and who confirmed it; `s-k21` for a rule, `s-k14` for K14 itself |
 | effect | `stop` (all calls) or `read_only` (crossing 1 and 2 continue, crossing 3 halts) |
 | state | See below |
-| times | created, confirm until, observation until, released |
+| revision | A number that grows whenever the halt changes its state; who confirms or releases it gives back the one they have seen (3.4) |
+| times | created, since (when it came into force, the last time if it has come back), confirm until, observation until, released |
+| returned | Why it came back from its observation the last time: another halt with its ID, an anomaly with what it is about, or the signal of a system halt that is missing again |
 
 ```mermaid
 stateDiagram-v2
@@ -102,15 +104,22 @@ A repeat of an order with the same `Idempotency-Key` returns the halt it created
 
 ### 3.3 Installation halt
 
-Requires either two different people whom K03 allows to halt the installation (second confirmation within 10 minutes) or one of them plus a documented review reference. Until the second person has confirmed, the halt is `pending` and stops nothing. If the second person orders the same halt instead of confirming it, that is the confirmation: two people who act at the same moment must not wait for each other. The first person cannot be the second one as well (`k14.conflict.same_person`); they read that somebody else has to do it, not that they are not allowed to. K14 tells K15 what waits for a second person, here and in 3.4, and the alert `SecondPersonNeeded` calls the person on duty at once. A system halt needs neither and ends when its signal returns, after the observation phase.
+Requires either two different people whom K03 allows to halt the installation (second confirmation within 10 minutes) or one of them plus a documented review reference. Until the second person has confirmed, the halt is `pending` and stops nothing. If the second person orders the same halt instead of confirming it, that is the confirmation: two people who act at the same moment must not wait for each other. The first person cannot be the second one as well (`k14.conflict.same_person`); they read that somebody else has to do it, not that they are not allowed to. The confirmation names the revision that the second person has seen. That costs them no time: nothing changes a halt that is `pending` except its confirmation and its end. K14 tells K15 what waits for a second person, here and in 3.4, and the alert `SecondPersonNeeded` calls the person on duty at once. A system halt needs neither and ends when its signal returns, after the observation phase.
 
 ### 3.4 Release and observation
 
 1. People release an `active` halt with a justification, if K03 allows `halt.release`. For the installation two different people have to do so within 10 minutes; until then the halt stays `active`, and the longer of their two observation times counts.
-2. K18 signs the release (key purpose `k14.release`, Ed25519 and ML-DSA-65) before it takes effect. The signed statement names the halt, its scope, target and effect, both people, the hashes of their justifications and the observation time. Without K18 a release waits (`k14.halted.keys`).
+2. K18 signs the release (key purpose `k14.release`, Ed25519 and ML-DSA-65) before it takes effect. The signed statement names the halt with its revision, its scope, target and effect, both people, the hashes of their justifications and the observation time. Without K18 a release waits (`k14.halted.keys`).
 3. The halt moves to `observation` for a configurable time (default 15 min; installation 60 min): the effect becomes `read_only` and K15 watches error and rejection rates.
 4. It returns to `active` when a new halt comes into force or K15 reports an anomaly for the same scope and target; for a halt of the installation any new halt and any anomaly counts. The release is then void.
 5. Otherwise it is `released`; event `k14.observation.ended`.
+
+**Nobody releases what they have not seen.** A halt that comes back is the same halt with the same ID, and perhaps for another reason than the one in front of the person. So every halt has a `revision`, and `releaseHalt` and `confirmHalt` need the one that the person has seen. Another one is the conflict `k14.conflict.halt_changed`, and nothing changes. The halt itself says since when it is in force and why it came back (`since`, `returned`), so that whoever looks again learns the new reason.
+
+- **The replicated command decides,** on every node in the same way, not the node that took the call. That node looks as well, before it has K18 sign: nothing is signed for a release that cannot take effect. A command that is repeated because the leader was lost releases no halt that has come back in between.
+- **The second person is not held up.** The consent of the first person to a release does not change the state, nor does its end after 10 minutes, so there is no new revision, and the second person can use a page from before. If both agree in the same moment, the signed statement of one of them does not name the other; K14 then prepares it once more by itself.
+- **Ordering a halt needs no revision,** also when the order confirms a pending halt of the installation (3.3). Stopping must not wait for a look at the halts.
+- **Why it came back** can be a halt that the person may not see. They get its ID and nothing else of it; `getHalt` refuses it.
 
 ### 3.5 Watchers
 
@@ -174,7 +183,17 @@ The events tell what happened once: `k14.halted` when a halt comes into force or
 - **A node without data does not vote.** Raft assumes that no node loses its files; one that has lost them would help to elect a leader without the last halts. It votes again as soon as the leader has confirmed for the first time that it has everything. If the only other node with the last halts is away, K14 therefore has no leader and everything halts, instead of going on with an older set of halts.
 - K14 is not restored from a backup: an old state would bring back an old set of halts. One node that has lost its volume gets everything from the others.
 - The number and the names of the nodes are fixed when the cluster is formed; their addresses can change.
-- A command that a node cannot read, because its file is damaged or a newer version wrote it, ends its part: it never vouches again and leaves the leadership to another node. The form of the commands therefore stays readable for the next version.
+- A command that a node cannot read, because its file is damaged or a newer version wrote it, ends its part: it never vouches again and leaves the leadership to another node. The form of the commands therefore stays readable for the next version, and a command from before means what it meant then. The revisions of the halts begin with the first command in the form that has them, so that all nodes give the same ones, whatever snapshot they began with. `since` and `returned` are only shown, and nothing decides by them: for a halt that came into force before, they can be absent on one node and there on another.
+- **The update to the halts with revisions goes one way.** All nodes of K14 are updated together, and K01 and K21 directly after them, while nothing is halted. There is no way back: a node of the version before can read neither the new log nor a new snapshot, so K14 would have no majority and everything would halt. This update is therefore not rolled back by itself (K18 LLD part 4, 6.1); if it fails, it is repaired forward.
+
+  | Meanwhile | What people see |
+  |---|---|
+  | The nodes of K14 start | Everything halts until a majority is there again, as after every loss of the majority |
+  | K14 is new, K01 is not | The halts do not show. Confirming and releasing are refused. An order is in force, although the person reads an error; a repeat with the same key orders no second one |
+  | K14 is new, K21 is not | An order of K21 is in force, but K21 cannot use the answer. It files an incident that the halt has failed and repeats the order with the same key for up to 24 hours; once it is updated, the next repeat shows the halt as carried out |
+
+  Every component still sees what is halted, because that state has not changed its form.
+- **From then on a new form of the commands takes two versions:** the first one only reads it, and the next one writes it. So nodes can be updated one after the other, and one version back is possible.
 - Every one to two hours a node writes a snapshot, keeps only the newest and empties the log before it. What K14 has deleted, such as the text of an old halt, so leaves its files; the file of the log can keep it in free pages until they are used again (section 7).
 
 ### 3.9 What has to work during a halt
@@ -222,6 +241,7 @@ What happens when something is missing:
 |---|---|
 | Somebody stops the platform to harm the organisation | Role per scope from K03, two people or a documented review for the installation, limit of halts, every halt evidenced with what allowed it |
 | Somebody ends a halt without being allowed to | Only people, only with a current decision of K03, two for the installation, signed by K18, observation afterwards; system halts cannot be released by anybody |
+| Somebody releases a halt that has come back, with a page from before | The release names the revision they have seen; the replicated command refuses another one (3.4) |
 | One person acts as two | The two pseudonyms must differ; K02 gives a person one pseudonym |
 | An old state is taken for the current one | Majority confirms every answer (3.1); versions never go back; the client library refuses an older one |
 | A foreign node, an old volume or a mistake in the settings brings another state | Only `k14` certificates of this installation; no cluster forms without the operator; a node takes nothing from another cluster, counts only for itself, and without data it does not vote (3.8) |
@@ -233,7 +253,7 @@ What happens when something is missing:
 
 ## 6. Tests
 
-Fail-closed timing (crossings halt after 30 s without state), all scopes matched correctly, installation halt two-person rule, observation return on anomaly, Raft leader loss during a halt, a node cut off from the majority, a node gone without a word, restart from disk, a node without its files, a volume that hangs or is full, of the leader and of another node, a volume of a lost cluster, K13 heartbeat loss → system halt → release after return, heartbeats lost with K13 alive → no halt, K02, K03 and K18 down, K14 started before all others, follow-up actions idempotent, gap in the journal. The time from an order until every crossing refuses the call is measured in every run, with all nodes and with one lost or cut off, and so is the time until K19 has revoked.
+Fail-closed timing (crossings halt after 30 s without state), all scopes matched correctly, installation halt two-person rule, observation return on anomaly, a release with a page from before the return, two releases at the same time on different nodes, a log of an earlier version, Raft leader loss during a halt, a node cut off from the majority, a node gone without a word, restart from disk, a node without its files, a volume that hangs or is full, of the leader and of another node, a volume of a lost cluster, K13 heartbeat loss → system halt → release after return, heartbeats lost with K13 alive → no halt, K02, K03 and K18 down, K14 started before all others, follow-up actions idempotent, gap in the journal. The time from an order until every crossing refuses the call is measured in every run, with all nodes and with one lost or cut off, and so is the time until K19 has revoked.
 
 ---
 

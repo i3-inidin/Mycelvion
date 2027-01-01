@@ -107,7 +107,6 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	}
 	made := &parts{
 		kernel: kernel, rights: kernel.Decisions(), pause: pause, comparison: comparison,
-		people: identity.NewPeople(kernel.Client(identity.Provider(chosen.FactsAddress)), api.Catalogue),
 		journal: journal.New(database, journal.Chain{Write: kernel.Evidence(), Read: kernel.Written()}, bus,
 			postgres.Told, base.Log),
 	}
@@ -136,6 +135,8 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 		Records: records, Chain: made.journal, Requests: made.requests, Keep: chosen.Keep, Handled: chosen.Handled,
 		Log: base.Log,
 	}
+	made.people = identity.NewPeople(
+		kernel.Client(identity.Provider(chosen.FactsAddress)), made.losses, api.Catalogue)
 	made.facts, err = sheet(kernel, chosen, records)
 	return made, err
 }

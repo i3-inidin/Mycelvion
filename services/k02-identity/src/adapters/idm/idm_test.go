@@ -185,8 +185,8 @@ func TestTheIDMSaysWhoSomebodyIs(t *testing.T) {
 		if age := time.Since(said.SignedIn); age < time.Hour || age > time.Hour+time.Minute {
 			t.Errorf("%s: signed in %s ago", algorithm, age)
 		}
-		if said.Class != "1" || !slices.Equal(said.Methods, []string{"pwd"}) {
-			t.Errorf("%s: signed in with %s, %v", algorithm, said.Class, said.Methods)
+		if said.Class != "1" || !slices.Equal(said.Methods, []string{"pwd"}) || said.Assertion == "" {
+			t.Errorf("%s: signed in with %s, %v, %q", algorithm, said.Class, said.Methods, said.Assertion)
 		}
 	}
 }

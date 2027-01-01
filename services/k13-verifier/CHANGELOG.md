@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - What the reader knows from somewhere else: keys of the installation, certificates of time-stamping authorities, and checkpoints from an earlier time.
 - A report for people, and a result for programs.
 - Exact types: an entry by another unit of the component is a fault.
+- The verifier knows every version of a type that a release has written, and the next one. An entry is checked against the version that it names (K13 LLD 5.3). A restore or a gap of time stamps in a version that it does not know is named as not checked and is no fault.
 
 ### Changed
 

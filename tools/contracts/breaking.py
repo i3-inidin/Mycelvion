@@ -14,6 +14,7 @@ from pathlib import Path
 
 from declared import COMMON, CONSUMERS, Contract
 from differences import Comparison, Difference
+from event_types import RELEASED
 from generate import generate
 from schemas import SchemaCollector
 
@@ -113,14 +114,19 @@ def events(before: dict, after: dict) -> list[str]:
     return result + described(schemas.found)
 
 
-def evidence_types(before: dict, after: dict) -> list[str]:
-    """Compare the catalogue of evidence types; K13 only receives entries."""
-    now = {each["type"]: each for each in after["types"]}
-    schemas, result = comparison(before, after), []
+def evidence_types(before: dict, after: dict, released: dict) -> list[str]:
+    """Compare the catalogue of evidence types; K13 only receives entries.
+
+    K13 checks an entry against the version that it names. So each version that was written is compared
+    with the one that has the same number now, wherever the catalogue has it.
+    """
+    listed = [*released["released"], *after.get("next", []), *after["types"]]
+    now = {(each["type"], each["version"]): each for each in listed}
+    schemas, result = Comparison(definitions(before), definitions(released) | definitions(after), "common."), []
     for old in before["types"]:
-        new = now.get(old["type"])
+        new = now.get((old["type"], old["version"]))
         if new is None:
-            result.append(f"{old['type']} is gone")
+            result.append(f"{old['type']} version {old['version']} is gone")
             continue
         lost = lost_consumers(old["writers"], new["writers"])
         result += [f"{name} may no longer write {old['type']}" for name in lost]
@@ -227,7 +233,8 @@ def breaking(old: Contract, new: Contract) -> list[str]:
     if "events" in after:
         return result + events(before, after)
     if "types" in after:
-        return result + evidence_types(before, after)
+        released = new.path.with_name(RELEASED)
+        return result + evidence_types(before, after, generate(released) if released.is_file() else {"released": []})
     if "schema" in after:
         schemas = comparison(before, after)
         schemas.compare(named(before["schema"]), named(after["schema"]), "document")

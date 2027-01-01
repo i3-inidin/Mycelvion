@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/facts"
 )
 
@@ -74,5 +75,33 @@ func TestPeopleReadWithoutTheRegistry(t *testing.T) {
 	}
 	if len(world.wanted) != 0 {
 		t.Errorf("K04 was asked about %v", world.wanted)
+	}
+}
+
+// The tests of agents ask models on the account of a component (K08 LLD 4.3). Nobody else may, and nothing else.
+func TestOnlyComponentsAskModelsForTheTestsOfAgents(t *testing.T) {
+	const builder = "s-k08"
+	forbidden := []string{"baseline.purpose.agent-test"}
+	for name, test := range map[string]struct {
+		subject wire.Pseudonym
+		purpose string
+		asks    Question
+		rules   []string
+	}{
+		"a component": {
+			builder, "agent-test", models("internal", "large-3"), []string{"default.model.use"},
+		},
+		"a component that reads":    {builder, "agent-test", reading(document("doc-1")), forbidden},
+		"a person":                  {anna, "agent-test", models("internal", "large-3"), forbidden},
+		"the purpose of the caller": {builder, "system.agent-test", models("internal", "large-3"), nil},
+	} {
+		world := newWorld(t)
+		world.people[builder] = &facts.Principal{ID: builder, State: "active", Areas: []string{"sales"}}
+		call := callOf(test.subject)
+		call.Caller, call.Purpose = "k10", test.purpose
+		finding := world.decide(call, test.asks).Findings[0]
+		if finding.Allowed != (name == "a component") || !slices.Equal(finding.Rules, test.rules) {
+			t.Errorf("%s: %+v", name, finding)
+		}
 	}
 }

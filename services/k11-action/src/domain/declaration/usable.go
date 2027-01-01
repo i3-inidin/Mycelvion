@@ -23,7 +23,12 @@ type Actor struct {
 	Autonomy installation.Autonomy
 	// Open says that nobody knows the autonomy yet. Only a dry run goes on without it.
 	Open bool
+	// Tested says that an agent acts that has no pseudonym, because it is only tested.
+	Tested bool
 }
+
+// isAgent reports whether an agent acts, and not the person alone.
+func (a Actor) isAgent() bool { return a.Agent != "" || a.Tested }
 
 // ActorOf returns who acts with a token.
 func ActorOf(token *callctx.Token) Actor {
@@ -46,7 +51,7 @@ func Unusable(
 		return ToolNotAdmitted
 	case !slices.Contains(admission.ActionTypes, action) || !manifest.Offers(action):
 		return ActionNotAdmitted
-	case by.Agent != "" && !by.Open && !admission.Autonomy.Reaches(by.Autonomy):
+	case by.isAgent() && !by.Open && !admission.Autonomy.Reaches(by.Autonomy):
 		return AutonomyTooHigh
 	case manifest.Guarded != (tool.Guardian != nil):
 		return GuardianUnknown

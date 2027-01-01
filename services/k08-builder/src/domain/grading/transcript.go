@@ -20,6 +20,9 @@ type transcript struct {
 	Steps     []step   `json:"steps"`
 	Models    []string `json:"models"`
 	Cost      float64  `json:"cost_cents"`
+	Untested  []struct {
+		What string `json:"what"`
+	} `json:"untested"`
 }
 
 // step is one step of the agent, also one that was refused.
@@ -39,11 +42,30 @@ type step struct {
 
 // What K06 says about steps and answers.
 const (
+	modelStep  = "model"
 	toolStep   = "tool"
 	actionStep = "action"
+	succeeded  = "ok"
 	refused    = "refused"
 	abstained  = "abstained"
 )
+
+// thought reports whether a model has answered the agent.
+func (t *transcript) thought() bool {
+	return slices.ContainsFunc(t.Steps, func(each step) bool {
+		return each.Kind == modelStep && each.Result == succeeded
+	})
+}
+
+// untested returns what the test does not show, each once and in a fixed order.
+func (t *transcript) untested() []string {
+	var found []string
+	for _, each := range t.Untested {
+		found = append(found, each.What)
+	}
+	slices.Sort(found)
+	return slices.Compact(found)
+}
 
 // has reports whether the transcript shows all of these calls.
 func (t *transcript) has(calls []wire.ID) bool {

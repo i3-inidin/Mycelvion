@@ -44,3 +44,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - K02 gives out the keys for tokens as K18 publishes them now. Before, they could be a minute old, and after an emergency rotation the other components refused good tokens with them.
 - After an emergency rotation of the key for tokens, an instance of K02 refused what another one had just signed with the new key, and K01 ended the session. It asks K18 again now before it refuses anybody.
 - K02 asks K18 for the key by which IDMs recognise it, because K18 makes this key only on request. Until it is there, the health report says so.
+- An entry that waits for K13 during an update of K02 is sent with the version of its type with which it was made. Before, it got the number of the new version, whose fields it does not have.

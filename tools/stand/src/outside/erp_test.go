@@ -19,7 +19,7 @@ func asked(t *testing.T, system http.Handler, access, line, body string) *httpte
 	method, path, _ := strings.Cut(line, " ")
 	request := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
 	request.Header.Set("Authorization", access)
-	request.Header.Set(referenceHeader, "request of "+method)
+	request.Header.Set(ReferenceHeader, "request of "+method)
 	recorder := httptest.NewRecorder()
 	system.ServeHTTP(recorder, request)
 	return recorder
@@ -142,7 +142,7 @@ func TestTheGuardianFindsTheERPSystem(t *testing.T) {
 	if err := json.Unmarshal(text, &document); err != nil {
 		t.Fatal(err)
 	}
-	if document.Rest.Address != "https://"+ToolHost+"/api/v2" || document.Rest.Reference != referenceHeader {
+	if document.Rest.Address != "https://"+ToolHost+"/api/v2" || document.Rest.Reference != ReferenceHeader {
 		t.Errorf("the guardian goes to %s with %s", document.Rest.Address, document.Rest.Reference)
 	}
 	// What a request of each action says, and the kind of target it is for.

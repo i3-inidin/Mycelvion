@@ -43,12 +43,13 @@ const byGuardian = "guardian"
 // answered reports whether the outcome is what the tool has said. A guardian that has sent nothing contradicts
 // it: the answer is wrong, or somebody reaches the tool past the guardian.
 func (e Execution) answered() bool {
-	return e.Receipt.Hash != "" && (e.State == Done || e.State == Failed)
+	refused := e.State == Failed || e.Doubted && e.Reason == declaration.TargetError
+	return e.Receipt.Hash != "" && (e.State == Done || refused)
 }
 
 // isDenied reports whether a guardian has contradicted an answer of the tool, by what is stored instead of it.
 func (e Execution) isDenied(stored Execution) bool {
-	return e.answered() && (stored.Contradicted || stored.State == Blocked)
+	return e.answered() && (stored.Contradicted || stored.BlockReason != "")
 }
 
 // Against returns an outcome that is about to be stored as it is together with what a guardian has said.
@@ -65,17 +66,25 @@ func (e Execution) Against(said Block) Execution {
 	return e.blocked(said)
 }
 
+// Beside is what the other attempt of a plan step means for an execution.
+type Beside struct {
+	// Followed says that the second attempt has begun, and MayHaveActed that the first one may have acted.
+	Followed, MayHaveActed bool
+}
+
 // Resolved returns a stored execution as it is after its guardian has spoken. Only an outcome that nobody
-// knows can change, and only as long as no second attempt has followed.
-func (e Execution) Resolved(said Block, followed bool, at time.Time) (Execution, error) {
+// knows can change, and only as long as no second attempt has followed. That a second attempt was blocked says
+// nothing about a first one that may have acted.
+func (e Execution) Resolved(said Block, other Beside, at time.Time) (Execution, error) {
 	switch {
 	case !said.about(e):
 		return e, nil
 	case e.answered(), e.State == Unresolved && e.Contradicted:
 		return e, ErrContradiction
-	case e.State != Unresolved:
+	case e.State != Unresolved, e.Doubted, other.MayHaveActed:
+		// That a doubted attempt has done nothing is known without the guardian.
 		return e, nil
-	case followed:
+	case other.Followed:
 		return e, ErrFollowed
 	}
 	e = e.blocked(said)

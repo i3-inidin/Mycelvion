@@ -13,7 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Changed
 
-- `transport.Prepare` says for each stream and consumer whether it was made, right or different, and no longer adapts what is there.
+- `transport.Prepare` says for each stream and consumer whether it was made, right or different, and no longer adapts what is there. It also names the streams and consumers that no unit needs.
 
 ### Security
 

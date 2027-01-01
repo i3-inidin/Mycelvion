@@ -26,6 +26,12 @@ func MustForm(text string) *Form {
 	return form
 }
 
+// ReadForm reads the schema of a form that comes from elsewhere, e.g. from the definition of a workflow. The
+// error says what is wrong with it.
+func ReadForm(text string) (*Form, error) {
+	return readForm(text, "")
+}
+
 // readForm reads a schema and compiles the part a JSON pointer leads to.
 func readForm(text, part string) (*Form, error) {
 	document, err := jsonschema.UnmarshalJSON(bytes.NewReader([]byte(text)))

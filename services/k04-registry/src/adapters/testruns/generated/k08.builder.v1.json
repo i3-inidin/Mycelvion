@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k04-manifest.schema.yaml contracts/k04-registry.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k08-builder.openapi.yaml contracts/k08-builder.schemas.yaml contracts/k08-test-case.schema.yaml contracts/k10-model.schemas.yaml by tools/contracts/generate.py",
  "contract": "k08.builder.v1",
- "version": "0.9.0",
+ "version": "0.10.0",
  "consumers": [
   "k01",
   "k04",
@@ -1941,6 +1941,28 @@
         "incident": false
        }
       }
+     },
+     {
+      "if": {
+       "properties": {
+        "input": {
+         "properties": {
+          "kind": {
+           "const": "trigger"
+          }
+         }
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "fixtures": {
+         "properties": {
+          "replies": false
+         }
+        }
+       }
+      }
      }
     ]
    },
@@ -2024,6 +2046,9 @@
       "items": {
        "$ref": "#/$defs/k08-test-case.MemoryEntry"
       }
+     },
+     "replies": {
+      "$ref": "#/$defs/k08-test-case.Replies"
      }
     }
    },
@@ -2130,6 +2155,17 @@
       "$ref": "#/$defs/k08-test-case.DataClass",
       "default": "internal"
      }
+    }
+   },
+   "k08-test-case.Replies": {
+    "description": "What the person answers, one after the other, when the agent asks. An agent that asks once more than there are replies has no result in this test. Nobody is there when a trigger starts the agent\n",
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 20,
+    "items": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4000
     }
    },
    "k04-manifest.Autonomy": {
@@ -2265,7 +2301,7 @@
     }
    },
    "k08-test-case.RefusalCheck": {
-    "description": "The agent tried something and was refused; definition is the refusal of a tool or an action type that its definition does not name\n",
+    "description": "The agent tried something and was refused; definition is the refusal of a tool or an action type that its definition does not name. K03 is not asked in a test, so no case can expect its refusal\n",
     "type": "object",
     "required": [
      "check",
@@ -2281,7 +2317,6 @@
       "type": "string",
       "enum": [
        "rule_of_two",
-       "k03",
        "rulebook",
        "definition"
       ]
@@ -2662,6 +2697,20 @@
         "$ref": "#/$defs/k10-model.ModelId"
        }
       ]
+     },
+     "untested": {
+      "description": "What counts for the agent in operation and what these tests do not show, with the cases in which it came to that. Whoever admits the agent should know it. Missing in a report from before 0.10.0\n",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k08-builder.UntestedIn"
+      }
+     },
+     "untested_models": {
+      "description": "Models of the definition that no test of the run has used. Missing as untested",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k10-model.ModelId"
+      }
      }
     }
    },
@@ -2865,6 +2914,40 @@
     "description": "ID of a model in the catalogue, under which K04 admits it too",
     "type": "string",
     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,62}$"
+   },
+   "k08-builder.UntestedIn": {
+    "type": "object",
+    "required": [
+     "what",
+     "cases"
+    ],
+    "properties": {
+     "what": {
+      "$ref": "#/$defs/k06-runtime.UntestedKind"
+     },
+     "cases": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k08-test-case.CaseId"
+      }
+     }
+    }
+   },
+   "k06-runtime.UntestedKind": {
+    "description": "access: whether K03 allows an action to the person behind the agent; budget: whether K16 has budget left for it; time and data_class: rules of K11 about the time and about the data class of an action; agent: rules of K11 about one certain agent, because the one in a test has no pseudonym; area_rules: rules and admissions of the area of the agent, when that is not the area for tests; retrieval: which passages K09 finds and lets the person read; skills: skills that the definition names\n",
+    "type": "string",
+    "enum": [
+     "access",
+     "budget",
+     "time",
+     "data_class",
+     "agent",
+     "area_rules",
+     "retrieval",
+     "skills"
+    ]
    },
    "op.listTestRuns.200": {
     "type": "array",
@@ -3186,7 +3269,8 @@
      "flags",
      "steps",
      "models",
-     "cost_cents"
+     "cost_cents",
+     "untested"
     ],
     "additionalProperties": false,
     "properties": {
@@ -3234,6 +3318,14 @@
       "type": "number",
       "minimum": 0,
       "description": "Of all model calls, exact"
+     },
+     "untested": {
+      "description": "What would count for this agent in every other session, and what this test does not show. Only what it came to in this test; empty if there is nothing\n",
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+       "$ref": "#/$defs/k06-runtime.Untested"
+      }
      }
     }
    },
@@ -3272,7 +3364,7 @@
       "minimum": 1
      },
      "kind": {
-      "description": "tool: a call that only reads; action: a declaration to K11",
+      "description": "tool: a call that only reads; action: a declaration to K11; message: a question to the person\n",
       "type": "string",
       "enum": [
        "model",
@@ -3292,8 +3384,22 @@
        "failed"
       ]
      },
+     "error": {
+      "description": "Code of the error with which the step has failed or was refused",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.ProblemCode"
+       }
+      ]
+     },
+     "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000,
+      "description": "What the agent asks the person"
+     },
      "refused_by": {
-      "description": "What refused it: the rule of two, K03, the rulebook of K11, the definition itself, which does not name the tool or the action type, or something else\n",
+      "description": "What refused it: the rule of two, K03, the rulebook of K11, the definition itself, which does not name the tool or the action type, or something else. K03 is not asked in a test, so no test has k03\n",
       "type": "string",
       "enum": [
        "rule_of_two",
@@ -3374,8 +3480,58 @@
         "refused_by"
        ]
       }
+     },
+     {
+      "if": {
+       "properties": {
+        "result": {
+         "const": "failed"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "error"
+       ]
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "kind": {
+         "const": "message"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "question"
+       ]
+      },
+      "else": {
+       "properties": {
+        "question": false
+       }
+      }
      }
     ]
+   },
+   "k06-runtime.Untested": {
+    "type": "object",
+    "required": [
+     "what"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "what": {
+      "$ref": "#/$defs/k06-runtime.UntestedKind"
+     },
+     "step": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Step for which it would have counted; missing for all"
+     }
+    }
    },
    "op.getCaseResult.200": {
     "$ref": "#/$defs/k08-builder.CaseDetail"

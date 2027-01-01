@@ -127,7 +127,7 @@ export class K01 {
       refuse(response, this.failing.get(operation.id));
     } else if (operation.security.length > 0 && !this.#knows(request)) {
       this.#isGone ||= operation.id === "signOut";
-      refuse(response, "forbidden.signed_out");
+      refuse(response, this.losing.has(operation.id) ? undefined : "forbidden.signed_out");
     } else {
       this.#checkProof(operation, request);
       if (operation.request === null) {
@@ -248,6 +248,10 @@ export class K01 {
           return;
         }
         this.#isGone = true;
+        if (this.losing.has(id)) {
+          response.destroy();
+          return;
+        }
         response.setHeader("Set-Cookie", "session=; Path=/; HttpOnly; Max-Age=0");
         response.writeHead(204).end();
         return;
@@ -308,6 +312,7 @@ export class K01 {
       area: this.area,
       areas: this.areas,
       ...(this.#connection !== undefined && { connection: this.#connection }),
+      halted: [],
       signed_in: at(this.ends - 480 * MINUTE),
       unused_until: at(Math.min(this.unusedUntil, this.ends)),
       ends: at(this.ends),

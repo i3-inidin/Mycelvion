@@ -24,7 +24,7 @@ Built so far: writing entries, also about people, reading them as the component 
 | Contract | Version | Role |
 |---|---|---|
 | `k13.evidence.v1` | 0.10 | provided, except for audit packages (`k13-package`) |
-| `k13.event-types.v1` | 0.73 | decides which entries are taken |
+| `k13.event-types.v1` | 0.74 | decides which entries are taken |
 | `k13.events.v1` | 0.4 | published: `k13.heartbeat` and `k13.halted` |
 | `k13.checkpoints.v1` | 0.4 | called once after every start: the last checkpoint |
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to check the tokens of people and agents behind an entry |
@@ -99,7 +99,7 @@ An entry about people gets its keys before it joins a round, so K18 slows down n
 3. Have an audit package made for the time of the entry and check it with [`k13-verifier`](../k13-verifier/README.md). It lists every entry whose writer may not write it.
 4. An entry cannot be taken out of the chain, so the unit does not go on by itself after that. Going on needs a decision about this one entry and a release that knows it, by its hash: the number comes again in another epoch.
 
-**A unit stops at an entry, and its log says that `this release does not know the version` of the type.** The message names the entry as above. A newer release of the unit has written it: during an update, while instances of both releases run, or before somebody put the older one back. The unit has acted upon nothing. Finish the update, or install a release that knows the version; the unit goes on by itself then. Until that release is there, do not restart the instances that are still running, because some units read their entries at the start.
+**A unit stops at an entry, and its log says that `this release does not know the version` of the type.** The message names the entry as above. A later release of the unit has written it, and this one did not know the version before: somebody has gone back over more than one release, or the release was one for which K13 is updated first (K13 LLD 2.2). The unit has acted upon nothing. Finish the update, or install a release that knows the version; the unit goes on by itself then. Until that release is there, do not restart the instances that are still running, because some units read their entries at the start.
 
 ## Security notes
 

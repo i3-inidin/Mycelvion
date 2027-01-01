@@ -93,15 +93,18 @@ func (e *Entry) Content() (kind string, fields any) {
 	}
 }
 
-// noteHalt puts a change of a halt into the journal and returns the name of the change.
+// noteHalt puts a change of a halt into the journal and returns the name of the change. The halt has
+// another state since then.
 func (b *Book) noteHalt(at wire.Timestamp, record *Record, cause Cause, change string) string {
-	return b.note(record, Entry{At: at, Origin: cause.Origin, Principal: cause.Principal, Halt: &HaltChange{
+	name := b.note(record, Entry{At: at, Origin: cause.Origin, Principal: cause.Principal, Halt: &HaltChange{
 		Halt: record.ID, Change: change, At: at,
 		Scope: record.Scope, Target: record.Target, Effect: record.Effect,
 		Reason: record.Reason.Code, ReasonHash: hashOf(record.Reason.Text), Review: record.ReviewRef,
 		SecondPerson: len(record.Authors) == 2 && record.Authors[1] == cause.Principal,
 		Authority:    cause.Authority, Decision: cause.Decision,
 	}})
+	b.revise(record)
+	return name
 }
 
 // noteRelease puts a change of a release into the journal and returns the name of the change.
