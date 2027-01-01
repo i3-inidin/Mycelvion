@@ -2,9 +2,10 @@
 
 ## Purpose
 
-Two commands for an installation, which a person starts:
+Three commands for an installation, which a person starts:
 
-- `mycelvion-installer prepare` makes what the units need before they start ([K18 LLD part 5](../../docs/components/K18-keys-package-operations/lld-preparation.md)): databases with their logins and passwords, and the streams and consumers of the event transport. It says for each one whether it has made it, found it right or found it different, and names those that no unit needs. It changes and deletes nothing that is there.
+- `mycelvion-installer transport` writes the configuration of the server of the event transport, with the rights of each unit (K18 LLD part 5). The server needs it before it starts, so this command asks nobody and needs no certificate.
+- `mycelvion-installer prepare` makes what the units need before they start ([K18 LLD part 5](../../docs/components/K18-keys-package-operations/lld-preparation.md)): databases with their logins and passwords, and the streams and consumers of the event transport. It says for each one whether it has made it, found it right or found it different, and names those that no unit needs. It changes and deletes nothing that is there. It also says whether the event transport works with the rights of this release.
 - `mycelvion-installer readiness` checks whether an installation has everything it needs (K18 LLD 5.5).
 
 The check runs after the installation and whenever something has changed at the IdP or in Microsoft 365. It goes through the items of the [installation guide](../../docs/operations/installation.md) and says for each one what it has found: `pass`, `fail` or `unknown`. An item that has not passed also says what somebody has to do, and in which steps of the guide. It repairs nothing, and it never guesses: what it could not see is `unknown`.
@@ -16,7 +17,7 @@ The program does not know what runs the units. It asks them over their contracts
 | `src/domain/readiness` | The items of the guide, and how the result of a report comes about |
 | `src/domain/installation` | Where an installation answers |
 | `src/adapters/authority` | What it means when K22 gives the check no certificate |
-| `src/adapters/events` | The streams and consumers of the event transport, with [go-events](../../libs/go-events/README.md) |
+| `src/adapters/events` | The configuration, the streams and the consumers of the event transport, with [go-events](../../libs/go-events/README.md) |
 | `src/adapters/units` | R-01: whether every unit answers under its own name and is ready |
 | `src/api` | What the commands say: the report as a document and as text, and what was prepared |
 | `src/config` | The command line and the files it names |
@@ -37,6 +38,7 @@ What the check of this version looks at: R-01, and what people confirm for R-12 
 
 ```
 go build -o mycelvion-installer ./src
+./mycelvion-installer transport -package descriptions -output nats.json -certificate /run/identity.pem -key /run/identity.pem -anchor /run/anchors.pem -store /data installation.json
 ./mycelvion-installer prepare -bundle-key bundle-key.pem -credential setup -state setup.pem -package descriptions -passwords passwords -database-password administrator installation.json
 ./mycelvion-installer readiness -bundle-key bundle-key.pem -credential credential -report report.json installation.json
 ```
@@ -57,7 +59,16 @@ The file about the installation comes from whoever runs the units, best from the
 }
 ```
 
-Options of both commands:
+Options of `transport`, all of them needed:
+
+| Option | What it names |
+|---|---|
+| `-package` | Directory with the descriptions of the units and their contracts, as for `prepare` |
+| `-output` | File for the configuration, in JSON, which NATS reads like its own form |
+| `-certificate`, `-key`, `-anchor` | Where **the server** finds its certificate with the name `k18-nats`, the key of it, and the trust anchors (PEM) |
+| `-store` | The directory in which the server keeps the events |
+
+Options of `prepare` and `readiness`:
 
 | Option | What it names |
 |---|---|
@@ -87,9 +98,9 @@ Options of `readiness`:
 | `-confirm` | `R-12=<where the record is>`: a person confirms what no program can see. For R-12, R-13, R-14, R-17 and R-18; may be named several times |
 | `-report` | New file for the report as a document. A file that is already there stays as it is, and nothing is checked |
 
-Both write to the standard output. For another program the result is a number:
+All write to the standard output. For another program the result is a number:
 
-| Returned | `prepare` | `readiness` |
+| Returned | `transport`, `prepare` | `readiness` |
 |---|---|---|
 | 0 | Everything was made or is right | `pass`: everything was seen and is right |
 | 1 | Something is different, or no unit of this release needs it | `fail`: something is wrong or missing |
@@ -106,6 +117,11 @@ None. Everything is on the command line.
 
 ## Operations
 
+- **The configuration of the event transport.** Run `transport` before the server starts for the first time and before every update. It contains no secret, so it goes through a review like every other setting. When it is `different`, look at what differs (for each user it names the rights that are missing or too much), move the old file away and run the command again. `right` is said about the **file**. The server takes a new one only with the signal `HUP`, without a new start; whether it did, `prepare` says with the item `rights on the event transport`. It is `unknown` when the server did not answer that question; then `prepare` ends with the error and makes no stream.
+- **In an update the server needs the rights of both releases,** because one component after the other is replaced. The new file has only those of the new one. So put into it what `transport` has called too much or needed by nobody, except the right of `k18-setup` that begins with `k18-setup.rights.`, before the server gets it. When the last old unit is gone, take it out again. Keep the old file: to go back to the release before, the server needs it again, with a `HUP`.
+- **A unit that must not reach the events any more**, for example because its certificate was revoked: take its user out of the file and send the signal; the server then closes its connections. `transport` says that the user is missing, until somebody puts it back. **At an update `transport` writes a new file with every unit of the release, also this one: take its user out again before the server gets the new file.**
+- **`k18-setup` between updates.** Only `prepare` needs this user, and it may delete every stream. Take it out of the file afterwards and send the signal, and put it back before the next `prepare`. `transport` calls it missing in the meantime.
+- **A cluster:** the configuration is that of one server. What several servers need to find each other is not in it (K18 LLD part 5, 3).
 - **When.** `prepare` runs before the units start for the first time and before every update; then a second start finds everything right. Each time somebody has K22 issue a new credential for `k18-setup`, because the certificate of the last time is valid for 24 hours at most.
 - **Before it takes the credential** `prepare` asks whether the database server and the event transport take a connection at all. If not, it stops, and the credential is still good. Everything else, such as a wrong password of the administrator, shows only with the certificate; then the next start needs the file named by `-state` or a new credential.
 - **Not needed.** `prepare` calls a stream, a consumer, a login or a database `different` when no unit of this release needs it. In an update that is normal as long as a unit of the release before still runs. When it is gone, and nobody wants to go back to that release, delete them with the tools of NATS and PostgreSQL; the events and the data in them are gone then. Name logins that belong to the operation of the server with `-other-login`.
@@ -127,6 +143,7 @@ None. Everything is on the command line.
 - `prepare` signs in only at a server that asks for the password with SCRAM-SHA-256. When the rules of the server (`pg_hba.conf`) say `trust` or `password`, it sends none and says what to change.
 - The password of the administrator of the database server opens every database. `prepare` keeps it nowhere; take its file away afterwards.
 - `k18-setup`, the name of `prepare`, may make and change every stream, so it can reach every event. K22 gives out a credential for it only when somebody prepares an installation.
+- A unit can have answers of the event transport stored in the stream of another component (K18 LLD part 5, 3).
 - The certificate of the check has the name `k18-installer` and gives no rights beyond those that a contract gives a component of K18. It is in no database and has no user on the event transport.
 - The file named by `-state` contains the private key of a certificate. Only its owner can read it; delete it when the work is over.
 - The credential is sent only after K22 has proved its name with the trust bundle.
