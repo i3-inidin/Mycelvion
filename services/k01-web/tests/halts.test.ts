@@ -23,6 +23,7 @@ const OTHER = "p-2";
 const RIGHTS: Rights = { isDecided: true, order: ["installation"], release: ["installation"] };
 const CONSENT = { justification: "The cause is gone.", minutes: undefined };
 const TEN_MINUTES = 600_000;
+const RETURN = { cause: "halt", halt: "2", dimension: undefined, subject: undefined } as const;
 
 /** A K01 with the halts that a test wants. It gives two at once. */
 class FakeHalts implements Halts {
@@ -59,14 +60,14 @@ class FakeHalts implements Halts {
     return this.#answer("read", () => this.#find(halt));
   }
 
-  confirm(halt: string): Promise<Halt> {
-    this.#go(halt);
-    return this.#answer("confirm", () => this.#find(halt));
+  confirm({ id, revision }: Halt): Promise<Halt> {
+    this.#go(id);
+    return this.#answer(`confirm ${id} ${String(revision)}`, () => this.#find(id));
   }
 
-  release(halt: string): Promise<Halt> {
-    this.#go(halt);
-    return this.#answer("release", () => this.#find(halt));
+  release({ id, revision }: Halt): Promise<Halt> {
+    this.#go(id);
+    return this.#answer(`release ${id} ${String(revision)}`, () => this.#find(id));
   }
 
   #go(id: string): void {
@@ -161,9 +162,9 @@ test("without an answer about the rights the page still shows the halts", async 
 test("a consent counts although its answer was lost", async () => {
   const { book, k01 } = bookWith([haltWith("1")]);
   await book.look();
-  k01.failing.set("release", "no_connection");
+  k01.failing.set("release 1 1", "no_connection");
   k01.change = (halt) => ({ ...halt, state: "observation", release: releaseBy(ME) });
-  await book.release("1", CONSENT);
+  await book.release(haltWith("1"), CONSENT);
   const { failure, found, open, success } = book.state.now();
   assert.deepEqual([failure, open], [undefined, undefined]);
   assert.equal(success?.halt.state, "observation");
@@ -173,27 +174,52 @@ test("a consent counts although its answer was lost", async () => {
 test("the page says whether something is uncertain or has not happened", async () => {
   const { book, k01 } = bookWith([haltWith("1")]);
   await book.look();
-  k01.failing.set("release", "no_connection");
-  await book.release("1", CONSENT);
-  assert.equal(book.state.now().failure?.isUncertain, false);
+  k01.failing.set("release 1 1", "no_connection");
+  await book.release(haltWith("1"), CONSENT);
+  assert.equal(book.state.now().failure?.known, "not_done");
   k01.failing.set("read", "no_connection");
-  await book.release("1", CONSENT);
-  assert.equal(book.state.now().failure?.isUncertain, true);
-  k01.failing.set("release", "undecided");
+  await book.release(haltWith("1"), CONSENT);
+  assert.equal(book.state.now().failure?.known, "nothing");
+  k01.failing.set("release 1 1", "undecided");
   k01.calls.length = 0;
-  await book.release("1", CONSENT);
-  assert.equal(book.state.now().failure?.isUncertain, false);
-  assert.deepEqual(k01.calls, ["release"]);
+  await book.release(haltWith("1"), CONSENT);
+  assert.equal(book.state.now().failure?.known, "not_done");
+  assert.deepEqual(k01.calls, ["release 1 1"]);
   await book.look();
   assert.equal(book.state.now().failure, undefined);
+});
+
+test("a consent is for the halt on the page, and a newer one is only shown", async () => {
+  const { book, k01 } = bookWith([haltWith("1")]);
+  await book.look();
+  const back: Halt = haltWith("1", { revision: 3, returned: RETURN });
+  k01.halts = [back];
+  k01.calls.length = 0;
+  k01.failing.set("release 1 1", "halt_changed");
+  await book.release(haltWith("1"), CONSENT);
+  assert.deepEqual(k01.calls, ["release 1 1", "read"]);
+  const { failure, found } = book.state.now();
+  assert.equal(failure?.known, "not_done");
+  assert.deepEqual(found?.halts, [back]);
+  await book.release(back, CONSENT);
+  assert.equal(k01.calls.at(-1), "release 1 3");
+});
+
+test("nobody knows what has become of a consent when the halt has come back", async () => {
+  const { book, k01 } = bookWith([haltWith("1")]);
+  await book.look();
+  k01.halts = [haltWith("1", { revision: 3, returned: RETURN })];
+  k01.failing.set("release 1 1", "no_connection");
+  await book.release(haltWith("1"), CONSENT);
+  assert.equal(book.state.now().failure?.known, "changed_since");
 });
 
 test("what somebody else has done is not taken for the person's own", async () => {
   const { book, k01 } = bookWith([pending("1", OTHER)]);
   await book.look();
-  k01.failing.set("confirm", "halt_changed");
+  k01.failing.set("confirm 1 1", "halt_changed");
   k01.change = (halt) => ({ ...halt, state: "active", authors: [OTHER, "p-3"] });
-  await book.confirm("1");
+  await book.confirm(pending("1", OTHER));
   const { failure, found, success } = book.state.now();
   assert.deepEqual([failure?.trouble.text, success], ["halt_changed", undefined]);
   assert.equal(found?.halts[0]?.state, "active");
@@ -203,10 +229,11 @@ test("a look does not take back what the person has done meanwhile", async () =>
   const { book, k01 } = bookWith([pending("1", OTHER)]);
   await book.look();
   const looking = book.look();
+  const seen = pending("1", OTHER);
   k01.change = (halt) => ({ ...halt, state: "active", authors: [OTHER, ME] });
-  await Promise.all([looking, book.confirm("1"), book.confirm("1")]);
+  await Promise.all([looking, book.confirm(seen), book.confirm(seen)]);
   assert.equal(book.state.now().found?.halts[0]?.state, "active");
-  assert.equal(k01.calls.filter((call) => call === "confirm").length, 1);
+  assert.equal(k01.calls.filter((call) => call === "confirm 1 1").length, 1);
   assert.equal(book.state.now().isLooking, false);
 });
 
@@ -287,6 +314,7 @@ function bookWith(halts: Halt[]): { readonly book: HaltBook; readonly k01: FakeH
 function haltWith(id: string, changes: Partial<Halt> = {}): Halt {
   return {
     id,
+    revision: 1,
     scope: "installation",
     target: undefined,
     effect: "stop",
@@ -296,6 +324,8 @@ function haltWith(id: string, changes: Partial<Halt> = {}): Halt {
     state: "active",
     authors: [OTHER],
     created: new Date(0),
+    since: undefined,
+    returned: undefined,
     confirmUntil: undefined,
     observationUntil: undefined,
     ended: undefined,

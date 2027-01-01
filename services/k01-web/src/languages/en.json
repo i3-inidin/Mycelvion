@@ -283,6 +283,16 @@
     },
     "ordered": "Ordered",
     "confirmed": "Confirmed by",
+    "since": "Came into force",
+    "since_again": "Came into force again",
+    "returned": {
+      "halt": "This halt was under observation before and has come back, because another halt had come into force.",
+      "anomaly": "This halt was under observation before and has come back, because the platform had found an anomaly.",
+      "signal": "This halt was under observation before and has come back, because what the platform needs was missing again.",
+      "by": "ID of the other halt",
+      "about": "Where the anomaly was",
+      "component": "The component {target}"
+    },
     "review": "Documented review instead of a second person",
     "agreed": "Agreed that it ends",
     "minutes": "Minutes of observation",
@@ -309,7 +319,8 @@
       "rules": "In every area the rules are in force that should be."
     },
     "failed": {
-      "uncertain": "It is not certain how it stands with this halt now. Please look again before you repeat this.",
+      "changed_since": "It is not certain whether this has counted. The halt has changed meanwhile. How it stands with it now is above.",
+      "nothing": "It is not certain how it stands with this halt now. Please look again before you repeat this.",
       "not_done": "Nothing has come of it. How it stands with the halt is above."
     }
   },
@@ -317,7 +328,7 @@
     "open": "End this halt",
     "comes_back": "After its end the halt is under observation for a while. Actions stay stopped until that is over, and a new halt of the same or an anomaly there brings the whole halt back.",
     "all_comes_back": "After its end the halt is under observation for a while. Actions stay stopped until that is over, and any new halt or any anomaly brings the whole halt back.",
-    "first_of_two": "It takes two people. After you have agreed, a second person has ten minutes to agree too. Until then the halt stays in force.",
+    "first_of_two": "It takes two people. After you have agreed, a second person has ten minutes to agree too. Until then the halt stays in force. If this page is a while old, please look again first: somebody can have agreed meanwhile.",
     "second_of_two": "Somebody has already agreed. Please read why before you agree too. The longer observation of the two counts.",
     "why": "Why can it end?",
     "why_hint": "{shortest} to {longest} characters. Everybody who may see this halt can read it, so please name no people.",

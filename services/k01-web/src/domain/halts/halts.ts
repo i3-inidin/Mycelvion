@@ -22,10 +22,10 @@ export interface Halts {
   list(before?: string): Promise<Page | undefined>;
   /** Returns one halt as it is now. */
   read(halt: string): Promise<Halt>;
-  /** Confirms a halt of the installation as the second person. */
-  confirm(halt: string): Promise<Halt>;
-  /** Agrees that a halt ends. */
-  release(halt: string, consent: Consent): Promise<Halt>;
+  /** Confirms a halt of the installation as the second person, as they have seen it. */
+  confirm(seen: Halt): Promise<Halt>;
+  /** Agrees that a halt ends, as the person has seen it. */
+  release(seen: Halt, consent: Consent): Promise<Halt>;
 }
 
 /** What the application has found. */
@@ -43,14 +43,19 @@ export interface Act {
   readonly kind: "confirm" | "release";
   /** The ID of the halt. */
   readonly halt: string;
+  /** The revision that the person has seen. */
+  readonly revision: number;
 }
 
 /** What has not worked. */
 export interface Failure {
   readonly act: Act;
   readonly trouble: Trouble;
-  /** Whether the halt can be another one now than the page shows, and it may have happened. */
-  readonly isUncertain: boolean;
+  /**
+   * What is known about it: that nothing has come of it, or that the halt has changed since and
+   * does not say whether that came of it, or nothing, and the page can show an old halt.
+   */
+  readonly known: "not_done" | "changed_since" | "nothing";
 }
 
 /** What has worked, with the halt after it. */

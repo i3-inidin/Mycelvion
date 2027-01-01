@@ -3,7 +3,7 @@
 import { Changing } from "../changing.ts";
 import { Trouble, troubleIn, type TroubleText } from "../trouble.ts";
 import { groupOf, type Halt, hasSpoken, waitsUntil } from "./halt.ts";
-import type { Act, BookState, Found, Halts } from "./halts.ts";
+import type { Act, BookState, Failure, Found, Halts } from "./halts.ts";
 import type { Consent } from "./release.ts";
 
 /** Milliseconds after which the book looks when a time is over. K14 may need a moment for it. */
@@ -21,6 +21,9 @@ const UNSURE: ReadonlySet<TroubleText> = new Set([
   "halt_changed",
   "another_person",
 ]);
+
+/** With these K14 has refused what the person wanted, so nothing has come of it. */
+const REFUSED: ReadonlySet<TroubleText> = new Set(["halt_changed", "another_person"]);
 
 const EMPTY: BookState = {
   found: undefined,
@@ -71,14 +74,19 @@ export class HaltBook {
     await this.#lookAgain();
   }
 
-  /** Confirms a halt of the installation as the second person. */
-  async confirm(halt: string): Promise<void> {
-    await this.#act({ kind: "confirm", halt }, () => this.#halts.confirm(halt));
+  /** Confirms a halt of the installation as the second person. It is the one on the page. */
+  async confirm(seen: Halt): Promise<void> {
+    const { id: halt, revision } = seen;
+    await this.#act({ kind: "confirm", halt, revision }, () => this.#halts.confirm(seen));
   }
 
-  /** Ends a halt, or agrees to its end if it takes two people. */
-  async release(halt: string, consent: Consent): Promise<void> {
-    await this.#act({ kind: "release", halt }, () => this.#halts.release(halt, consent));
+  /**
+   * Ends a halt, or agrees to its end if it takes two people. The consent is only about the halt
+   * that the person has seen, so nothing looks for a newer one before.
+   */
+  async release(seen: Halt, consent: Consent): Promise<void> {
+    const { id: halt, revision } = seen;
+    await this.#act({ kind: "release", halt, revision }, () => this.#halts.release(seen, consent));
   }
 
   async #lookAgain(): Promise<void> {
@@ -191,16 +199,16 @@ export class HaltBook {
    * done what the person wanted, and a repeat would only say that the halt has changed.
    */
   async #fail(act: Act, trouble: Trouble): Promise<void> {
-    const isUncertain = UNSURE.has(trouble.text);
-    const halt = isUncertain ? await this.#read(act.halt) : undefined;
-    if (halt === undefined) {
-      this.#change({ open: undefined, failure: { act, trouble, isUncertain } });
-    } else if (this.#isDone(act, halt)) {
+    const { text } = trouble;
+    const halt = UNSURE.has(text) ? await this.#read(act.halt) : undefined;
+    if (halt !== undefined && this.#isDone(act, halt)) {
       this.#succeed(act, halt);
-    } else {
-      this.#take(halt);
-      this.#change({ open: undefined, failure: { act, trouble, isUncertain: false } });
+      return;
     }
+    if (halt !== undefined) {
+      this.#take(halt);
+    }
+    this.#change({ open: undefined, failure: { act, trouble, known: knownOf(act, text, halt) } });
   }
 
   /** Tells whether a halt shows that this person has done what they wanted. */
@@ -229,7 +237,8 @@ export class HaltBook {
     const now = isKnown
       ? halts.map((each) => (each.id === halt.id ? halt : each))
       : [halt, ...halts];
-    this.#change({ found: { halts: now, asOf, isComplete } });
+    const lapsed = this.#lapsedIn(now);
+    this.#change({ found: { halts: now, asOf, isComplete }, lapsed });
   }
 
   /**
@@ -256,4 +265,16 @@ export class HaltBook {
   #change(changes: Partial<BookState>): void {
     this.state.set({ ...this.state.now(), ...changes });
   }
+}
+
+/** Returns what is known after something has not worked, perhaps with the halt as it is now. */
+function knownOf(act: Act, text: TroubleText, now: Halt | undefined): Failure["known"] {
+  if (REFUSED.has(text) || !UNSURE.has(text)) {
+    return "not_done";
+  }
+  if (now === undefined) {
+    return "nothing";
+  }
+  // A halt that has come back does not show any more that somebody had agreed to its end.
+  return now.revision === act.revision ? "not_done" : "changed_since";
 }

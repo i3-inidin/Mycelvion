@@ -67,7 +67,7 @@ export class Brake {
     }
     const next =
       operation === "confirmHalt"
-        ? confirmed(halt, person)
+        ? confirmed(halt, person, wish.body as Seen)
         : released(halt, person, wish.body as Consent);
     if (typeof next === "string") {
       refuse(response, next);
@@ -95,8 +95,13 @@ export class Brake {
   }
 }
 
+/** Which halt a person has seen. */
+interface Seen {
+  readonly revision: number;
+}
+
 /** What a person says when they end a halt. */
-interface Consent {
+interface Consent extends Seen {
   readonly justification: string;
   readonly observation_minutes?: number;
 }
@@ -112,6 +117,7 @@ export function haltWith(number: number, changes: Partial<Halt> = {}): Halt {
     state: "active",
     authors: [`p-${"2".repeat(26)}`],
     created: new Date().toISOString(),
+    revision: 1,
     ...changes,
   };
 }
@@ -122,7 +128,7 @@ export function inTime(milliseconds: number): string {
 }
 
 /** Returns a halt after a second person has confirmed it, or why they cannot. */
-function confirmed(halt: Halt, person: string): Halt | string {
+function confirmed(halt: Halt, person: string, { revision }: Seen): Halt | string {
   if (halt.state === "active" && halt.authors[1] === person) {
     return halt;
   }
@@ -132,7 +138,11 @@ function confirmed(halt: Halt, person: string): Halt | string {
   if (halt.authors.includes(person)) {
     return "conflict.same_person";
   }
-  return { ...essenceOf(halt), state: "active", authors: [...halt.authors, person] };
+  if (revision !== halt.revision) {
+    return "conflict.halt_changed";
+  }
+  const since = new Date().toISOString();
+  return { ...changed(halt), state: "active", since, authors: [...halt.authors, person] };
 }
 
 /** Returns a halt after a person has agreed that it ends, or why they cannot. */
@@ -143,6 +153,9 @@ function released(halt: Halt, person: string, consent: Consent): Halt | string {
   const before = halt.release?.approvals ?? [];
   if (before.some(({ author }) => author === person)) {
     return "conflict.same_person";
+  }
+  if (consent.revision !== halt.revision) {
+    return "conflict.halt_changed";
   }
   const { justification, observation_minutes = 15 } = consent;
   const approvals = [
@@ -156,16 +169,22 @@ function released(halt: Halt, person: string, consent: Consent): Halt | string {
     return { ...essenceOf(halt), release };
   }
   return {
-    ...essenceOf(halt),
+    ...changed(halt),
     state: "observation",
     observation_until: inTime(minutes * 60_000),
     release: { approvals, observation_minutes: minutes },
   };
 }
 
+/** Returns a halt with the number of its next state. */
+function changed(halt: Halt): Halt {
+  return { ...essenceOf(halt), revision: halt.revision + 1 };
+}
+
 /** Returns what stays the same about a halt whatever happens to it. */
 function essenceOf(halt: Halt): Halt {
-  const { id, scope, target, effect, reason, state, authors, created } = halt;
+  const { id, revision, scope, target, effect, reason, state, authors, created, since } = halt;
   const named = target !== undefined && { target };
-  return { id, scope, ...named, effect, reason, state, authors, created };
+  const active = since !== undefined && { since };
+  return { id, revision, scope, ...named, effect, reason, state, authors, created, ...active };
 }

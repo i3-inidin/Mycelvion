@@ -22,6 +22,9 @@ test("everything that K01 says about a halt reaches the person", () => {
     review_ref: "R-7",
     state: "observation",
     created: NOW,
+    revision: 4,
+    since: LATER,
+    returned: { cause: "anomaly", dimension: "tool", subject: "mn-crm" },
     observation_until: LATER,
     release: {
       approvals: [{ author: "p-1", justification: "The cause is gone.", approved: NOW }],
@@ -32,6 +35,7 @@ test("everything that K01 says about a halt reaches the person", () => {
   const { id, target, authors } = sent;
   assert.deepEqual(haltOf(sent, clock), {
     id,
+    revision: 4,
     scope: "agent",
     target,
     effect: "stop",
@@ -41,6 +45,8 @@ test("everything that K01 says about a halt reaches the person", () => {
     state: "observation",
     authors,
     created: new Date(NOW),
+    since: new Date(LATER),
+    returned: { cause: "anomaly", halt: undefined, dimension: "tool", subject: "mn-crm" },
     confirmUntil: undefined,
     observationUntil: new Date(LATER),
     ended: undefined,

@@ -1,6 +1,6 @@
 // The halts as K01 has them from K14 (contract k01.api.v1).
 
-import type { Halt, Release, Rights } from "../../domain/halts/halt.ts";
+import type { Halt, Release, Return, Rights } from "../../domain/halts/halt.ts";
 import type { Halts, Page } from "../../domain/halts/halts.ts";
 import type { Consent } from "../../domain/halts/release.ts";
 import { Trouble } from "../../domain/trouble.ts";
@@ -58,17 +58,19 @@ export class K01Halts implements Halts {
     return viewed(body, asked);
   }
 
-  /** Confirms a halt of the installation as the second person. */
-  async confirm(halt: string): Promise<Halt> {
+  /** Confirms a halt of the installation as the second person, as they have seen it. */
+  async confirm({ id: halt, revision }: Halt): Promise<Halt> {
     const asked = Date.now();
-    const { body } = await answered(this.#api.call("confirmHalt", { halt }));
+    const { body } = await answered(this.#api.call("confirmHalt", { halt, body: { revision } }));
     return viewed(body, asked);
   }
 
-  /** Agrees that a halt ends. */
-  async release(halt: string, { justification, minutes }: Consent): Promise<Halt> {
+  /** Agrees that a halt ends, as the person has seen it. */
+  async release({ id: halt, revision }: Halt, consent: Consent): Promise<Halt> {
     const asked = Date.now();
+    const { justification, minutes } = consent;
     const sent = {
+      revision,
       justification,
       ...(minutes !== undefined && { observation_minutes: minutes }),
     };
@@ -94,10 +96,12 @@ export function clockOf(now: string, asked: number): Clock {
 
 /** Returns a halt as the domain knows it. */
 export function haltOf(sent: Sent, clock: Clock): Halt {
-  const { id, scope, target, effect, reason, state, authors, release, follow_ups = [] } = sent;
+  const { id, revision, scope, target, effect, reason, state, authors } = sent;
+  const { release, returned, follow_ups = [] } = sent;
   const at = (time: string | undefined) => (time === undefined ? undefined : clock(time));
   return {
     id,
+    revision,
     scope,
     target,
     effect,
@@ -107,12 +111,18 @@ export function haltOf(sent: Sent, clock: Clock): Halt {
     state,
     authors,
     created: clock(sent.created),
+    since: at(sent.since),
+    returned: returned && returnOf(returned),
     confirmUntil: at(sent.confirm_until),
     observationUntil: at(sent.observation_until),
     ended: at(sent.released),
     release: release && releaseOf(release, clock),
     followUps: follow_ups.map(({ component, done }) => ({ component, done: at(done) })),
   };
+}
+
+function returnOf({ cause, halt, dimension, subject }: NonNullable<Sent["returned"]>): Return {
+  return { cause, halt, dimension, subject };
 }
 
 function releaseOf(sent: NonNullable<Sent["release"]>, clock: Clock): Release {

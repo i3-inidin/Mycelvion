@@ -94,10 +94,10 @@ function Groups({ book, halts, state }: GroupsProps) {
         key={halt.id}
         success={success?.act.halt === halt.id ? success : undefined}
         onConfirm={() => {
-          void book.confirm(halt.id);
+          void book.confirm(halt);
         }}
         onRelease={(consent) => {
-          void book.release(halt.id, consent);
+          void book.release(halt, consent);
         }}
       />
     );

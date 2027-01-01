@@ -18,6 +18,7 @@ const OWN: ReadonlyMap<string, TroubleText> = new Map([
   ["k01.halted.halt_state", "halts_unknown"],
   ["k01.halted.undecided", "undecided"],
   ["k01.conflict.halt_state", "halt_changed"],
+  ["k01.conflict.halt_changed", "halt_changed"],
   ["k01.conflict.halt_limit", "too_many_halts"],
 ]);
 

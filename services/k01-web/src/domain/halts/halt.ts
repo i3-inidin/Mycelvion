@@ -43,9 +43,25 @@ export interface FollowUp {
   readonly done: Date | undefined;
 }
 
+/** Why a halt has come back after people had agreed that it ends. */
+export interface Return {
+  /** Another halt, an anomaly, or that what the platform needs was missing again. */
+  readonly cause: "halt" | "anomaly" | "signal";
+  /** The ID of the other halt. Whoever sees this one cannot always see that one. */
+  readonly halt: string | undefined;
+  /** What the anomaly was about. */
+  readonly dimension: "agent" | "tool" | "action_type" | "component" | undefined;
+  readonly subject: string | undefined;
+}
+
 /** A halt. All times are by the clock of this device. */
 export interface Halt {
   readonly id: string;
+  /**
+   * Another one whenever the halt has changed its state. It says which halt a person has seen:
+   * one that is under observation can come back with the same ID.
+   */
+  readonly revision: number;
   /** What it covers. Halts with the scope system come from the platform, and end by themselves. */
   readonly scope: Scope | "system";
   /** What exactly; undefined for the installation and the system. */
@@ -61,6 +77,10 @@ export interface Halt {
   /** Who ordered it, then who confirmed it. */
   readonly authors: readonly string[];
   readonly created: Date;
+  /** When it came into force the last time; undefined if it never did, or if nobody knows. */
+  readonly since: Date | undefined;
+  /** Why it has come back; undefined if it never did, or if nobody knows. */
+  readonly returned: Return | undefined;
   /** Until when a second person can confirm it. */
   readonly confirmUntil: Date | undefined;
   readonly observationUntil: Date | undefined;

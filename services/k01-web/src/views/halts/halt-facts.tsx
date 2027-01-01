@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import type { FollowUp, Halt, Release } from "../../domain/halts/halt.ts";
+import type { FollowUp, Halt, Release, Return } from "../../domain/halts/halt.ts";
 import { filled } from "../../languages/languages.ts";
 import { useTexts } from "../language.ts";
 import { momentOf } from "../times.ts";
@@ -34,6 +34,12 @@ export function HaltFacts({ halt, person }: HaltFactsProps) {
       <Fact name={texts.ordered}>
         {momentOf(created, code)}, {first !== undefined && <Author id={first} person={person} />}
       </Fact>
+      {halt.since !== undefined && (
+        <Fact name={halt.returned === undefined ? texts.since : texts.since_again}>
+          {momentOf(halt.since, code)}
+        </Fact>
+      )}
+      {halt.returned !== undefined && <Cause returned={halt.returned} />}
       {second !== undefined && (
         <Fact name={texts.confirmed}>
           <Author id={second} person={person} />
@@ -87,6 +93,28 @@ function Author({ id, person }: { readonly id: string; readonly person: string }
     default:
       return <code>{id}</code>;
   }
+}
+
+/** What has brought a halt back. The person cannot always see the other halt. */
+function Cause({ returned }: { readonly returned: Return }) {
+  const texts = useTexts().halt;
+  const { halt, dimension, subject } = returned;
+  return (
+    <>
+      {halt !== undefined && (
+        <Fact name={texts.returned.by}>
+          <code>{halt}</code>
+        </Fact>
+      )}
+      {dimension !== undefined && subject !== undefined && (
+        <Fact name={texts.returned.about}>
+          {filled(dimension === "component" ? texts.returned.component : texts.scope[dimension], {
+            target: subject,
+          })}
+        </Fact>
+      )}
+    </>
+  );
 }
 
 /** Who has agreed that the halt ends, and why. */

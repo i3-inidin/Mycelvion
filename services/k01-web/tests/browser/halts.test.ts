@@ -140,6 +140,56 @@ test("a halt that cannot end now stays, and so does what the person has written"
   await assertAccessible(page);
 });
 
+test("nobody ends a halt that has come back since they have read it", async (t) => {
+  const { k01, page } = await open(t, (k01) => {
+    k01.brake.halts = [haltWith(1)];
+  });
+  const back = { since: inTime(0), returned: { cause: "anomaly", dimension: "tool" } } as const;
+  await page.getByRole("button", { name: "End this halt" }).click();
+  await page.getByLabel("Why can it end?").fill(WHY);
+  k01.brake.halts = [
+    haltWith(1, { revision: 3, ...back, returned: { ...back.returned, subject: "mn-crm" } }),
+  ];
+  await page.getByRole("button", { name: "Agree that it ends" }).click();
+  assert.match(await alert(page), /This halt has changed meanwhile/);
+  await focusOn(page, AGENT);
+  await holds(entry(page, AGENT), [
+    "Everything is stopped.",
+    "has come back, because the platform had found an anomaly.",
+    "Came into force again",
+    "Where the anomaly was: The tool mn-crm",
+    "Nothing has come of it.",
+  ]);
+  // The form is closed: whoever still wants it decides anew, about this halt.
+  assert.equal(await page.getByLabel("Why can it end?").count(), 0);
+  await assertAccessible(page);
+  await agree(page);
+  await page.getByText("The halt has been lifted and is now under observation.").waitFor();
+});
+
+test("whoever learns that somebody has agreed reads why before they agree too", async (t) => {
+  const { k01, page } = await open(t, (k01) => {
+    k01.brake.halts = [haltWith(1, { scope: "installation" })];
+  });
+  await page.getByRole("button", { name: "End this halt" }).click();
+  await page.getByText("please look again first: somebody can have agreed meanwhile").waitFor();
+  await page.getByLabel("Why can it end?").fill(WHY);
+  const approvals = [{ author: OTHER, justification: "It was a drill.", approved: inTime(0) }];
+  const release = { approvals, confirm_until: inTime(MINUTE), observation_minutes: 60 };
+  k01.brake.halts = [haltWith(1, { scope: "installation", revision: 2, release })];
+  await page.getByRole("button", { name: "Agree that it ends" }).click();
+  assert.match(await alert(page), /This halt has changed meanwhile/);
+  await holds(entry(page, ALL), ["A second person can agree until", OTHER, "It was a drill."]);
+  assert.equal(await page.getByLabel("Why can it end?").count(), 0);
+  await page.getByRole("button", { name: "End this halt" }).click();
+  await page.getByText("Please read why before you agree too.").waitFor();
+  await assertAccessible(page);
+  k01.brake.halts = [haltWith(1, { scope: "installation", revision: 3 })];
+  await page.getByLabel("Why can it end?").fill(WHY);
+  await page.getByRole("button", { name: "Agree that it ends" }).click();
+  await page.getByText("That no longer counts, so it takes two people anew.").waitFor();
+});
+
 test("no role, no halts and no knowledge never look alike", async (t) => {
   const { k01, page } = await open(t, () => undefined);
   await page.getByText("This does not say that nothing is halted.").waitFor();

@@ -283,6 +283,16 @@
     },
     "ordered": "Angeordnet",
     "confirmed": "Bestätigt von",
+    "since": "In Kraft getreten",
+    "since_again": "Wieder in Kraft getreten",
+    "returned": {
+      "halt": "Dieser Stopp war schon unter Beobachtung und ist zurückgekommen, weil ein anderer Stopp in Kraft getreten war.",
+      "anomaly": "Dieser Stopp war schon unter Beobachtung und ist zurückgekommen, weil die Plattform etwas Auffälliges gefunden hatte.",
+      "signal": "Dieser Stopp war schon unter Beobachtung und ist zurückgekommen, weil etwas, das die Plattform braucht, wieder gefehlt hatte.",
+      "by": "ID des anderen Stopps",
+      "about": "Wo etwas auffällig war",
+      "component": "Die Komponente {target}"
+    },
     "review": "Dokumentierte Prüfung anstelle einer zweiten Person",
     "agreed": "Dem Ende zugestimmt",
     "minutes": "Minuten der Beobachtung",
@@ -309,7 +319,8 @@
       "rules": "In jedem Bereich gelten die Regeln, die gelten sollen."
     },
     "failed": {
-      "uncertain": "Es ist nicht sicher, wie es jetzt um diesen Stopp steht. Bitte sehen Sie neu nach, bevor Sie das wiederholen.",
+      "changed_since": "Es ist nicht sicher, ob das gezählt hat. Der Stopp hat sich inzwischen geändert. Wie es jetzt mit ihm steht, steht oben.",
+      "nothing": "Es ist nicht sicher, wie es jetzt um diesen Stopp steht. Bitte sehen Sie neu nach, bevor Sie das wiederholen.",
       "not_done": "Daraus ist nichts geworden. Wie es um den Stopp steht, sehen Sie oben."
     }
   },
@@ -317,7 +328,7 @@
     "open": "Diesen Stopp beenden",
     "comes_back": "Nach seinem Ende steht der Stopp eine Weile unter Beobachtung. So lange bleiben Aktionen angehalten, und ein neuer Stopp für dasselbe oder eine Auffälligkeit dort bringt den ganzen Stopp zurück.",
     "all_comes_back": "Nach seinem Ende steht der Stopp eine Weile unter Beobachtung. So lange bleiben Aktionen angehalten, und jeder neue Stopp und jede Auffälligkeit bringt den ganzen Stopp zurück.",
-    "first_of_two": "Dafür sind zwei Personen nötig. Nachdem Sie zugestimmt haben, hat eine zweite Person zehn Minuten Zeit, auch zuzustimmen. So lange bleibt der Stopp in Kraft.",
+    "first_of_two": "Dafür sind zwei Personen nötig. Nachdem Sie zugestimmt haben, hat eine zweite Person zehn Minuten Zeit, auch zuzustimmen. So lange bleibt der Stopp in Kraft. Ist diese Seite schon etwas älter, sehen Sie bitte vorher neu nach: Inzwischen kann jemand zugestimmt haben.",
     "second_of_two": "Jemand hat schon zugestimmt. Bitte lesen Sie den Grund, bevor Sie auch zustimmen. Von beiden Beobachtungen zählt die längere.",
     "why": "Warum kann er enden?",
     "why_hint": "{shortest} bis {longest} Zeichen. Alle, die diesen Stopp sehen dürfen, können das lesen. Bitte nennen Sie deshalb keine Personen.",

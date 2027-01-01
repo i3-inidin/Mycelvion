@@ -57,6 +57,7 @@ export function HaltEntry(props: HaltEntryProps) {
       <p>
         <strong>{stateOf(halt, texts)}</strong>
       </p>
+      {halt.returned !== undefined && <p>{texts.halt.returned[halt.returned.cause]}</p>}
       {until !== undefined && (
         <p>{filled(waitingOf(halt, actor.person, texts), { time: momentOf(until, texts.code) })}</p>
       )}
@@ -75,7 +76,14 @@ export function HaltEntry(props: HaltEntryProps) {
         </button>
       )}
       {canRelease(halt, actor) && (
-        <ReleaseWay halt={halt} isBusy={isBusy} name={id} onRelease={onRelease} />
+        // Whoever was about to end it before it changed has to read it anew.
+        <ReleaseWay
+          halt={halt}
+          isBusy={isBusy}
+          key={halt.revision}
+          name={id}
+          onRelease={onRelease}
+        />
       )}
     </article>
   );
@@ -87,7 +95,7 @@ function Failed({ failure }: { readonly failure: Failure }) {
   return (
     <>
       <TroubleNote trouble={failure.trouble} />
-      <p>{failure.isUncertain ? failed.uncertain : failed.not_done}</p>
+      <p>{failed[failure.known]}</p>
     </>
   );
 }
