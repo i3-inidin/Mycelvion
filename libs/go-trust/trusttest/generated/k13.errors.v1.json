@@ -189,7 +189,7 @@
    "title": "Not enough time left",
    "reaction": "abort",
    "person_message": "try_again_later",
-   "admin_message": "The remaining time of the run was too short for this operation, so it was not started. Look for the slow step earlier in the same run.",
+   "admin_message": "The time the caller had left was too short for this operation, so it was not started, or it was stopped on the way and may have done a part. Look for the slow step in the same run: before this operation, or in what it waited for. A component without room for more work says overloaded.",
    "alert": "warning"
   },
   {
