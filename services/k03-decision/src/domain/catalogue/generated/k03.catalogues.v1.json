@@ -193,7 +193,7 @@
    },
    {
     "id": "agent-test",
-    "description": "Ask a model in the test of an agent: the agent under test (K06) and the judge of what it did (K08 LLD 4.3). Test data only. The baseline allows a component to use models under it, and nothing else; no agent can be registered for it\n",
+    "description": "Ask a model in the test of an agent, with test data only",
     "paths": [
      "f"
     ],

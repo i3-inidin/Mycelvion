@@ -104,11 +104,10 @@ purposes:
     data_classes: [public, internal]
     agents_allowed: false
     legal_basis: gdpr-6-1-f
+  # For K06, where an agent runs in a test, and the judge in K08 (K08 LLD 4.3). The baseline allows a
+  # component to use models under it, and nothing else; no agent can be registered for it.
   - id: agent-test
-    description: >
-      Ask a model in the test of an agent: the agent under test (K06) and the judge of what it did (K08
-      LLD 4.3). Test data only. The baseline allows a component to use models under it, and nothing else;
-      no agent can be registered for it
+    description: Ask a model in the test of an agent, with test data only
     paths: [f]
     data_classes: [public, internal]
     agents_allowed: false
