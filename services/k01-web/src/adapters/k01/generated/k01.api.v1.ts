@@ -1,5 +1,5 @@
 // @generated from contracts/common.yaml contracts/k01-api.agents.yaml contracts/k01-api.halts.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k14-halt.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py
-// The types of k01.api.v1, version 0.15.0.
+// The types of k01.api.v1, version 0.16.0.
 
 /** What goes into every operation and what comes back. */
 export interface Operations {
@@ -637,6 +637,7 @@ export interface Operations {
   readonly confirmHalt: {
     readonly input: {
       readonly halt: Id;
+      readonly body: HaltConfirmation;
     };
     readonly answers: {
       readonly 200: HaltView;
@@ -1264,6 +1265,13 @@ export interface Halt {
   /** Who ordered it, then who confirmed it; s-k21 stands for a rule, s-k14 for K14 itself */
   readonly authors: ReadonlyArray<K02AccessTokenPseudonym>;
   readonly created: Timestamp;
+  readonly revision: Revision;
+  /**
+   * When the halt came into force; if it has come back from its observation, when it did so the
+   * last time. Absent if it was never in force
+   */
+  readonly since?: Timestamp;
+  readonly returned?: Return;
   /** Until then the second person can confirm; only while pending */
   readonly confirm_until?: Timestamp;
   readonly observation_until?: Timestamp;
@@ -1271,6 +1279,11 @@ export interface Halt {
   readonly released?: Timestamp;
   readonly release?: Release;
   readonly follow_ups?: ReadonlyArray<FollowUp>;
+}
+
+/** What the second person says when they confirm a halt of the installation. */
+export interface HaltConfirmation {
+  readonly revision: Revision;
 }
 
 /** What K14 says about halts, with the time by the clock of K01. */
@@ -1326,6 +1339,7 @@ export type HaltOrder = ({
 
 /** What a person says when they release a halt. */
 export interface HaltRelease {
+  readonly revision: Revision;
   /** Why the halt can end; stays in K14, only its hash is signed and proved */
   readonly justification: string;
   /** Without it, the time the operator has set for the scope */
@@ -1970,8 +1984,49 @@ export interface RetrievalResult {
   readonly evidence: ReadonlyArray<Evidence>;
 }
 
+/**
+ * Why the halt came back from its observation, the last time. Absent if it never did. What it was
+ * ordered for stands in reason as before.
+ */
+export type Return = ({
+  /**
+   * halt: another halt came into force, for the same target or, if this one is of the installation,
+   * for anything. anomaly: K15 has found one. signal: what a system halt stands for is missing
+   * again.
+   */
+  readonly cause: "halt" | "anomaly" | "signal";
+  /**
+   * The other halt. Whoever may see this one cannot always see that one; getHalt refuses it then.
+   */
+  readonly halt?: Id;
+  /** What the anomaly is about, as in k15.events.v1 */
+  readonly dimension?: "agent" | "tool" | "action_type" | "component";
+  /** Which agent, tool, type of actions or component that is */
+  readonly subject?: Subject;
+}) & ({
+  readonly cause?: "halt";
+  readonly dimension?: never;
+  readonly subject?: never;
+} | {
+  readonly cause?: "anomaly";
+  readonly halt?: never;
+} | {
+  readonly cause?: "signal";
+  readonly halt?: never;
+  readonly dimension?: never;
+  readonly subject?: never;
+});
+
 /** Reference to the documented review that stands in for the second person (K14 LLD 3.3) */
 export type ReviewRef = string;
+
+/**
+ * Stands for one state of a halt: whenever the halt changes its state, it gets a higher one. The
+ * consent of the first person to a release does not change the state. Whoever confirms or releases
+ * a halt gives back the one they have seen, so that nobody releases a halt that has come back
+ * meanwhile without knowing why.
+ */
+export type Revision = number;
 
 export type RevocationReason = "delegator" | "responsible" | "admin" | "deprovisioned" | "erasure" | "kill_switch" | "review_missed" | "area_change";
 
@@ -2167,6 +2222,14 @@ export interface StepState {
  * token_issued means that the crossing can take the step; what came of it is in its entry t.step
  */
 export type StepStatus = "pending" | "token_issued" | "done" | "failed" | "unresolved" | "blocked" | "unknown";
+
+/**
+ * Name under which the platform uses what is registered: for an agent the ID of its entry, which
+ * K02 keeps as admission_ref; for a model the ID in the catalogue of K10; for a tool the ID in K11;
+ * for a knowledge space the ID in K09; for a workflow the name of its definition; for a skill its
+ * name; for an app the name of the system.
+ */
+export type Subject = string;
 
 export interface TakenConsequence {
   readonly id: Id;
