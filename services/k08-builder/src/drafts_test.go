@@ -25,8 +25,8 @@ func TestANewAgentIsRegisteredBeforeItsDraft(t *testing.T) {
 		t.Fatalf("entries %+v", registered)
 	}
 	want := entries.Entry{
-		ID: made.Entry, Kind: "agent", Area: "works", Owner: owner, Responsible: deputy, Risk: "limited",
-		State: "active",
+		ID: made.Entry, Kind: "agent", Area: "works", Owner: owner, Responsible: deputy, Purpose: "answer-question",
+		Risk: "limited", State: "active",
 	}
 	if registered[0].Entry != want {
 		t.Errorf("entry %+v", registered[0])
