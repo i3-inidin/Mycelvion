@@ -46,6 +46,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - An answer of a program that is too large counts as a wrong answer, not as a missing program.
 - The store for originals that Mycelvion brings along needs no access key in the settings.
 - `deletion.Service.Delete` takes a `Cause` instead of a reason and a request.
+- Both indexes name the objects that they hold something of (`Objects`), and `records` finds those among them that belong to nothing and orders their removal.
 
 ### Fixed
 

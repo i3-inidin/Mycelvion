@@ -25,12 +25,15 @@ ON CONFLICT (kind, object, revision) DO UPDATE SET attempts = 0, failure = '', g
   writes_until = greatest(job.writes_until, excluded.writes_until)`
 	// Whoever has taken on work on an object can still write to an index until the time for it is over, also when
 	// the attempt has failed, so the removal waits for that. The times come from the jobs as they are deleted:
-	// somebody can take one on until then.
+	// somebody can take one on until then. A comparison of the indexes can have ordered a removal already, of an
+	// object that a restored database did not know.
 	replaceWork = `WITH ended AS (
   DELETE FROM job WHERE object = ANY($1::uuid[]) AND kind <> 'remove' RETURNING object, writes_until)
 INSERT INTO job (kind, object, revision, due)
 SELECT 'remove', id, 0, greatest(now(), (SELECT max(writes_until) FROM ended WHERE object = id))
-FROM unnest($1::uuid[]) AS given (id)`
+FROM unnest($1::uuid[]) AS given (id)
+ON CONFLICT (kind, object, revision) DO UPDATE SET due = greatest(job.due, excluded.due),
+  again = job.ticket IS NOT NULL`
 
 	backlog = `SELECT count(*) FROM (
   SELECT FROM job WHERE NOT given_up AND kind NOT IN ('embed', 'publish') LIMIT $1) AS waiting`
