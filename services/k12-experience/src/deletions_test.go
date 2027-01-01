@@ -175,6 +175,24 @@ func TestADeletionWaitsForItsProof(t *testing.T) {
 	s.forgotten(gone)
 }
 
+func TestADeletionIsProvenOnceAndRepeated(t *testing.T) {
+	k09 := &layer{}
+	s := start(t, k09.speaks)
+	gone := wire.NewID()
+	s.uses("one", gone)
+	mend := s.breaks("record")
+	k09.says(t, "k09.original.deleted", map[string]any{"object": gone, "deletion_sequence": 1, "reason": "erasure"})
+	s.unit.Log.Attribute(t, "event not handled", "id")
+	if proofs := s.Chain.Entries("l.deletion"); len(proofs) != 1 || !strings.Contains(s.everything(), string(gone)) {
+		t.Errorf("after the failure the object is gone, or proven is %v", proofs)
+	}
+	mend()
+	s.forgotten(gone)
+	if proofs := s.Chain.Entries("l.deletion"); len(proofs) != 1 {
+		t.Errorf("proven: %v", proofs)
+	}
+}
+
 // The nightly comparison makes up for lost events, and for records that came after the deletion.
 func TestEveryNightTheDeletionsAreCompared(t *testing.T) {
 	k09 := &layer{}

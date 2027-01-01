@@ -36,9 +36,9 @@ func TestAnErasureGoesInSteps(t *testing.T) {
 	}
 	steps := []string{}
 	for found := step(); !found.Nothing(); found = step() {
-		steps = append(steps, fmt.Sprint(len(found.Records), found.Personal))
+		steps = append(steps, fmt.Sprintf("%d %s", len(found.Records), found.Store))
 	}
-	if got := fmt.Sprint(steps); got != "[2 true 1 false]" {
+	if got := fmt.Sprint(steps); got != "[2 wrapped 1 ]" {
 		t.Errorf("steps: %s", got)
 	}
 	left := made.text(`SELECT concat_ws(' ', count(*), count(principal), min(encode(principal, 'escape')),
