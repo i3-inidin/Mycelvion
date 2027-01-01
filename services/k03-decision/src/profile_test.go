@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -19,6 +20,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 )
@@ -44,7 +48,14 @@ func TestProfile(t *testing.T) {
 		return
 	}
 	stage := start(t, trusttest.New(t), nil)
-	asks, ctx := stage.asks(anna), under(t, answering)
+	ctx := under(t, answering)
+	// K09 keeps its token for K03 in the middle of a search, and so K03 keeps the one for K13.
+	text, key, err := stage.Issuer.Session(callctx.Token{Subject: anna}).Token(ctx, callctx.Call{Caller: "k09"}, "k03")
+	if err != nil {
+		t.Fatal(err)
+	}
+	asks := decision.NewClient(stage.Client("k09", decision.Provider(stage.address), given{text, key}),
+		servicetest.Catalogue(t, "k09"))
 	hits := make([]decision.Resource, 200)
 	for index := range hits {
 		hits[index] = document("doc-"+strconv.Itoa(index), "g-team")
@@ -72,6 +83,17 @@ func TestProfile(t *testing.T) {
 		debug.SetGCPercent(old)
 		profiled(t, name, call)
 	}
+}
+
+// given is a token that somebody has already.
+type given struct {
+	text string
+	key  *jose.LocalSigner
+}
+
+// Token implements client.Tokens.
+func (g given) Token(context.Context, callctx.Call, string) (string, *jose.LocalSigner, error) {
+	return g.text, g.key, nil
 }
 
 // used returns the processor time of this process.
@@ -131,7 +153,8 @@ func profiled(t *testing.T, name string, call func() error) {
 	_ = file.Close()
 	show(t, name+": itself", "-top", "-nodecount=45", path)
 	show(t, name+": with what it calls", "-top", "-cum", "-nodecount=170", path)
-	show(t, name+": below the decision", "-top", "-cum", "-nodecount=70", "-focus=k03-decision/src/", path)
+	show(t, name+": below the decision", "-top", "-cum", "-nodecount=70", "-focus=k03-decision/src/(api|domain|adapters)", path)
+	show(t, name+": what the server does before", "-top", "-cum", "-nodecount=60", "-focus=server..*Server..(admit|read|answer)$", "-ignore=evidencetest|trusttest", path)
 	show(t, name+": the check of tokens", "-peek", `callctx\.\(\*Verifier\)\.Verify$|mldsa.*(Verify|Sign)$`, path)
 }
 
