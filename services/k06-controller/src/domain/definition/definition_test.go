@@ -21,7 +21,7 @@ func TestTheManifestOfAnAgentIsRead(t *testing.T) {
 	found, err := definition.Read(jsontext.Value(head + limits))
 	want := definition.Agent{
 		Models: []string{"large-3"}, DataClasses: []string{"internal"}, RuleOfTwo: []string{"sensitive_data"},
-		MaxRuntime: wire.Duration(15 * time.Minute), MaxSteps: 12,
+		Instructions: "Answer.", MaxRuntime: wire.Duration(15 * time.Minute), MaxSteps: 12,
 	}
 	if err != nil || !reflect.DeepEqual(found, want) {
 		t.Errorf("%+v, %v", found, err)

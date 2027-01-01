@@ -33,6 +33,13 @@ type Agent struct {
 	ActionTypes []string `json:"action_types"`
 	// RuleOfTwo are the marks that a session of it may have (I-07).
 	RuleOfTwo []string `json:"rule_of_two"`
+	// Tools and ActionTypes are all that it may use. Skills and SkillSlots name what it loads.
+	Tools       []string `json:"tools"`
+	ActionTypes []string `json:"action_types"`
+	Skills      []string `json:"skills"`
+	SkillSlots  []string `json:"skill_slots"`
+	// Instructions are what it is told.
+	Instructions string `json:"instructions"`
 	// MaxRuntime and MaxSteps are limits of one session; 0 when the manifest does not say them.
 	MaxRuntime wire.Duration `json:"max_runtime"`
 	MaxSteps   int           `json:"max_steps"`

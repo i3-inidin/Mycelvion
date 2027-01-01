@@ -33,17 +33,28 @@ const (
 	Delivering Kind = "deliver"
 )
 
-// ways has where the steps of a kind go. The way of the last three is not built yet.
-var ways = map[Kind]struct {
-	crossing string
-	built    bool
-}{
-	Reading:    {"k09", true},
-	Thinking:   {"k10", true},
-	Writing:    {"k11", true},
-	Asking:     {"k05", false},
-	Disclosing: {"k01", false},
-	Delivering: {"k01", false},
+// knowledge and actions are the crossings to which a step that reads can go: what K09 knows, or a tool.
+const (
+	knowledge = "k09"
+	actions   = "k11"
+)
+
+// ways has where the steps of a kind go.
+var ways = map[Kind][]string{
+	Reading: {knowledge, actions}, Thinking: {"k10"}, Writing: {actions},
+	Asking: {"k05"}, Disclosing: {"k01"}, Delivering: {"k01"},
+}
+
+// built reports whether a step has its way already. Only a test can read with a tool: it gets what its case
+// has (K06 LLD 3.1).
+func (s *Session) built(item Item) bool {
+	switch item.Kind {
+	case Thinking, Writing:
+		return true
+	case Reading:
+		return item.Crossing == knowledge || s.Mode == Test
+	}
+	return false
 }
 
 // Object is what a step does, and to what. Two steps with the same one do the same.
@@ -74,6 +85,8 @@ type Task struct {
 	// Step is its number among all steps of the session.
 	Step  int       `json:"step,omitzero"`
 	Began time.Time `json:"began,omitzero"`
+	// Text names what the step of a test is about.
+	Text wire.ID `json:"text,omitzero"`
 }
 
 // TaskState says how far a step is.
@@ -117,7 +130,8 @@ func (s *Session) Propose(items []Item, classes marks.Classes, now, until time.T
 		return err
 	}
 	for index, item := range items {
-		if err = s.check(item, classes); err == nil && item.Kind == Writing {
+		// A test learns it at the action itself, whose parameters K08 has to see.
+		if err = s.check(item, classes); err == nil && item.Kind == Writing && s.Mode != Test {
 			_, err = allowed.Add(s.Marks, marks.External)
 		}
 		if err == nil && item.Number != index+1 {
@@ -132,11 +146,10 @@ func (s *Session) Propose(items []Item, classes marks.Classes, now, until time.T
 
 // check returns why a step does not fit to the session.
 func (s *Session) check(item Item, classes marks.Classes) error {
-	way, known := ways[item.Kind]
 	switch {
-	case !known || way.crossing != item.Crossing:
+	case !slices.Contains(ways[item.Kind], item.Crossing):
 		return fmt.Errorf("%w: a step of kind %s does not go to %s", ErrPlan, item.Kind, item.Crossing)
-	case !way.built:
+	case !s.built(item):
 		return fmt.Errorf("%w: a step of kind %s", ErrNotBuilt, item.Kind)
 	case !slices.Contains(s.Classes, item.Class):
 		return fmt.Errorf("%w: the agent must not touch %s", ErrPlan, item.Class)
@@ -144,7 +157,8 @@ func (s *Session) check(item Item, classes marks.Classes) error {
 		return fmt.Errorf("%w: the same step has failed for good before", ErrPlan)
 	}
 	for _, scope := range item.Scopes {
-		if !slices.Contains(s.Scopes, scope) {
+		// Nobody has granted anything to the agent of a test, and nothing outside of its case happens.
+		if s.Mode != Test && !slices.Contains(s.Scopes, scope) {
 			return fmt.Errorf("%w: the task does not have %s", ErrPlan, scope)
 		}
 	}
@@ -172,11 +186,11 @@ func (s *Session) File(plan Plan, now time.Time) error {
 
 // drop ends the plan before the session has ended, with the outcome that K02 has to know.
 func (s *Session) drop(outcome string) {
-	if s.Plan != nil {
+	if s.Plan != nil && s.Mode != Test {
 		s.writes.Closings = append(s.writes.Closings,
 			Closing{Kind: PlanOpen, Name: string(s.Plan.ID), Outcome: outcome})
-		s.Plan = nil
 	}
+	s.Plan = nil
 }
 
 // Exchange is what K02 has to know for the token of a step.

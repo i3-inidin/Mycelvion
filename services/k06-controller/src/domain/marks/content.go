@@ -2,10 +2,17 @@
 
 package marks
 
-import "github.com/i3-inidin/Mycelvion/libs/go-trust/catalogue"
+import (
+	"errors"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/catalogue"
+)
 
 // sensitiveFrom is the lowest data class that makes a session sensitive.
 const sensitiveFrom = "confidential"
+
+// ErrClass says that content is of a data class that a step must not read, or of one that nobody knows.
+var ErrClass = errors.New("the step must not read data of this class")
 
 // Classes has the data classes of the installation in their order; catalogue.Catalogue does.
 type Classes interface {
@@ -40,17 +47,18 @@ type Reach struct {
 func (r Reach) Sift(now State, found []Content) ([]int, State) {
 	kept := []int{}
 	for place, each := range found {
-		if after, fits := r.take(now, each); fits {
+		if after, err := r.Take(now, each); err == nil {
 			kept, now = append(kept, place), after
 		}
 	}
 	return kept, now
 }
 
-// take returns the state after one piece of content, and whether the session may have it.
-func (r Reach) take(now State, each Content) (State, bool) {
+// Take returns the state after one piece of content. The error is ErrClass or a Refusal when the session must
+// not have it.
+func (r Reach) Take(now State, each Content) (State, error) {
 	if !AtLeast(r.Classes, r.Limit, each.Class) || each.Class == "" {
-		return now, false
+		return now, ErrClass
 	}
 	var brought []Mark
 	if each.Outside {
@@ -61,13 +69,13 @@ func (r Reach) take(now State, each Content) (State, bool) {
 	}
 	marks, err := r.Profile.Add(now.Marks, brought...)
 	if err != nil {
-		return now, false
+		return now, err
 	}
 	now.Marks = marks
 	if AtLeast(r.Classes, each.Class, now.Class) {
 		now.Class = each.Class
 	}
-	return now, true
+	return now, nil
 }
 
 // AtLeast reports whether a data class needs at least as much protection as another one. Every class that
